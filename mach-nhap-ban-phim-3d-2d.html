@@ -1,0 +1,2955 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D &amp; 2D: Mạch Nhập Bàn Phím 3 Chữ Số (74LS147)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="lab-theme.css" />
+  <script defer src="shared/ui.js"></script>
+  <script defer src="shared/scene3d.js"></script>
+  <style>
+    :root {
+      /* Bảng màu nhất quán (5 màu chủ đạo, đạt tương phản WCAG AA >= 4.5:1) */
+      --bg-canvas: #0b1120;
+      --bg-surface: #131c31;
+      --bg-elevated: #1b2640;
+      --border-subtle: #334155;
+      --border-strong: #64748b;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #e2e8f0;
+      --text-muted: #cbd5e1;
+
+      /* 4 màu nhóm tín hiệu kỹ thuật */
+      --sig-bcd: #38bdf8;
+      --sig-clock: #f59e0b;
+      --sig-reset: #f43f5e;
+      --sig-data: #10b981;
+
+      --font-sans: 'Inter', 'Roboto', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ==================== HEADER ==================== */
+    .app-header {
+      min-height: 58px;
+      background: var(--bg-surface);
+      border-bottom: 1.5px solid var(--border-subtle);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ic-badge {
+      background: #0369a1;
+      color: #ffffff;
+      border: 1px solid #38bdf8;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .app-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+    }
+
+    .app-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .view-switcher {
+      display: inline-flex;
+      background: var(--bg-canvas);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .view-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .view-btn:hover {
+      background: var(--bg-elevated);
+    }
+
+    .view-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* ==================== BUTTONS ==================== */
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 7px 12px;
+      cursor: pointer;
+      border: 1.5px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      border-color: var(--sig-bcd);
+      background: #243354;
+    }
+
+    .btn:focus-visible,
+    .view-btn:focus-visible,
+    .key-btn:focus-visible,
+    .block-tab:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: #0369a1;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #0284c7;
+    }
+
+    .btn-accent {
+      background: #065f46;
+      border-color: #10b981;
+      color: #ffffff;
+    }
+
+    .btn-accent:hover {
+      background: #047857;
+    }
+
+    .btn-danger-outline {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: #f43f5e;
+      color: #ffe4e6;
+    }
+
+    .btn-danger-outline:hover {
+      background: rgba(244, 63, 94, 0.3);
+    }
+
+    .btn-warning {
+      background: #b45309;
+      border-color: #f59e0b;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .btn-warning:hover {
+      background: #d97706;
+    }
+
+    /* ==================== WORKSPACE ==================== */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .stage-column {
+      flex: 1.32;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-width: 0;
+      background: #080d1a;
+    }
+
+    /* Thanh lọc nhóm dây */
+    .signal-filter-bar {
+      background: rgba(19, 28, 49, 0.96);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      z-index: 10;
+    }
+
+    .filter-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .sig-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-canvas);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .sig-toggle input {
+      accent-color: #38bdf8;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .sig-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .sig-bcd .sig-dot { background: var(--sig-bcd); box-shadow: 0 0 6px var(--sig-bcd); }
+    .sig-clock .sig-dot { background: var(--sig-clock); box-shadow: 0 0 6px var(--sig-clock); }
+    .sig-reset .sig-dot { background: var(--sig-reset); box-shadow: 0 0 6px var(--sig-reset); }
+    .sig-data .sig-dot { background: var(--sig-data); box-shadow: 0 0 6px var(--sig-data); }
+
+    /* Khung chứa 3D & 2D */
+    .stage-split-wrapper {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    .viewport-box {
+      flex: 1;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .stage-split-wrapper[data-mode="split"] .viewport-box {
+      border-right: 1.5px solid var(--border-subtle);
+    }
+
+    #canvas-3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-3d:active {
+      cursor: grabbing;
+    }
+
+    /* Lớp phủ HUD Leader Line & Nhãn chống chồng chéo */
+    .hud-leader-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .hud-labels-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .hud-3d-label {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: rgba(11, 17, 32, 0.94);
+      color: #f8fafc;
+      border: 1.5px solid #64748b;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.18s ease, border-color 0.15s ease;
+    }
+
+    .hud-3d-label:hover {
+      border-color: #38bdf8;
+      z-index: 9;
+    }
+
+    .hover-status-pill {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(11, 17, 32, 0.94);
+      border: 1.5px solid #475569;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: #f8fafc;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* Sơ đồ 2D chuẩn */
+    #viewport-2d-box {
+      background: #09101f;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .schematic-header-bar {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 7px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .schematic-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      padding-bottom: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .schematic-scroll svg {
+      width: 100%;
+      height: auto;
+      max-width: 1020px;
+      min-width: 660px;
+    }
+
+    /* Chú giải góc dưới bên trái */
+    .legend-card {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      background: rgba(11, 17, 32, 0.95);
+      border: 2px solid #475569;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      z-index: 8;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      color: var(--text-primary);
+    }
+
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .swatch-high {
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+      border: 1px solid #bae6fd;
+    }
+
+    .swatch-low {
+      background: #334155;
+      border: 1.5px solid #94a3b8;
+    }
+
+    .legend-pulse-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 20%, #f59e0b 65%, transparent 100%);
+      box-shadow: 0 0 10px #f59e0b;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* ==================== RIGHT CONTROL PANEL ==================== */
+    .control-column {
+      flex: 0.92;
+      max-width: 540px;
+      min-width: 410px;
+      background: var(--bg-surface);
+      border-left: 1.5px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .control-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .panel-heading {
+      font-size: 14px;
+      font-weight: 800;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .target-badge {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1.5px solid #10b981;
+      color: #a7f3d0;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .mono-tag {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: var(--bg-canvas);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* LED 7 đoạn & Số thập phân */
+    .led-overview-row {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+      margin-bottom: 12px;
+    }
+
+    .led-digits-group {
+      flex: 1.5;
+      background: #070c17;
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .led-slot {
+      background: #0f172a;
+      border: 1.5px solid #1e293b;
+      border-radius: 8px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .led-slot.active-slot {
+      border-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+    }
+
+    .slot-lbl {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 4px;
+      margin-bottom: 4px;
+    }
+
+    .lbl-msd { background: rgba(244, 63, 94, 0.22); color: #fecdd3; }
+    .lbl-2nd { background: rgba(16, 185, 129, 0.22); color: #a7f3d0; }
+    .lbl-lsd { background: rgba(56, 189, 248, 0.22); color: #bae6fd; }
+
+    .seg-svg {
+      width: 44px;
+      height: 76px;
+    }
+
+    .seg-bar {
+      fill: #1e293b;
+      transition: fill 0.12s;
+    }
+
+    .seg-bar.on-msd { fill: #fb7185; filter: drop-shadow(0 0 5px #f43f5e); }
+    .seg-bar.on-2nd { fill: #34d399; filter: drop-shadow(0 0 5px #10b981); }
+    .seg-bar.on-lsd { fill: #38bdf8; filter: drop-shadow(0 0 5px #38bdf8); }
+
+    .slot-bcd {
+      margin-top: 4px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .decimal-readout-box {
+      flex: 0.9;
+      background: #070c17;
+      border: 1.5px solid #38bdf8;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    .dec-caption {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .dec-number {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      font-weight: 800;
+      color: #38bdf8;
+      letter-spacing: 2px;
+      margin: 4px 0;
+    }
+
+    .dec-sub {
+      font-size: 12px;
+      color: #a7f3d0;
+      font-weight: 600;
+    }
+
+    /* Bàn phím 0–9 */
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+      margin-bottom: 12px;
+    }
+
+    .key-btn {
+      height: 42px;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.1s;
+    }
+
+    .key-btn:hover {
+      border-color: #38bdf8;
+      background: #1e293b;
+    }
+
+    .key-btn.pressed {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: #38bdf8;
+      color: #ffffff;
+      transform: translateY(2px);
+    }
+
+    .key-clear {
+      grid-column: span 2;
+      background: rgba(244, 63, 94, 0.24);
+      border-color: #f43f5e;
+      color: #ffe4e6;
+      font-size: 13.5px;
+    }
+
+    .key-clear:hover {
+      background: rgba(244, 63, 94, 0.42);
+    }
+
+    /* Thanh công cụ Step / Play / Reset / Speed */
+    .sim-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 150px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .speed-control input[type="range"] {
+      flex: 1;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    /* Thanh tiến trình 5 bước */
+    .pipeline-box {
+      margin-top: 12px;
+      background: var(--bg-canvas);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 10px;
+    }
+
+    .pipeline-steps {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .pipe-step {
+      background: #1e293b;
+      color: var(--text-muted);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 5px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .pipe-step.done {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: #10b981;
+      color: #a7f3d0;
+    }
+
+    .pipe-step.current {
+      background: #0284c7;
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+    }
+
+    .pipeline-desc {
+      font-size: 13.5px;
+      color: #fde68a;
+      font-weight: 600;
+    }
+
+    /* Bảng trạng thái thời gian thực */
+    .state-table-wrap {
+      overflow-x: auto;
+    }
+
+    .state-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    .state-table th,
+    .state-table td {
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+
+    .state-table th {
+      width: 38%;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    .bit-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-right: 3px;
+    }
+
+    .bit-1 {
+      background: rgba(56, 189, 248, 0.24);
+      color: #e0f2fe;
+      border: 1px solid #38bdf8;
+    }
+
+    .bit-0 {
+      background: #0f172a;
+      color: #cbd5e1;
+      border: 1px solid #475569;
+    }
+
+    .dec-inline {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #a7f3d0;
+      margin-left: 4px;
+    }
+
+    /* Callout cảnh báo phím thứ 4 */
+    .callout-warning {
+      background: rgba(180, 83, 9, 0.22);
+      border: 2px solid #f59e0b;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .callout-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .callout-icon {
+      font-size: 18px;
+    }
+
+    .callout-header h3 {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: #fde68a;
+    }
+
+    .callout-text {
+      font-size: 13.5px;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    .callout-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scenario-status {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    /* Cột giải thích 5 khối */
+    .block-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-bottom: 12px;
+    }
+
+    .block-tab {
+      background: var(--bg-canvas);
+      color: var(--text-secondary);
+      border: 1.5px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 7px 4px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .block-tab:hover {
+      border-color: #38bdf8;
+    }
+
+    .block-tab.active {
+      background: #0369a1;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .block-detail-card h3 {
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .block-detail-card p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .formula-box {
+      background: var(--bg-canvas);
+      border-left: 4px solid #38bdf8;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #e0f2fe;
+      margin: 8px 0 10px;
+    }
+
+    .term-tag {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid #38bdf8;
+      color: #bae6fd;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 5px;
+      margin-bottom: 8px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-dialog {
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h2 {
+      font-size: 17px;
+      color: #7dd3fc;
+    }
+
+    .modal-svg-box {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
+    .modal-svg-box svg {
+      width: 100%;
+      height: auto;
+    }
+
+    .modal-body p,
+    .help-list li {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .help-list {
+      padding-left: 20px;
+    }
+
+    /* ==================== RESPONSIVE (LAPTOP 1366px & TABLET) ==================== */
+    @media (max-width: 1366px) {
+      .control-column {
+        max-width: 470px;
+        min-width: 390px;
+      }
+    }
+
+    @media (max-width: 1024px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+      .workspace {
+        flex-direction: column;
+        overflow: visible;
+      }
+      .stage-column {
+        flex: none;
+        height: 54vh;
+        min-height: 400px;
+      }
+      .control-column {
+        flex: none;
+        max-width: none;
+        min-width: 0;
+        border-left: none;
+        border-top: 1.5px solid var(--border-subtle);
+      }
+      .control-scroll {
+        overflow-y: visible;
+      }
+    }
+
+    /* ======================================================================
+       HARDWARE LAB INSTRUMENT OVERRIDES (lab-theme.css)
+       ====================================================================== */
+    :root {
+      --bg-canvas: var(--bg-canvas);
+      --bg-surface: var(--bg-surface);
+      --bg-elevated: var(--bg-elevated);
+      --border-subtle: var(--border-hairline);
+      --border-strong: var(--border-strong);
+      --text-primary: var(--text-primary);
+      --text-secondary: var(--text-secondary);
+      --text-muted: var(--text-muted);
+    }
+
+    .app-header {
+      min-height: 48px !important;
+      background: var(--bg-surface) !important;
+      border-bottom: 1px solid var(--border-hairline) !important;
+      padding: 6px 14px !important;
+    }
+
+    .ic-badge,
+    .view-switcher,
+    .view-btn,
+    .btn,
+    .signal-filter-bar,
+    .sig-toggle,
+    .key-btn,
+    .pipe-step,
+    .block-tab,
+    .slot-card,
+    .modal-card,
+    .xray-card,
+    .help-card,
+    .data-table {
+      border-radius: var(--radius-md) !important;
+      box-shadow: var(--shadow-sm) !important;
+      backdrop-filter: none !important;
+      background-image: none !important;
+    }
+
+    .stage-column {
+      flex: 1 1 68% !important;
+      min-width: 0 !important;
+    }
+
+    .inspector-column {
+      border-left: 1px solid var(--border-hairline) !important;
+      background: var(--bg-surface) !important;
+    }
+
+    .ic-badge,
+    #decimal-total-display,
+    #hover-readout,
+    #speed-value,
+    .data-table td,
+    .data-table th {
+      font-family: var(--font-mono) !important;
+      font-variant-numeric: tabular-nums !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- UNIFIED TOP INSTRUMENT BAR -->
+  <nav class="lab-topbar" aria-label="Thanh điều hướng phòng thí nghiệm">
+    <div class="lab-topbar-left">
+      <a class="lab-home-link" href="index.html">← Trang chủ</a>
+      <span class="lab-divider-v" aria-hidden="true"></span>
+      <span class="lab-module-badge">LAB-06</span>
+      <span class="lab-topbar-title">Mạch Nhập Bàn Phím 3 Chữ Số (74LS147 • OS 20ms • JK • D-FF)</span>
+    </div>
+    <div class="lab-topbar-right">
+      <span class="lab-switcher-label">Chuyển mạch</span>
+      <select class="lab-select" aria-label="Chuyển nhanh sang mạch khác" onchange="if(this.value) window.location.href=this.value">
+        <option value="7segLED.html">LAB-01: BCD-to-7-Segment (7447/7448)</option>
+        <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20IC%207445%20%C4%91i%E1%BB%81u%20khi%E1%BB%83n%20Relay%20K2%20(%2B24V).html">LAB-02: IC 7445 &amp; Relay K2 (+24V)</option>
+        <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20M%E1%BA%A1ch%20Output%20Totem-pole%20%26%20Open-collector.html">LAB-03: Totem-pole &amp; Open-collector</option>
+        <option value="LCD.html">LAB-04: Kiến trúc 9 lớp TFT-LCD</option>
+        <option value="Cascade.html">LAB-05: 10 Bài Học Ghép Tầng &amp; MSI</option>
+        <option value="mach-nhap-ban-phim-3d-2d.html" selected>LAB-06: Mạch Nhập Bàn Phím 74LS147</option>
+      </select>
+      <button type="button" class="lab-btn" onclick="HTSLab.toggleTheme(this)">Giao diện: Tối</button>
+    </div>
+  </nav>
+
+  <!-- Thanh tiêu đề trên cùng -->
+  <header class="app-header">
+    <div class="brand-group">
+      <span class="ic-badge">74LS147 • OS 20ms • JK • D-FF</span>
+      <div>
+        <h1 class="app-title">Mạch Nhập Bàn Phím 3 Chữ Số Vào Thanh Ghi Lưu Trữ</h1>
+        <p class="app-subtitle">Mô phỏng tương tác 3D &amp; Sơ đồ logic 2D chuẩn (MSD → Second MSD → LSD)</p>
+      </div>
+    </div>
+
+    <!-- Chuyển đổi chế độ hiển thị 3D / 2D / Song song -->
+    <div class="view-switcher" role="group" aria-label="Chế độ hiển thị mạch">
+      <button class="view-btn active" data-view="3d">🧊 Mô hình 3D</button>
+      <button class="view-btn" data-view="2d">📐 Sơ đồ 2D chuẩn</button>
+      <button class="view-btn" data-view="split">◫ Song song 3D + 2D</button>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-secondary" id="btn-toggle-labels" title="Ẩn hoặc hiện nhãn linh kiện">🏷️ Nhãn: Bật</button>
+      <button class="btn btn-secondary" id="btn-reset-cam" title="Đưa camera 3D về góc nhìn chuẩn">🎥 Góc nhìn chuẩn</button>
+      <button class="btn btn-secondary" id="btn-open-help" title="Xem hướng dẫn thao tác và phím tắt">❓ Trợ giúp</button>
+    </div>
+  </header>
+
+  <!-- Không gian làm việc chính -->
+  <main class="workspace">
+    <!-- Cột trái: Khu vực hiển thị 3D & Sơ đồ 2D -->
+    <section class="stage-column" aria-label="Khu vực mô phỏng mạch">
+      <!-- Thanh lọc hiển thị từng nhóm dây tín hiệu -->
+      <div class="signal-filter-bar">
+        <span class="filter-title">Nhóm dây tín hiệu:</span>
+        <label class="sig-toggle sig-bcd">
+          <input type="checkbox" data-group="bcd" checked />
+          <span class="sig-dot"></span> Bus BCD &amp; Phím
+        </label>
+        <label class="sig-toggle sig-clock">
+          <input type="checkbox" data-group="clock" checked />
+          <span class="sig-dot"></span> Xung Clock (OS / JK)
+        </label>
+        <label class="sig-toggle sig-reset">
+          <input type="checkbox" data-group="reset" checked />
+          <span class="sig-dot"></span> Reset (CLEAR)
+        </label>
+        <label class="sig-toggle sig-data">
+          <input type="checkbox" data-group="data" checked />
+          <span class="sig-dot"></span> Ngõ ra Q0–Q11
+        </label>
+      </div>
+
+      <!-- Khung chứa 3D và 2D -->
+      <div class="stage-split-wrapper" id="stage-wrapper" data-mode="3d">
+        <!-- Khung 3D -->
+        <div class="viewport-box" id="viewport-3d-box">
+          <canvas id="canvas-3d"></canvas>
+          <!-- Lớp phủ SVG vẽ đường dẫn (leader line) và nhãn 2D chống va chạm -->
+          <svg class="hud-leader-svg" id="hud-leader-svg" aria-hidden="true"></svg>
+          <div class="hud-labels-layer" id="hud-labels-layer"></div>
+
+          <div class="hover-status-pill" id="hover-readout">Trỏ chuột: Bo mạch PCB FR-4 (+5V TTL)</div>
+        </div>
+
+        <!-- Khung Sơ đồ logic 2D chuẩn -->
+        <div class="viewport-box hidden" id="viewport-2d-box">
+          <div class="schematic-header-bar">
+            <span>Sơ đồ nguyên lý logic chuẩn (IEEE / IEC) — Click vào khối bất kỳ để xem giải thích</span>
+            <span class="mono-tag">TTL: HIGH = 4.96V | LOW = 0.00V</span>
+          </div>
+          <div class="schematic-scroll" id="schematic-2d-container"></div>
+        </div>
+      </div>
+
+      <!-- Bảng chú giải lớn, đóng khung rõ ràng ở góc dưới -->
+      <div class="legend-card" role="region" aria-label="Chú giải tín hiệu">
+        <div class="legend-item">
+          <span class="legend-swatch swatch-high"></span>
+          <span><strong>Mức Logic 1 (HIGH):</strong> ~4.96 V (TTL tích cực)</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-swatch swatch-low"></span>
+          <span><strong>Mức Logic 0 (LOW):</strong> 0.00 V (Mass / Không tích cực)</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-pulse-icon"></span>
+          <span><strong>Hạt xung tín hiệu:</strong> Chiều lan truyền trạng thái</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cột phải: Bàn phím, Stepper 5 bước, Bảng trạng thái, Callout & Giải thích -->
+    <aside class="control-column">
+      <div class="control-scroll">
+        <!-- Khối 1: Hiển thị LED 7 đoạn + Số thập phân & Bàn phím + Điều khiển bước -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2 class="panel-heading">1. Bàn Phím &amp; Điều Khiển Mô Phỏng</h2>
+            <span class="target-badge" id="next-digit-badge">Vị trí kế tiếp: Hàng trăm (MSD)</span>
+          </div>
+
+          <!-- Hiển thị 3 LED 7 đoạn kèm giá trị thập phân bên cạnh -->
+          <div class="led-overview-row">
+            <div class="led-digits-group">
+              <div class="led-slot active-slot" id="slot-msd">
+                <span class="slot-lbl lbl-msd">MSD (Q11–Q8)</span>
+                <svg class="seg-svg" viewBox="0 0 60 100" id="svg-seg-msd" aria-label="LED hàng trăm"></svg>
+                <span class="slot-bcd" id="bcd-msd">0000</span>
+              </div>
+              <div class="led-slot" id="slot-2nd">
+                <span class="slot-lbl lbl-2nd">2nd (Q7–Q4)</span>
+                <svg class="seg-svg" viewBox="0 0 60 100" id="svg-seg-2nd" aria-label="LED hàng chục"></svg>
+                <span class="slot-bcd" id="bcd-2nd">0000</span>
+              </div>
+              <div class="led-slot" id="slot-lsd">
+                <span class="slot-lbl lbl-lsd">LSD (Q3–Q0)</span>
+                <svg class="seg-svg" viewBox="0 0 60 100" id="svg-seg-lsd" aria-label="LED hàng đơn vị"></svg>
+                <span class="slot-bcd" id="bcd-lsd">0000</span>
+              </div>
+            </div>
+
+            <div class="decimal-readout-box">
+              <span class="dec-caption">Số thập phân hiển thị</span>
+              <div class="dec-number" id="decimal-total-display">000</div>
+              <span class="dec-sub" id="decimal-status-text">Chưa nhập chữ số</span>
+            </div>
+          </div>
+
+          <!-- Bàn phím số 0–9 & CLEAR -->
+          <div class="keypad-grid" role="group" aria-label="Bàn phím nhập số từ 0 đến 9">
+            <button class="key-btn" data-digit="1">1</button>
+            <button class="key-btn" data-digit="2">2</button>
+            <button class="key-btn" data-digit="3">3</button>
+            <button class="key-btn" data-digit="4">4</button>
+            <button class="key-btn" data-digit="5">5</button>
+            <button class="key-btn" data-digit="6">6</button>
+            <button class="key-btn" data-digit="7">7</button>
+            <button class="key-btn" data-digit="8">8</button>
+            <button class="key-btn" data-digit="9">9</button>
+            <button class="key-btn" data-digit="0">0</button>
+            <button class="key-btn key-clear" id="btn-clear">CLEAR (Xóa)</button>
+          </div>
+
+          <!-- Bảng điều khiển mô phỏng: Bước, Chạy/Dừng, Reset, Tốc độ -->
+          <div class="sim-toolbar">
+            <button class="btn btn-accent" id="btn-step" title="Thực hiện từng bước truyền tín hiệu">⏭️ Bước (Step)</button>
+            <button class="btn btn-primary" id="btn-play-pause">⏸️ Tạm dừng</button>
+            <button class="btn btn-danger-outline" id="btn-reset">🔄 Reset</button>
+            <div class="speed-control">
+              <label for="speed-slider">Tốc độ:</label>
+              <input type="range" id="speed-slider" min="0.25" max="2.0" step="0.25" value="1.0" />
+              <span id="speed-value">1.0x</span>
+            </div>
+          </div>
+
+          <!-- Tiến trình 5 bước truyền tín hiệu khi nhấn phím -->
+          <div class="pipeline-box">
+            <div class="pipeline-steps" id="pipeline-steps">
+              <div class="pipe-step" data-step="1">1. One-Shot</div>
+              <div class="pipe-step" data-step="2">2. BCD Bus</div>
+              <div class="pipe-step" data-step="3">3. JK Ring</div>
+              <div class="pipe-step" data-step="4">4. D-FF Chốt</div>
+              <div class="pipe-step" data-step="5">5. LED Hiển thị</div>
+            </div>
+            <p class="pipeline-desc" id="pipeline-desc">Sẵn sàng: Nhấn phím 0–9 để quan sát 5 bước lan truyền tín hiệu.</p>
+          </div>
+        </section>
+
+        <!-- Khối 2: Bảng trạng thái thời gian thực -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2 class="panel-heading">2. Bảng Trạng Thái Thời Gian Thực</h2>
+            <span class="mono-tag" id="ttl-voltage-tag">Bus: 0.00 V</span>
+          </div>
+
+          <div class="state-table-wrap">
+            <table class="state-table">
+              <tbody>
+                <tr>
+                  <th>Bộ đếm vòng (X, Y, Z)</th>
+                  <td id="tbl-xyz">
+                    <span class="bit-pill bit-0">X=0</span>
+                    <span class="bit-pill bit-0">Y=0</span>
+                    <span class="bit-pill bit-1">Z=1</span>
+                  </td>
+                </tr>
+                <tr>
+                  <th>Bus BCD (B3..B0)</th>
+                  <td id="tbl-bcd">
+                    <span class="bit-pill bit-0">B3=0</span>
+                    <span class="bit-pill bit-0">B2=0</span>
+                    <span class="bit-pill bit-0">B1=0</span>
+                    <span class="bit-pill bit-0">B0=0</span>
+                    <span class="dec-inline">(0)</span>
+                  </td>
+                </tr>
+                <tr>
+                  <th>MSD (Q11..Q8)</th>
+                  <td id="tbl-q-msd"></td>
+                </tr>
+                <tr>
+                  <th>2nd MSD (Q7..Q4)</th>
+                  <td id="tbl-q-2nd"></td>
+                </tr>
+                <tr>
+                  <th>LSD (Q3..Q0)</th>
+                  <td id="tbl-q-lsd"></td>
+                </tr>
+                <tr>
+                  <th>Giá trị LED 7 đoạn</th>
+                  <td id="tbl-led-summary"><strong>0 0 0</strong> (Thanh sáng: a,b,c,d,e,f)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Khối 3: Callout cảnh báo riêng cho kịch bản bấm phím thứ 4 -->
+        <section class="callout-warning" role="region" aria-label="Cảnh báo bấm phím thứ 4">
+          <div class="callout-header">
+            <span class="callout-icon">⚠️</span>
+            <h3>Điều gì xảy ra nếu bấm phím thứ 4 mà chưa bấm CLEAR?</h3>
+          </div>
+          <p class="callout-text">
+            Vì mạch dùng <strong>bộ đếm vòng 3 trạng thái (3-bit Ring Counter)</strong> <code>X → Y → Z → X</code>, lần bấm phím thứ 4 sẽ đưa bit <code>1</code> quay lại <code>X = 1</code> và <strong>ghi đè chữ số hàng trăm (MSD)</strong>, trong khi hàng chục và hàng đơn vị vẫn giữ nguyên giá trị cũ.
+          </p>
+          <div class="callout-actions">
+            <button class="btn btn-warning" id="btn-try-4th-key">▶ Thử ngay kịch bản 4 phím (1 → 2 → 3 → 9)</button>
+            <span class="scenario-status" id="scenario-status"></span>
+          </div>
+        </section>
+
+        <!-- Khối 4: Cột giải thích chia theo 5 khối tuần tự -->
+        <section class="panel-card">
+          <div class="panel-head">
+            <h2 class="panel-heading">3. Giải Thích Nguyên Lý Theo Từng Khối</h2>
+          </div>
+
+          <div class="block-tabs" role="tablist" aria-label="Các khối chức năng của mạch">
+            <button class="block-tab active" role="tab" data-block="keys">Phím</button>
+            <button class="block-tab" role="tab" data-block="encoder">Encoder</button>
+            <button class="block-tab" role="tab" data-block="ring">Ring Counter</button>
+            <button class="block-tab" role="tab" data-block="ff">Flip-Flop</button>
+            <button class="block-tab" role="tab" data-block="display">Hiển thị</button>
+          </div>
+
+          <article class="block-detail-card" id="block-detail-content"></article>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal xem cấu trúc cổng bên trong IC -->
+  <div class="modal-backdrop hidden" id="xray-modal" role="dialog" aria-modal="true" aria-labelledby="xray-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="xray-title">Cấu trúc cổng logic bên trong IC</h2>
+        <button class="btn btn-secondary" id="btn-close-xray">✕ Đóng</button>
+      </div>
+      <div class="modal-svg-box" id="xray-svg-box"></div>
+      <div class="modal-body" id="xray-desc"></div>
+    </div>
+  </div>
+
+  <!-- Modal Trợ giúp nhanh -->
+  <div class="modal-backdrop hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h2 id="help-title">Hướng Dẫn Thao Tác &amp; Phím Tắt</h2>
+        <button class="btn btn-secondary" id="btn-close-help">✕ Đóng</button>
+      </div>
+      <div class="modal-body">
+        <ul class="help-list">
+          <li><strong>Nhập số:</strong> Bấm phím <code>0–9</code> trên bàn phím máy tính hoặc click nút trên giao diện/mô hình 3D.</li>
+          <li><strong>Xóa thanh ghi (CLEAR):</strong> Nhấn phím <code>C</code>, <code>Backspace</code> hoặc <code>Esc</code>.</li>
+          <li><strong>Chạy từng bước:</strong> Bấm nút <strong>Bước (Step)</strong> để xem từng giai đoạn lan truyền tín hiệu qua 5 khối.</li>
+          <li><strong>Điều khiển góc nhìn 3D:</strong> Kéo chuột trái để xoay, lăn chuột để zoom, kéo chuột phải để di chuyển (pan).</li>
+          <li><strong>Đối chiếu sơ đồ giấy:</strong> Chọn <strong>Sơ đồ 2D chuẩn</strong> hoặc <strong>Song song 3D + 2D</strong> trên thanh tiêu đề.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thư viện Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <!-- ==================== MODULE 1: SIMULATION.JS ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      window.SwitchEncoderApp = window.SwitchEncoderApp || {};
+
+      const STEP_DESCRIPTIONS = {
+        0: 'Sẵn sàng: Nhấn phím 0–9 để quan sát 5 bước lan truyền tín hiệu.',
+        1: 'Bước 1/5 — Mạch đơn ổn (One-Shot) kích hoạt: Cổng OR lên 1, tạo xung sạch tp ≈ 20 ms (Q = 1 [4.96V], Q̄ = 0 [0.00V]).',
+        2: 'Bước 2/5 — Bộ mã hóa (74LS147 Encoder) xuất BCD: Ngõ ra Ō3..Ō0 (active-LOW) qua 4 cổng NOT thành mã BCD B3..B0.',
+        3: 'Bước 3/5 — Bộ đếm vòng (JK Ring Counter) đổi trạng thái: Cạnh xuống Q̄ dịch bit 1 sang vị trí chữ số tiếp theo (X, Y hoặc Z).',
+        4: 'Bước 4/5 — Thanh ghi chốt (D Flip-Flop) lưu dữ liệu: Cạnh lên của X/Y/Z chốt 4 bit B3..B0 vào thanh ghi tương ứng.',
+        5: 'Bước 5/5 — Màn hình LED 7 đoạn hiển thị: Giải mã giá trị BCD đã lưu thành chữ số thập phân.'
+      };
+
+      const state = {
+        paused: false,
+        speed: 1.0,
+        showLabels: true,
+        viewMode: '3d', // '3d' | '2d' | 'split'
+        wireGroups: {
+          bcd: true,
+          clock: true,
+          reset: true,
+          data: true
+        },
+        selectedBlock: 'keys',
+
+        // Tín hiệu phần cứng (giữ nguyên thông số TTL 4.96V / 0.00V, R=1kΩ, tp=20ms)
+        pressedKey: null,
+        clearPressed: false,
+        clearTimer: 0,
+
+        inv74147: 0b1111, // Ō3..Ō0 (active-LOW)
+        bcdBus: 0b0000,   // B3..B0 (active-HIGH)
+        key0Inv: 0,
+        orOut: 0,
+
+        osActive: false,
+        osElapsed: 0,
+        osDuration: 20.0, // tp ≈ 20 ms
+        osQ: 0,
+        osQBar: 1,
+
+        // JK Ring Counter (khởi tạo sau CLEAR: X=0, Y=0, Z=1)
+        jkX: 0,
+        jkY: 0,
+        jkZ: 1,
+
+        // 3 thanh ghi 4-bit (12 D Flip-Flops)
+        regMSD: 0, // Q11–Q8 (Hàng trăm)
+        reg2nd: 0, // Q7–Q4  (Hàng chục)
+        regLSD: 0, // Q3–Q0  (Hàng đơn vị)
+
+        // Quản lý 5 bước lan truyền tín hiệu
+        pipelineStep: 0,
+        stepTimer: 0,
+        pendingDigit: null,
+        lastTargetSlot: null,
+
+        // Kịch bản demo phím thứ 4
+        scenarioRunning: false,
+        scenarioText: ''
+      };
+
+      const listeners = [];
+      function subscribe(fn) {
+        listeners.push(fn);
+      }
+      function notify() {
+        for (let i = 0; i < listeners.length; i++) {
+          listeners[i](state);
+        }
+      }
+
+      function applyStepLogic(step, digit) {
+        state.pipelineStep = step;
+
+        if (step === 1) {
+          // Bước 1: Phím nhấn kéo LOW (0.00V), OR lên 1, One-Shot phát xung 20 ms
+          state.pressedKey = digit;
+          state.orOut = 1;
+          state.osActive = true;
+          state.osElapsed = 0;
+          state.osQ = 1;
+          state.osQBar = 0;
+        } else if (step === 2) {
+          // Bước 2: 74LS147 mã hóa ưu tiên -> 4 cổng NOT xuất mã BCD B3..B0
+          if (digit === 0) {
+            state.inv74147 = 0b1111;
+            state.bcdBus = 0b0000;
+            state.key0Inv = 1;
+          } else {
+            state.bcdBus = digit & 0b1111;
+            state.inv74147 = (~state.bcdBus) & 0b1111;
+            state.key0Inv = 0;
+          }
+        } else if (step === 3) {
+          // Bước 3: Cạnh xuống Q̄ kích xung CLK làm chuỗi JK (X, Y, Z) dịch bit 1
+          const prevX = state.jkX;
+          const prevY = state.jkY;
+          const prevZ = state.jkZ;
+          state.jkX = prevZ;
+          state.jkY = prevX;
+          state.jkZ = prevY;
+
+          if (prevX === 0 && state.jkX === 1) state.lastTargetSlot = 'msd';
+          else if (prevY === 0 && state.jkY === 1) state.lastTargetSlot = '2nd';
+          else if (prevZ === 0 && state.jkZ === 1) state.lastTargetSlot = 'lsd';
+        } else if (step === 4) {
+          // Bước 4: Cạnh lên X / Y / Z chốt dữ liệu B3..B0 vào nhóm D Flip-Flop
+          if (state.lastTargetSlot === 'msd') state.regMSD = state.bcdBus;
+          else if (state.lastTargetSlot === '2nd') state.reg2nd = state.bcdBus;
+          else if (state.lastTargetSlot === 'lsd') state.regLSD = state.bcdBus;
+        } else if (step === 5) {
+          // Bước 5: LED 7 đoạn hiển thị; nhả phím về 4.96V pull-up, kết thúc xung 20 ms
+          state.pressedKey = null;
+          state.inv74147 = 0b1111;
+          state.bcdBus = 0b0000;
+          state.key0Inv = 0;
+          state.orOut = 0;
+          state.osActive = false;
+          state.osElapsed = 20.0;
+          state.osQ = 0;
+          state.osQBar = 1;
+        } else if (step === 0) {
+          state.pendingDigit = null;
+        }
+
+        notify();
+      }
+
+      function pressKey(digit) {
+        if (digit < 0 || digit > 9) return;
+        if (state.pipelineStep > 0 && state.pipelineStep < 5 && state.pendingDigit !== null) {
+          for (let s = state.pipelineStep + 1; s <= 5; s++) {
+            applyStepLogic(s, state.pendingDigit);
+          }
+        }
+        state.pendingDigit = digit;
+        state.stepTimer = 0;
+        applyStepLogic(1, digit);
+      }
+
+      function stepForward() {
+        if (state.pendingDigit === null && state.pipelineStep === 0) {
+          pressKey(5);
+          return;
+        }
+        if (state.pipelineStep >= 1 && state.pipelineStep < 5) {
+          applyStepLogic(state.pipelineStep + 1, state.pendingDigit);
+          state.stepTimer = 0;
+        } else if (state.pipelineStep === 5) {
+          applyStepLogic(0, null);
+        }
+      }
+
+      function resetAll() {
+        state.scenarioRunning = false;
+        state.scenarioText = '';
+        state.clearPressed = true;
+        state.clearTimer = 320;
+        state.pressedKey = null;
+        state.pendingDigit = null;
+        state.pipelineStep = 0;
+        state.stepTimer = 0;
+
+        state.inv74147 = 0b1111;
+        state.bcdBus = 0b0000;
+        state.key0Inv = 0;
+        state.orOut = 0;
+
+        state.osActive = false;
+        state.osElapsed = 0;
+        state.osQ = 0;
+        state.osQBar = 1;
+
+        // Trạng thái sau CLEAR: X=0, Y=0, Z=1, thanh ghi Q11..Q0 = 0
+        state.jkX = 0;
+        state.jkY = 0;
+        state.jkZ = 1;
+        state.regMSD = 0;
+        state.reg2nd = 0;
+        state.regLSD = 0;
+        state.lastTargetSlot = null;
+
+        notify();
+      }
+
+      function update(dtMs) {
+        let dirty = false;
+
+        if (state.clearPressed) {
+          state.clearTimer -= dtMs;
+          if (state.clearTimer <= 0) {
+            state.clearPressed = false;
+            dirty = true;
+          }
+        }
+
+        if (!state.paused && state.pipelineStep >= 1 && state.pipelineStep <= 5) {
+          const stepDurationMs = 360 / state.speed;
+          state.stepTimer += dtMs;
+          if (state.osActive) {
+            state.osElapsed = Math.min(state.osDuration, (state.stepTimer / stepDurationMs) * 5.0 + (state.pipelineStep - 1) * 5.0);
+            dirty = true;
+          }
+          if (state.stepTimer >= stepDurationMs) {
+            state.stepTimer = 0;
+            if (state.pipelineStep < 5) {
+              applyStepLogic(state.pipelineStep + 1, state.pendingDigit);
+              return;
+            } else {
+              applyStepLogic(0, null);
+              return;
+            }
+          }
+        }
+
+        if (dirty) notify();
+      }
+
+      // Kịch bản tự động minh họa bấm phím thứ 4 khi chưa bấm CLEAR
+      function runFourthKeyScenario() {
+        if (state.scenarioRunning) return;
+        resetAll();
+        state.paused = false;
+        const playBtn = document.getElementById('btn-play-pause');
+        if (playBtn) playBtn.textContent = '⏸️ Tạm dừng';
+        state.scenarioRunning = true;
+
+        const sequence = [
+          { delay: 200, digit: 1, msg: '1/4: Nhập số 1 → Lưu vào MSD (100)' },
+          { delay: 1450, digit: 2, msg: '2/4: Nhập số 2 → Lưu vào 2nd MSD (120)' },
+          { delay: 2700, digit: 3, msg: '3/4: Nhập số 3 → Lưu vào LSD (123 - Đủ 3 chữ số)' },
+          { delay: 4200, digit: 9, msg: '4/4: Bấm phím thứ 4 (số 9) không CLEAR → Ring Counter quay vòng ghi đè MSD thành 923!' }
+        ];
+
+        sequence.forEach((item, idx) => {
+          setTimeout(() => {
+            if (!state.scenarioRunning) return;
+            state.scenarioText = item.msg;
+            pressKey(item.digit);
+            if (idx === sequence.length - 1) {
+              setTimeout(() => {
+                state.scenarioRunning = false;
+                notify();
+              }, 1600);
+            }
+          }, item.delay);
+        });
+      }
+
+      function getWireSignal(wireKey) {
+        switch (wireKey) {
+          case 'bcd_bus_active':
+            return { group: 'bcd', active: state.bcdBus !== 0 || state.key0Inv === 1 || state.pressedKey !== null };
+          case 'clock_or_os':
+            return { group: 'clock', active: state.orOut === 1 || state.osActive };
+          case 'clock_x':
+            return { group: 'clock', active: state.jkX === 1 };
+          case 'clock_y':
+            return { group: 'clock', active: state.jkY === 1 };
+          case 'clock_z':
+            return { group: 'clock', active: state.jkZ === 1 };
+          case 'reset_clear':
+            return { group: 'reset', active: state.clearPressed };
+          case 'data_msd':
+            return { group: 'data', active: state.regMSD !== 0 };
+          case 'data_2nd':
+            return { group: 'data', active: state.reg2nd !== 0 };
+          case 'data_lsd':
+            return { group: 'data', active: state.regLSD !== 0 };
+          default:
+            return { group: 'bcd', active: false };
+        }
+      }
+
+      window.SwitchEncoderApp.Sim = {
+        state,
+        STEP_DESCRIPTIONS,
+        subscribe,
+        notify,
+        pressKey,
+        stepForward,
+        resetAll,
+        update,
+        runFourthKeyScenario,
+        getWireSignal
+      };
+    })();
+  </script>
+
+  <!-- ==================== MODULE 2: SCENE3D.JS ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const App = window.SwitchEncoderApp;
+      const Sim = App.Sim;
+
+      const canvas = document.getElementById('canvas-3d');
+      const leaderSvg = document.getElementById('hud-leader-svg');
+      const labelsLayer = document.getElementById('hud-labels-layer');
+      const hoverReadout = document.getElementById('hover-readout');
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x080d1a);
+
+      const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+      const DEFAULT_CAM_POS = new THREE.Vector3(0, 15.2, 17.5);
+      const DEFAULT_TARGET = new THREE.Vector3(0, 0.3, 0.3);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      let controls;
+      if (typeof THREE.OrbitControls === 'function') {
+        controls = new THREE.OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.minDistance = 7;
+        controls.maxDistance = 36;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.target.copy(DEFAULT_TARGET);
+        controls.update();
+      } else {
+        const sph = new THREE.Spherical().setFromVector3(camera.position.clone().sub(DEFAULT_TARGET));
+        let dragging = false, px = 0, py = 0;
+        canvas.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; });
+        window.addEventListener('pointerup', () => { dragging = false; });
+        window.addEventListener('pointermove', e => {
+          if (!dragging) return;
+          sph.theta -= (e.clientX - px) * 0.008;
+          sph.phi = Math.max(0.25, Math.min(Math.PI * 0.48, sph.phi - (e.clientY - py) * 0.008));
+          px = e.clientX; py = e.clientY;
+          camera.position.setFromSpherical(sph).add(DEFAULT_TARGET);
+          camera.lookAt(DEFAULT_TARGET);
+        });
+        canvas.addEventListener('wheel', e => {
+          sph.radius = Math.max(7, Math.min(36, sph.radius + e.deltaY * 0.01));
+          camera.position.setFromSpherical(sph).add(DEFAULT_TARGET);
+        }, { passive: true });
+        controls = { target: DEFAULT_TARGET.clone(), update: () => camera.lookAt(DEFAULT_TARGET) };
+      }
+
+      // Ánh sáng cân bằng, rõ khối linh kiện
+      scene.add(new THREE.AmbientLight(0xe2e8f0, 0.85));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(10, 22, 14);
+      scene.add(dirLight);
+
+      const grid = new THREE.GridHelper(32, 32, 0x1e293b, 0x0f172a);
+      grid.position.y = -0.18;
+      scene.add(grid);
+
+      // Màu 4 nhóm tín hiệu đồng bộ với CSS
+      const GROUP_COLORS = {
+        bcd: 0x38bdf8,
+        clock: 0xf59e0b,
+        reset: 0xf43f5e,
+        data: 0x10b981
+      };
+
+      const interactiveMeshes = [];
+      const wireEntries = [];
+      const pulseParticles = [];
+      const hudAnchors = [];
+      const keyCaps = {};
+      const dffLedMeshes = { msd: [], '2nd': [], lsd: [] };
+      const segMeshes3D = { msd: [], '2nd': [], lsd: [] };
+      let clearCapMesh = null;
+      let osLedMesh = null;
+      const jkLeds = { X: null, Y: null, Z: null };
+
+      function makeSilkTexture(title, sub, bg, fg, w = 512, h = 256) {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(4, 4, w - 8, h - 8);
+        ctx.fillStyle = fg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = sub ? 'bold 46px monospace' : 'bold 56px monospace';
+        ctx.fillText(title, w / 2, sub ? h * 0.36 : h * 0.52);
+        if (sub) {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = 'bold 28px sans-serif';
+          ctx.fillText(sub, w / 2, h * 0.72);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function registerInteractive(mesh, blockKey, labelText, digit = null) {
+        mesh.userData = { blockKey, labelText, digit };
+        interactiveMeshes.push(mesh);
+      }
+
+      function registerHudLabel(id, text, anchorVec3, offset2D, tier, blockKey, borderHex) {
+        const el = document.createElement('div');
+        el.className = 'hud-3d-label';
+        el.textContent = text;
+        el.style.borderColor = borderHex;
+        el.addEventListener('click', () => {
+          Sim.state.selectedBlock = blockKey;
+          Sim.notify();
+        });
+        labelsLayer.appendChild(el);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('stroke', borderHex);
+        line.setAttribute('stroke-width', '1.8');
+        line.setAttribute('stroke-dasharray', '3,2');
+        leaderSvg.appendChild(line);
+
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', '3.8');
+        dot.setAttribute('fill', borderHex);
+        leaderSvg.appendChild(dot);
+
+        hudAnchors.push({ id, anchorVec3, offset2D, tier, el, line, dot });
+      }
+
+      function buildPCB() {
+        const pcb = new THREE.Mesh(
+          new THREE.BoxGeometry(22.5, 0.28, 13.6),
+          new THREE.MeshStandardMaterial({ color: 0x0f2924, roughness: 0.65, metalness: 0.12 })
+        );
+        pcb.position.set(0, -0.02, 0.2);
+        scene.add(pcb);
+
+        const border = new THREE.Mesh(
+          new THREE.BoxGeometry(22.7, 0.12, 13.8),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.65, roughness: 0.35 })
+        );
+        border.position.set(0, -0.1, 0.2);
+        scene.add(border);
+      }
+
+      function buildComponents() {
+        // 1. Hàng phím 0–9 & điện trở kéo lên 1kΩ
+        const resMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.5 });
+        for (let idx = 0; idx < 10; idx++) {
+          const digit = 9 - idx;
+          const z = -4.8 + idx * 0.96;
+          const xKey = -9.6;
+
+          const base = new THREE.Mesh(
+            new THREE.BoxGeometry(0.75, 0.22, 0.68),
+            new THREE.MeshStandardMaterial({ color: 0x334155 })
+          );
+          base.position.set(xKey, 0.22, z);
+          scene.add(base);
+
+          const capTex = makeSilkTexture(String(digit), '', '#1e293b', '#f8fafc', 128, 128);
+          const cap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.26, 0.26, 18),
+            new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.4 })
+          );
+          cap.position.set(xKey, 0.42, z);
+          scene.add(cap);
+          keyCaps[digit] = cap;
+          registerInteractive(cap, 'keys', `Phím số ${digit} (Pull-up 1kΩ / 4.96V)`, digit);
+
+          const res = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 12), resMat);
+          res.rotation.z = Math.PI / 2;
+          res.position.set(-8.55, 0.26, z);
+          scene.add(res);
+        }
+
+        // 2. IC 74LS147 Priority Encoder
+        const tex147 = makeSilkTexture('74LS147', 'Priority Encoder', '#1e293b', '#f8fafc');
+        const sideDark = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+        const ic147 = new THREE.Mesh(
+          new THREE.BoxGeometry(2.1, 0.65, 6.2),
+          [sideDark, sideDark, new THREE.MeshStandardMaterial({ map: tex147 }), sideDark, sideDark, sideDark]
+        );
+        ic147.position.set(-6.2, 0.45, -1.0);
+        scene.add(ic147);
+        registerInteractive(ic147, 'encoder', 'IC 74LS147 — Bộ mã hóa ưu tiên (Priority Encoder)');
+
+        // 3. 4 cổng NOT + 1 cổng NOT phím 0 + Cổng OR 5 ngõ vào
+        const makeNotGate = (pos, desc) => {
+          const shape = new THREE.Shape();
+          shape.moveTo(-0.32, -0.25);
+          shape.lineTo(-0.32, 0.25);
+          shape.lineTo(0.28, 0);
+          shape.closePath();
+          const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.28, bevelEnabled: false });
+          geo.rotateX(-Math.PI / 2);
+          const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+          mesh.position.set(...pos);
+          scene.add(mesh);
+          registerInteractive(mesh, 'encoder', desc);
+        };
+
+        for (let i = 0; i < 4; i++) {
+          makeNotGate([-4.1, 0.18, -2.4 + i * 0.95], `Cổng NOT đảo bit Ō${3 - i} → B${3 - i}`);
+        }
+        makeNotGate([-7.4, 0.18, 3.84], 'Cổng NOT đảo tín hiệu phím 0');
+
+        const orMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.1, 0.36, 1.2),
+          new THREE.MeshStandardMaterial({ color: 0xd97706 })
+        );
+        orMesh.position.set(-5.6, 0.32, 3.5);
+        scene.add(orMesh);
+        registerInteractive(orMesh, 'ring', 'Cổng OR 5 ngõ vào (Kích hoạt One-Shot)');
+
+        // 4. Mạch đơn ổn One-Shot (tp ≈ 20 ms)
+        const texOS = makeSilkTexture('ONE-SHOT', 'tp ≈ 20 ms', '#312e81', '#fde68a');
+        const osBox = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.55, 1.5),
+          [sideDark, sideDark, new THREE.MeshStandardMaterial({ map: texOS }), sideDark, sideDark, sideDark]
+        );
+        osBox.position.set(-6.0, 0.4, 5.4);
+        scene.add(osBox);
+        registerInteractive(osBox, 'ring', 'One-Shot (tp ≈ 20 ms) chống dội phím');
+
+        osLedMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.16, 14, 14),
+          new THREE.MeshStandardMaterial({ color: 0x475569 })
+        );
+        osLedMesh.position.set(-5.3, 0.72, 5.1);
+        scene.add(osLedMesh);
+
+        // 5. Chuỗi 3 JK Flip-Flop (X, Y, Z)
+        ['X', 'Y', 'Z'].forEach((name, idx) => {
+          const x = -3.4 + idx * 1.85;
+          const z = 5.4;
+          const texJK = makeSilkTexture(`JK (${name})`, 'Ring Counter', '#1e293b', '#fbbf24');
+          const box = new THREE.Mesh(
+            new THREE.BoxGeometry(1.45, 0.55, 1.5),
+            [sideDark, sideDark, new THREE.MeshStandardMaterial({ map: texJK }), sideDark, sideDark, sideDark]
+          );
+          box.position.set(x, 0.4, z);
+          scene.add(box);
+          registerInteractive(box, 'ring', `JK Flip-Flop (${name}) — Bộ đếm vòng`);
+
+          const led = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 14, 14),
+            new THREE.MeshStandardMaterial({ color: 0x475569 })
+          );
+          led.position.set(x + 0.45, 0.72, z - 0.45);
+          scene.add(led);
+          jkLeds[name] = led;
+        });
+
+        // 6. Nút CLEAR (Reset)
+        clearCapMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.28, 0.3, 0.28, 18),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e })
+        );
+        clearCapMesh.position.set(-8.6, 0.44, 5.8);
+        scene.add(clearCapMesh);
+        registerInteractive(clearCapMesh, 'ring', 'Nút CLEAR (Đặt lại X=0, Y=0, Z=1 & xóa Q0–Q11)');
+
+        // 7. 12 Flip-Flop D chia làm 3 thanh ghi (MSD, 2nd MSD, LSD)
+        const groups = [
+          { key: 'msd', label: 'MSD', bits: ['Q11', 'Q10', 'Q9', 'Q8'], colorHex: '#881337', zStart: -5.2 },
+          { key: '2nd', label: '2nd MSD', bits: ['Q7', 'Q6', 'Q5', 'Q4'], colorHex: '#065f46', zStart: -1.1 },
+          { key: 'lsd', label: 'LSD', bits: ['Q3', 'Q2', 'Q1', 'Q0'], colorHex: '#075985', zStart: 3.0 }
+        ];
+        groups.forEach(grp => {
+          grp.bits.forEach((bitName, idx) => {
+            const z = grp.zStart + idx * 0.88;
+            const x = 4.6;
+            const texD = makeSilkTexture(`D-FF (${bitName})`, grp.label, grp.colorHex, '#f8fafc', 384, 160);
+            const box = new THREE.Mesh(
+              new THREE.BoxGeometry(1.75, 0.46, 0.68),
+              [sideDark, sideDark, new THREE.MeshStandardMaterial({ map: texD }), sideDark, sideDark, sideDark]
+            );
+            box.position.set(x, 0.35, z);
+            scene.add(box);
+            registerInteractive(box, 'ff', `Thanh ghi D Flip-Flop (${bitName} — ${grp.label})`);
+
+            const led = new THREE.Mesh(
+              new THREE.SphereGeometry(0.13, 12, 12),
+              new THREE.MeshStandardMaterial({ color: 0x475569 })
+            );
+            led.position.set(x + 0.68, 0.62, z);
+            scene.add(led);
+            dffLedMeshes[grp.key].push(led);
+          });
+        });
+
+        // 8. Màn hình LED 7 đoạn 3 chữ số
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.55, 6.4),
+          new THREE.MeshStandardMaterial({ color: 0x090d16 })
+        );
+        panel.position.set(9.3, 0.4, -0.5);
+        scene.add(panel);
+        registerInteractive(panel, 'display', 'Màn hình LED 7 đoạn 3 chữ số (MSD • 2nd • LSD)');
+
+        const slots = [
+          { key: 'msd', z: -2.4 },
+          { key: '2nd', z: -0.5 },
+          { key: 'lsd', z: 1.4 }
+        ];
+        const segDefs = [
+          { dx: -0.55, dz: 0, w: 0.1, d: 0.52 },
+          { dx: -0.28, dz: 0.28, w: 0.45, d: 0.1 },
+          { dx: 0.28, dz: 0.28, w: 0.45, d: 0.1 },
+          { dx: 0.55, dz: 0, w: 0.1, d: 0.52 },
+          { dx: 0.28, dz: -0.28, w: 0.45, d: 0.1 },
+          { dx: -0.28, dz: -0.28, w: 0.45, d: 0.1 },
+          { dx: 0, dz: 0, w: 0.1, d: 0.52 }
+        ];
+        slots.forEach(sl => {
+          segDefs.forEach(sd => {
+            const m = new THREE.Mesh(
+              new THREE.BoxGeometry(sd.w, 0.08, sd.d),
+              new THREE.MeshStandardMaterial({ color: 0x1e293b })
+            );
+            m.position.set(9.3 + sd.dx, 0.7, sl.z + sd.dz);
+            scene.add(m);
+            segMeshes3D[sl.key].push(m);
+          });
+        });
+
+        // Đăng ký hệ thống nhãn 2D có leader line & chống chồng chéo
+        registerHudLabel('lbl-keys', 'Phím 0–9 (1kΩ / 4.96V)', new THREE.Vector3(-9.6, 0.6, -2.5), { dx: -40, dy: -65 }, 'primary', 'keys', '#38bdf8');
+        registerHudLabel('lbl-147', 'IC 74LS147 (Encoder)', new THREE.Vector3(-6.2, 0.8, -2.0), { dx: -15, dy: -75 }, 'primary', 'encoder', '#38bdf8');
+        registerHudLabel('lbl-not', '4 Cổng NOT → Bus BCD', new THREE.Vector3(-4.1, 0.5, -1.2), { dx: 10, dy: -62 }, 'secondary', 'encoder', '#38bdf8');
+        registerHudLabel('lbl-os', 'One-Shot (tp ≈ 20ms)', new THREE.Vector3(-6.0, 0.75, 5.4), { dx: -35, dy: 55 }, 'secondary', 'ring', '#f59e0b');
+        registerHudLabel('lbl-jk', 'JK Ring Counter (X, Y, Z)', new THREE.Vector3(-1.55, 0.75, 5.4), { dx: 25, dy: 62 }, 'primary', 'ring', '#f59e0b');
+        registerHudLabel('lbl-clear', 'Nút CLEAR (Reset)', new THREE.Vector3(-8.6, 0.65, 5.8), { dx: -55, dy: 48 }, 'secondary', 'ring', '#f43f5e');
+        registerHudLabel('lbl-msd', 'MSD (Q11–Q8)', new THREE.Vector3(4.6, 0.65, -3.9), { dx: 10, dy: -55 }, 'primary', 'ff', '#10b981');
+        registerHudLabel('lbl-2nd', '2nd MSD (Q7–Q4)', new THREE.Vector3(4.6, 0.65, 0.2), { dx: 15, dy: -45 }, 'secondary', 'ff', '#10b981');
+        registerHudLabel('lbl-lsd', 'LSD (Q3–Q0)', new THREE.Vector3(4.6, 0.65, 4.3), { dx: 15, dy: 50 }, 'primary', 'ff', '#10b981');
+        registerHudLabel('lbl-disp', 'LED 7 Đoạn (Display)', new THREE.Vector3(9.3, 0.85, -2.2), { dx: 25, dy: -65 }, 'primary', 'display', '#38bdf8');
+      }
+
+      function addWireGroup(points, group, evalFn, radius = 0.044) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: GROUP_COLORS[group],
+          emissive: GROUP_COLORS[group],
+          emissiveIntensity: 0,
+          transparent: true,
+          opacity: 0.26,
+          roughness: 0.35
+        });
+        const meshes = [];
+        const pathVecs = points.map(p => new THREE.Vector3(...p));
+
+        for (let i = 0; i < pathVecs.length - 1; i++) {
+          const a = pathVecs[i];
+          const b = pathVecs[i + 1];
+          const dist = a.distanceTo(b);
+          if (dist < 0.001) continue;
+          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dist, 8), mat);
+          cyl.position.copy(a).add(b).multiplyScalar(0.5);
+          cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+          scene.add(cyl);
+          meshes.push(cyl);
+        }
+
+        // Hạt xung tín hiệu chạy dọc dây khi dây ở mức logic 1
+        const pulseDot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        pulseDot.visible = false;
+        scene.add(pulseDot);
+        pulseParticles.push({ dot: pulseDot, path: pathVecs, group, evalFn, progress: Math.random() });
+
+        wireEntries.push({ group, mat, meshes, evalFn });
+      }
+
+      function buildWires() {
+        // 1. Nhóm BCD & Phím (xanh dương)
+        for (let d = 1; d <= 9; d++) {
+          const z = -4.8 + (9 - d) * 0.96;
+          addWireGroup([[-9.2, 0.24, z], [-7.35, 0.24, z]], 'bcd', () => Sim.state.pressedKey === d, 0.036);
+        }
+        addWireGroup([[-9.2, 0.24, 3.84], [-7.75, 0.24, 3.84]], 'bcd', () => Sim.state.pressedKey === 0, 0.038);
+        addWireGroup([[-7.0, 0.24, 3.84], [-6.15, 0.24, 3.84]], 'bcd', () => Sim.state.key0Inv === 1, 0.042);
+
+        for (let b = 0; b < 4; b++) {
+          const bitPos = 3 - b;
+          const zGate = -2.4 + b * 0.95;
+          const xBus = 0.2 + b * 0.56;
+
+          addWireGroup([[-5.1, 0.24, zGate], [-4.45, 0.24, zGate]], 'bcd', () => ((Sim.state.inv74147 >> bitPos) & 1) === 1 && Sim.state.bcdBus !== 0, 0.04);
+          addWireGroup(
+            [[-3.7, 0.24, zGate], [xBus, 0.24, zGate], [xBus, 0.24, 5.2]],
+            'bcd',
+            () => ((Sim.state.bcdBus >> bitPos) & 1) === 1,
+            0.046
+          );
+          [-5.2, -1.1, 3.0].forEach(zGrp => {
+            const zBit = zGrp + b * 0.88;
+            addWireGroup([[xBus, 0.24, zBit], [3.7, 0.24, zBit]], 'bcd', () => ((Sim.state.bcdBus >> bitPos) & 1) === 1, 0.036);
+          });
+        }
+
+        // 2. Nhóm Clock & One-Shot (vàng cam)
+        addWireGroup([[-5.0, 0.24, 3.5], [-4.7, 0.24, 3.5], [-4.7, 0.24, 4.45], [-7.1, 0.24, 4.45], [-7.1, 0.24, 5.4], [-6.9, 0.24, 5.4]], 'clock', () => Sim.state.orOut === 1, 0.046);
+        addWireGroup([[-5.1, 0.24, 5.4], [-0.45, 0.24, 5.4]], 'clock', () => Sim.state.osActive, 0.045);
+        addWireGroup([[-3.4, 0.24, 4.65], [-3.4, 0.24, 4.1], [2.75, 0.24, 4.1], [2.75, 0.24, -5.2], [3.7, 0.24, -5.2]], 'clock', () => Sim.state.jkX === 1, 0.045);
+        addWireGroup([[-1.55, 0.24, 4.65], [-1.55, 0.24, 4.35], [3.05, 0.24, 4.35], [3.05, 0.24, -1.1], [3.7, 0.24, -1.1]], 'clock', () => Sim.state.jkY === 1, 0.045);
+        addWireGroup([[0.3, 0.24, 4.65], [0.3, 0.24, 4.6], [3.35, 0.24, 4.6], [3.35, 0.24, 3.0], [3.7, 0.24, 3.0]], 'clock', () => Sim.state.jkZ === 1, 0.045);
+
+        // 3. Nhóm Reset CLEAR (đỏ hồng)
+        addWireGroup([[-8.3, 0.24, 5.8], [-8.3, 0.24, 6.45], [3.55, 0.24, 6.45], [3.55, 0.24, 5.65]], 'reset', () => Sim.state.clearPressed, 0.042);
+
+        // 4. Nhóm Dữ liệu ngõ ra Q11..Q0 (xanh ngọc)
+        const regConfigs = [
+          { key: 'msd', zStart: -5.2, getVal: () => Sim.state.regMSD },
+          { key: '2nd', zStart: -1.1, getVal: () => Sim.state.reg2nd },
+          { key: 'lsd', zStart: 3.0, getVal: () => Sim.state.regLSD }
+        ];
+        regConfigs.forEach(rc => {
+          for (let b = 0; b < 4; b++) {
+            const z = rc.zStart + b * 0.88;
+            const bitPos = 3 - b;
+            addWireGroup([[5.5, 0.24, z], [8.35, 0.24, z]], 'data', () => ((rc.getVal() >> bitPos) & 1) === 1, 0.04);
+          }
+        });
+      }
+
+      const SEVEN_SEG_MAP = [
+        [1, 1, 1, 1, 1, 1, 0],
+        [0, 1, 1, 0, 0, 0, 0],
+        [1, 1, 0, 1, 1, 0, 1],
+        [1, 1, 1, 1, 0, 0, 1],
+        [0, 1, 1, 0, 0, 1, 1],
+        [1, 0, 1, 1, 0, 1, 1],
+        [1, 0, 1, 1, 1, 1, 1],
+        [1, 1, 1, 0, 0, 0, 0],
+        [1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 0, 1, 1]
+      ];
+
+      function updateVisuals(dtMs) {
+        const s = Sim.state;
+
+        for (let d = 0; d <= 9; d++) {
+          if (keyCaps[d]) keyCaps[d].position.y = s.pressedKey === d ? 0.30 : 0.42;
+        }
+        if (clearCapMesh) clearCapMesh.position.y = s.clearPressed ? 0.32 : 0.44;
+
+        for (let i = 0; i < wireEntries.length; i++) {
+          const w = wireEntries[i];
+          const groupVisible = s.wireGroups[w.group];
+          const isActive = w.evalFn();
+
+          for (let m = 0; m < w.meshes.length; m++) {
+            w.meshes[m].visible = groupVisible;
+          }
+          w.mat.opacity = isActive ? 1.0 : 0.24;
+          w.mat.emissiveIntensity = isActive ? 0.85 : 0.0;
+        }
+
+        for (let i = 0; i < pulseParticles.length; i++) {
+          const p = pulseParticles[i];
+          const show = s.wireGroups[p.group] && p.evalFn() && !s.paused;
+          p.dot.visible = show;
+          if (show && p.path.length >= 2) {
+            p.progress = (p.progress + (dtMs / 750) * s.speed) % 1;
+            const totalSegs = p.path.length - 1;
+            const scaled = p.progress * totalSegs;
+            const segIdx = Math.min(totalSegs - 1, Math.floor(scaled));
+            const localT = scaled - segIdx;
+            p.dot.position.lerpVectors(p.path[segIdx], p.path[segIdx + 1], localT);
+            p.dot.position.y += 0.06;
+          }
+        }
+
+        if (osLedMesh) {
+          osLedMesh.material.color.setHex(s.osQ ? 0xf59e0b : 0x475569);
+          osLedMesh.material.emissive.setHex(s.osQ ? 0xf59e0b : 0x000000);
+          osLedMesh.material.emissiveIntensity = s.osQ ? 0.85 : 0;
+        }
+        ['X', 'Y', 'Z'].forEach(k => {
+          const val = s['jk' + k];
+          const led = jkLeds[k];
+          if (led) {
+            led.material.color.setHex(val ? 0xf59e0b : 0x475569);
+            led.material.emissive.setHex(val ? 0xd97706 : 0x000000);
+            led.material.emissiveIntensity = val ? 0.85 : 0;
+          }
+        });
+
+        const updateDffLeds = (arr, val) => {
+          arr.forEach((led, idx) => {
+            const bit = (val >> (3 - idx)) & 1;
+            led.material.color.setHex(bit ? 0x10b981 : 0x475569);
+            led.material.emissive.setHex(bit ? 0x059669 : 0x000000);
+            led.material.emissiveIntensity = bit ? 0.85 : 0;
+          });
+        };
+        updateDffLeds(dffLedMeshes.msd, s.regMSD);
+        updateDffLeds(dffLedMeshes['2nd'], s.reg2nd);
+        updateDffLeds(dffLedMeshes.lsd, s.regLSD);
+
+        const update3DSeg = (list, val, hex) => {
+          const pat = SEVEN_SEG_MAP[val <= 9 ? val : 0];
+          list.forEach((m, idx) => {
+            m.material.color.setHex(pat[idx] ? hex : 0x1e293b);
+            m.material.emissive.setHex(pat[idx] ? hex : 0x000000);
+            m.material.emissiveIntensity = pat[idx] ? 0.9 : 0;
+          });
+        };
+        update3DSeg(segMeshes3D.msd, s.regMSD, 0xf43f5e);
+        update3DSeg(segMeshes3D['2nd'], s.reg2nd, 0x10b981);
+        update3DSeg(segMeshes3D.lsd, s.regLSD, 0x38bdf8);
+      }
+
+      function updateHudLabels() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        if (w === 0 || h === 0) return;
+
+        const showAll = Sim.state.showLabels;
+        const camDist = camera.position.distanceTo(controls.target);
+        const hideSecondary = camDist > 21.5;
+
+        const activeBoxes = [];
+
+        hudAnchors.forEach(item => {
+          if (!showAll || (hideSecondary && item.tier === 'secondary')) {
+            item.el.style.display = 'none';
+            item.line.style.display = 'none';
+            item.dot.style.display = 'none';
+            return;
+          }
+
+          const proj = item.anchorVec3.clone().project(camera);
+          if (proj.z > 1) {
+            item.el.style.display = 'none';
+            item.line.style.display = 'none';
+            item.dot.style.display = 'none';
+            return;
+          }
+
+          item.el.style.display = 'block';
+          item.line.style.display = 'block';
+          item.dot.style.display = 'block';
+
+          const ax = (proj.x * 0.5 + 0.5) * w;
+          const ay = (-proj.y * 0.5 + 0.5) * h;
+
+          const bw = item.el.offsetWidth || 130;
+          const bh = item.el.offsetHeight || 28;
+
+          let x = ax + item.offset2D.dx - bw / 2;
+          let y = ay + item.offset2D.dy - bh / 2;
+
+          x = Math.max(12, Math.min(w - bw - 12, x));
+          y = Math.max(46, Math.min(h - bh - 74, y));
+
+          activeBoxes.push({ item, ax, ay, x, y, w: bw, h: bh });
+        });
+
+        for (let iter = 0; iter < 6; iter++) {
+          for (let i = 0; i < activeBoxes.length; i++) {
+            for (let j = i + 1; j < activeBoxes.length; j++) {
+              const a = activeBoxes[i];
+              const b = activeBoxes[j];
+              const pad = 6;
+              if (
+                a.x < b.x + b.w + pad &&
+                a.x + a.w + pad > b.x &&
+                a.y < b.y + b.h + pad &&
+                a.y + a.h + pad > b.y
+              ) {
+                const push = (Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + pad) * 0.55;
+                if (a.y <= b.y) {
+                  a.y = Math.max(46, a.y - push);
+                  b.y = Math.min(h - b.h - 74, b.y + push);
+                } else {
+                  b.y = Math.max(46, b.y - push);
+                  a.y = Math.min(h - a.h - 74, a.y + push);
+                }
+              }
+            }
+          }
+        }
+
+        activeBoxes.forEach(box => {
+          box.item.el.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`;
+          const cx = Math.max(box.x, Math.min(box.x + box.w, box.ax));
+          const cy = Math.max(box.y, Math.min(box.y + box.h, box.ay));
+          box.item.line.setAttribute('x1', box.ax.toFixed(1));
+          box.item.line.setAttribute('y1', box.ay.toFixed(1));
+          box.item.line.setAttribute('x2', cx.toFixed(1));
+          box.item.line.setAttribute('y2', cy.toFixed(1));
+          box.item.dot.setAttribute('cx', box.ax.toFixed(1));
+          box.item.dot.setAttribute('cy', box.ay.toFixed(1));
+        });
+      }
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downPos = { x: 0, y: 0 };
+
+      function pickMesh(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(interactiveMeshes, false);
+        return hits.length > 0 ? hits[0].object : null;
+      }
+
+      canvas.addEventListener('pointermove', e => {
+        const hit = pickMesh(e.clientX, e.clientY);
+        if (hit) {
+          canvas.style.cursor = 'pointer';
+          hoverReadout.textContent = `Trỏ chuột: ${hit.userData.labelText}`;
+        } else {
+          canvas.style.cursor = 'grab';
+          hoverReadout.textContent = 'Trỏ chuột: Bo mạch PCB FR-4 (+5V TTL)';
+        }
+      });
+
+      canvas.addEventListener('pointerdown', e => {
+        downPos = { x: e.clientX, y: e.clientY };
+      });
+
+      canvas.addEventListener('pointerup', e => {
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+        const hit = pickMesh(e.clientX, e.clientY);
+        if (!hit) return;
+
+        Sim.state.selectedBlock = hit.userData.blockKey;
+        if (hit.userData.digit !== null) {
+          Sim.pressKey(hit.userData.digit);
+        } else if (hit.userData.labelText.includes('CLEAR')) {
+          Sim.resetAll();
+        } else {
+          Sim.notify();
+        }
+      });
+
+      function resize() {
+        const box = canvas.parentElement;
+        if (!box || box.classList.contains('hidden')) return;
+        const w = box.clientWidth;
+        const h = box.clientHeight;
+        if (w > 0 && h > 0) {
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+      }
+
+      function resetCamera() {
+        camera.position.copy(DEFAULT_CAM_POS);
+        controls.target.copy(DEFAULT_TARGET);
+        controls.update();
+      }
+
+      buildPCB();
+      buildComponents();
+      buildWires();
+
+      App.Scene3D = {
+        resize,
+        resetCamera,
+        renderFrame(dtMs) {
+          updateVisuals(dtMs);
+          controls.update();
+          updateHudLabels();
+          renderer.render(scene, camera);
+        }
+      };
+    })();
+  </script>
+
+  <!-- ==================== MODULE 3: SCHEMATIC2D.JS ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const App = window.SwitchEncoderApp;
+      const Sim = App.Sim;
+
+      const container = document.getElementById('schematic-2d-container');
+
+      const GROUP_HEX = {
+        bcd: '#38bdf8',
+        clock: '#f59e0b',
+        reset: '#f43f5e',
+        data: '#10b981'
+      };
+
+      function wireStyle(group, active) {
+        if (!Sim.state.wireGroups[group]) return 'stroke: transparent; opacity: 0;';
+        const color = GROUP_HEX[group];
+        const opacity = active ? '1' : '0.28';
+        const width = active ? '2.8' : '1.8';
+        return `stroke: ${color}; stroke-width: ${width}; opacity: ${opacity}; fill: none;`;
+      }
+
+      function renderSchematic() {
+        const s = Sim.state;
+        const bcdActive = s.bcdBus !== 0 || s.key0Inv === 1 || s.pressedKey !== null;
+        const clkActive = s.orOut === 1 || s.osActive;
+
+        const bin4 = n => (n & 0xF).toString(2).padStart(4, '0');
+
+        container.innerHTML = `
+          <svg viewBox="0 0 980 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sơ đồ logic chuẩn mạch nhập bàn phím 3 chữ số">
+            <rect x="4" y="4" width="972" height="532" rx="12" fill="#0b1120" stroke="#334155" stroke-width="2"/>
+
+            <!-- 1. KHỐI PHÍM 0–9 & PULL-UP 1kΩ -->
+            <g class="sch-block" data-block="keys" style="cursor:pointer">
+              <rect x="20" y="26" width="135" height="250" rx="8" fill="#131c31" stroke="#38bdf8" stroke-width="1.5"/>
+              <text x="87" y="48" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">PHÍM SỐ 0–9</text>
+              <text x="87" y="66" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">+5V / R = 1 kΩ</text>
+              <text x="87" y="84" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Nghỉ: 4.96V (1)</text>
+              <rect x="42" y="102" width="90" height="44" rx="6" fill="#0b1120" stroke="#475569"/>
+              <text x="87" y="122" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" text-anchor="middle">Phím 1̄..9̄</text>
+              <text x="87" y="138" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">${s.pressedKey >= 1 ? 'Đang nhấn: ' + s.pressedKey : 'Mức 1 (4.96V)'}</text>
+
+              <rect x="42" y="196" width="90" height="44" rx="6" fill="#0b1120" stroke="#475569"/>
+              <text x="87" y="216" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" text-anchor="middle">Phím 0̄</text>
+              <text x="87" y="232" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">${s.pressedKey === 0 ? 'Đang nhấn: 0' : 'Mức 1 (4.96V)'}</text>
+            </g>
+
+            <!-- Dây phím -> 74LS147 & NOT phím 0 -->
+            <line x1="155" y1="124" x2="205" y2="124" style="${wireStyle('bcd', s.pressedKey >= 1)}"/>
+            <line x1="155" y1="218" x2="195" y2="218" style="${wireStyle('bcd', s.pressedKey === 0)}"/>
+            <!-- Cổng NOT phím 0 -->
+            <polygon points="195,204 195,232 223,218" fill="#131c31" stroke="#38bdf8" stroke-width="2"/>
+            <circle cx="228" cy="218" r="4.5" fill="#0b1120" stroke="#38bdf8" stroke-width="2"/>
+            <polyline points="233,218 320,218 320,285 350,285" style="${wireStyle('bcd', s.key0Inv === 1)}"/>
+
+            <!-- 2. IC 74LS147 PRIORITY ENCODER & 4 CỔNG NOT -->
+            <g class="sch-block" data-block="encoder" style="cursor:pointer">
+              <rect x="205" y="42" width="135" height="145" rx="8" fill="#131c31" stroke="#38bdf8" stroke-width="2"/>
+              <text x="272" y="66" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="14" font-weight="800" text-anchor="middle">74LS147</text>
+              <text x="272" y="84" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Priority Encoder</text>
+              <text x="272" y="108" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Active-LOW Out</text>
+              <text x="272" y="130" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">Ō3..Ō0 = ${bin4(s.inv74147)}</text>
+              <text x="272" y="156" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" text-anchor="middle">VCC=+5V | GND=0V</text>
+
+              <!-- 4 Cổng NOT -->
+              <polygon points="375,92 375,134 412,113" fill="#131c31" stroke="#38bdf8" stroke-width="2"/>
+              <circle cx="417" cy="113" r="5" fill="#0b1120" stroke="#38bdf8" stroke-width="2"/>
+              <text x="392" y="82" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">4× NOT</text>
+            </g>
+
+            <line x1="340" y1="113" x2="375" y2="113" style="${wireStyle('bcd', bcdActive)}"/>
+            <!-- Bus BCD chính (B3..B0) -->
+            <polyline points="422,113 485,113 485,435" style="${wireStyle('bcd', s.bcdBus !== 0)}"/>
+            <text x="493" y="65" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="12.5" font-weight="700">Bus BCD: ${bin4(s.bcdBus)}</text>
+
+            <!-- Nhánh Bus BCD vào cổng OR và 3 thanh ghi D-FF -->
+            <polyline points="485,255 350,255" style="${wireStyle('bcd', s.bcdBus !== 0)}"/>
+            <line x1="485" y1="115" x2="565" y2="115" style="${wireStyle('bcd', s.bcdBus !== 0)}"/>
+            <line x1="485" y1="245" x2="565" y2="245" style="${wireStyle('bcd', s.bcdBus !== 0)}"/>
+            <line x1="485" y1="375" x2="565" y2="375" style="${wireStyle('bcd', s.bcdBus !== 0)}"/>
+
+            <!-- 3. CỔNG OR 5 NGÕ VÀO + ONE-SHOT (20ms) + JK RING COUNTER -->
+            <g class="sch-block" data-block="ring" style="cursor:pointer">
+              <path d="M 350,242 Q 375,242 396,268 Q 375,294 350,294 Q 362,268 350,242 Z" fill="#131c31" stroke="#f59e0b" stroke-width="2"/>
+              <text x="372" y="233" fill="#fde68a" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">OR (5-in)</text>
+
+              <rect x="205" y="325" width="150" height="78" rx="8" fill="#131c31" stroke="#f59e0b" stroke-width="2"/>
+              <text x="280" y="348" fill="#fde68a" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">ONE-SHOT (OS)</text>
+              <text x="280" y="366" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Chống dội tp ≈ 20 ms</text>
+              <text x="280" y="387" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700" text-anchor="middle">Q=${s.osQ} | Q̄=${s.osQBar}</text>
+
+              <rect x="205" y="432" width="250" height="84" rx="8" fill="#131c31" stroke="#f59e0b" stroke-width="2"/>
+              <text x="330" y="454" fill="#fde68a" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">JK RING COUNTER (X → Y → Z)</text>
+              <text x="330" y="476" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="13.5" font-weight="700" text-anchor="middle">X = ${s.jkX}   |   Y = ${s.jkY}   |   Z = ${s.jkZ}</text>
+              <text x="330" y="498" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11.5" text-anchor="middle">Cạnh xuống Q̄ dịch bit 1 sang phải</text>
+
+              <rect x="20" y="444" width="135" height="62" rx="8" fill="#131c31" stroke="#f43f5e" stroke-width="2"/>
+              <text x="87" y="469" fill="#fecdd3" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">NÚT CLEAR (1kΩ)</text>
+              <text x="87" y="489" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">PRĒ(Z), CLR̄(X,Y,D)</text>
+            </g>
+
+            <!-- Dây Clock OR -> OS -> JK -> D-FF -->
+            <polyline points="396,268 425,268 425,310 185,310 185,364 205,364" style="${wireStyle('clock', clkActive)}"/>
+            <polyline points="280,403 280,432" style="${wireStyle('clock', s.osActive)}"/>
+
+            <!-- Dây X, Y, Z lên chân CLK của 3 thanh ghi D-FF -->
+            <polyline points="455,455 520,455 520,145 565,145" style="${wireStyle('clock', s.jkX === 1)}"/>
+            <polyline points="455,475 535,475 535,275 565,275" style="${wireStyle('clock', s.jkY === 1)}"/>
+            <polyline points="455,495 550,495 550,405 565,405" style="${wireStyle('clock', s.jkZ === 1)}"/>
+
+            <!-- Dây Reset CLEAR -->
+            <polyline points="155,475 205,475" style="${wireStyle('reset', s.clearPressed)}"/>
+            <polyline points="175,475 175,525 650,525 650,425" style="${wireStyle('reset', s.clearPressed)}"/>
+
+            <!-- 4. 3 THANH GHI 4-BIT D FLIP-FLOP (MSD, 2nd MSD, LSD) -->
+            <g class="sch-block" data-block="ff" style="cursor:pointer">
+              <rect x="565" y="75" width="175" height="92" rx="8" fill="#131c31" stroke="#10b981" stroke-width="2"/>
+              <text x="652" y="98" fill="#fecdd3" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">MSD Register (Q11–Q8)</text>
+              <text x="652" y="121" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">BCD = ${bin4(s.regMSD)} (${s.regMSD})</text>
+              <text x="652" y="146" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">CLK ↑ từ X (${s.jkX})</text>
+
+              <rect x="565" y="205" width="175" height="92" rx="8" fill="#131c31" stroke="#10b981" stroke-width="2"/>
+              <text x="652" y="228" fill="#a7f3d0" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">2nd MSD Reg (Q7–Q4)</text>
+              <text x="652" y="251" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">BCD = ${bin4(s.reg2nd)} (${s.reg2nd})</text>
+              <text x="652" y="276" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">CLK ↑ từ Y (${s.jkY})</text>
+
+              <rect x="565" y="335" width="175" height="92" rx="8" fill="#131c31" stroke="#10b981" stroke-width="2"/>
+              <text x="652" y="358" fill="#bae6fd" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">LSD Register (Q3–Q0)</text>
+              <text x="652" y="381" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">BCD = ${bin4(s.regLSD)} (${s.regLSD})</text>
+              <text x="652" y="406" fill="#f59e0b" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">CLK ↑ từ Z (${s.jkZ})</text>
+            </g>
+
+            <!-- Dây ngõ ra Q11..Q0 -> LED 7 đoạn -->
+            <line x1="740" y1="121" x2="795" y2="121" style="${wireStyle('data', s.regMSD !== 0)}"/>
+            <line x1="740" y1="251" x2="795" y2="251" style="${wireStyle('data', s.reg2nd !== 0)}"/>
+            <line x1="740" y1="381" x2="795" y2="381" style="${wireStyle('data', s.regLSD !== 0)}"/>
+
+            <!-- 5. KHỐI GIẢI MÃ & HIỂN THỊ LED 7 ĐOẠN -->
+            <g class="sch-block" data-block="display" style="cursor:pointer">
+              <rect x="795" y="65" width="165" height="372" rx="10" fill="#131c31" stroke="#38bdf8" stroke-width="2"/>
+              <text x="877" y="90" fill="#7dd3fc" font-family="Inter, sans-serif" font-size="13" font-weight="800" text-anchor="middle">DECODER &amp; LED</text>
+
+              <rect x="815" y="104" width="125" height="72" rx="6" fill="#0b1120" stroke="#f43f5e"/>
+              <text x="877" y="128" fill="#fecdd3" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Hàng trăm (MSD)</text>
+              <text x="877" y="160" fill="#fb7185" font-family="JetBrains Mono, monospace" font-size="26" font-weight="800" text-anchor="middle">${s.regMSD}</text>
+
+              <rect x="815" y="214" width="125" height="72" rx="6" fill="#0b1120" stroke="#10b981"/>
+              <text x="877" y="238" fill="#a7f3d0" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Hàng chục (2nd)</text>
+              <text x="877" y="270" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="26" font-weight="800" text-anchor="middle">${s.reg2nd}</text>
+
+              <rect x="815" y="324" width="125" height="72" rx="6" fill="#0b1120" stroke="#38bdf8"/>
+              <text x="877" y="348" fill="#bae6fd" font-family="Inter, sans-serif" font-size="12" font-weight="700" text-anchor="middle">Hàng đơn vị (LSD)</text>
+              <text x="877" y="380" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="26" font-weight="800" text-anchor="middle">${s.regLSD}</text>
+            </g>
+          </svg>
+        `;
+
+        container.querySelectorAll('.sch-block').forEach(el => {
+          el.addEventListener('click', () => {
+            Sim.state.selectedBlock = el.dataset.block;
+            Sim.notify();
+          });
+        });
+      }
+
+      App.Schematic2D = {
+        render: renderSchematic
+      };
+    })();
+  </script>
+
+  <!-- ==================== MODULE 4: UI.JS ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const App = window.SwitchEncoderApp;
+      const Sim = App.Sim;
+
+      let lastRenderedBlock = null;
+
+      // Nội dung giải thích chia theo 5 khối tuần tự (tách rõ tiếng Việt & thuật ngữ tiếng Anh)
+      const BLOCK_CONTENT = {
+        keys: {
+          title: 'Khối 1: Bàn phím số & Điện trở kéo lên (Digit Keys & Pull-up Resistors)',
+          terms: 'Thuật ngữ: Điện trở kéo lên (Pull-up Resistor) • Tích cực mức thấp (Active-LOW)',
+          formula: 'V_idle = +4.96 V (Logic 1 qua R = 1 kΩ)   |   V_pressed = 0.00 V (Logic 0)',
+          body: `
+            <p>Mỗi phím nhấn từ <strong>0 đến 9</strong> được nối tới nguồn <strong>+5 V</strong> thông qua một <strong>điện trở kéo lên (Pull-up Resistor) 1 kΩ</strong>. Khi chưa nhấn, đường dây giữ mức logic cao <strong>TTL ≈ 4.96 V</strong> (mức 1), ngăn trạng thái thả nổi gây nhiễu.</p>
+            <p>Khi nhấn một phím, tiếp điểm nối thẳng xuống mass (GND = 0.00 V). Riêng phím <strong>0</strong> không đưa vào IC 74LS147 mà đi qua một <strong>cổng đảo (NOT Gate)</strong> riêng để báo hiệu thao tác nhập chữ số 0.</p>
+          `,
+          xrayKey: null
+        },
+        encoder: {
+          title: 'Khối 2: Bộ mã hóa ưu tiên (Priority Encoder 74LS147 & Cổng NOT)',
+          terms: 'Thuật ngữ: Bộ mã hóa ưu tiên (Priority Encoder) • Mã nhị phân thập phân (BCD)',
+          formula: 'B3..B0 = NOT(Ō3..Ō0)   |   Ưu tiên phím: 9̄ > 8̄ > ... > 1̄',
+          body: `
+            <p><strong>IC 74LS147</strong> chuyển đổi 9 đường vào tích cực mức thấp (<code>1̄</code> đến <code>9̄</code>) thành mã 4-bit bù (<code>Ō3..Ō0</code>). Nếu nhiều phím được nhấn cùng lúc, mạch ưu tiên phím có giá trị lớn nhất.</p>
+            <p>Bốn <strong>cổng đảo (Inverters)</strong> phía sau lật mức logic từ tích cực mức thấp sang tích cực mức cao chuẩn TTL (<code>B3..B0</code>) để đưa lên bus dữ liệu chung.</p>
+          `,
+          xrayKey: '74ls147'
+        },
+        ring: {
+          title: 'Khối 3: Mạch chống dội (One-Shot) & Bộ đếm vòng (JK Ring Counter)',
+          terms: 'Thuật ngữ: Mạch đơn ổn (One-Shot / Monostable) • Bộ đếm vòng (Ring Counter)',
+          formula: 'OR = B3 + B2 + B1 + B0 + Key0̄   |   tp ≈ 20 ms   |   J_X = Z, J_Y = X, J_Z = Y',
+          body: `
+            <p>Bất kỳ phím nào <code>0–9</code> được bấm đều làm ngõ ra <strong>cổng OR 5 ngõ vào</strong> lên mức 1, kích hoạt <strong>mạch đơn ổn (One-Shot)</strong> tạo một xung vuông sạch độ rộng <strong>tp ≈ 20 ms</strong> để loại bỏ hiện tượng dội phím cơ khí (Switch Bounce).</p>
+            <p>Cạnh xuống của <code>Q̄</code> kích xung nhịp (<code>CLK</code>) cho <strong>bộ đếm vòng (Ring Counter)</strong> gồm 3 JK Flip-Flop <code>X, Y, Z</code>. Sau khi nhấn <code>CLEAR</code>, trạng thái khởi đầu là <code>(X, Y, Z) = (0, 0, 1)</code>; mỗi lần bấm phím tiếp theo, bit <code>1</code> dịch tuần tự qua <code>X → Y → Z</code>.</p>
+          `,
+          xrayKey: 'jk'
+        },
+        ff: {
+          title: 'Khối 4: Thanh ghi chốt dữ liệu (D Flip-Flop Storage Registers)',
+          terms: 'Thuật ngữ: Phần tử nhớ chốt cạnh lên (Positive Edge-Triggered D Flip-Flop)',
+          formula: 'Q_next = D (tại cạnh lên CLK ↑)   |   MSD: Q11..Q8, 2nd: Q7..Q4, LSD: Q3..Q0',
+          body: `
+            <p>Gồm <strong>12 D Flip-Flop</strong> chia thành 3 thanh ghi 4-bit dùng chung bus dữ liệu <code>B3..B0</code>: nhóm <strong>MSD (Q11–Q8)</strong> nhận xung <code>CLK</code> từ <code>X</code>, nhóm <strong>2nd MSD (Q7–Q4)</strong> nhận từ <code>Y</code>, và nhóm <strong>LSD (Q3–Q0)</strong> nhận từ <code>Z</code>.</p>
+            <p>Chỉ nhóm nào có chân <code>CLK</code> chuyển từ <code>0 → 1</code> mới chốt mã BCD hiện tại trên bus và lưu giữ ổn định cho tới khi nhấn <code>CLEAR</code>.</p>
+          `,
+          xrayKey: 'dff'
+        },
+        display: {
+          title: 'Khối 5: Bộ giải mã & Màn hình LED 7 đoạn (7-Segment Decoder & Display)',
+          terms: 'Thuật ngữ: Bộ giải mã BCD sang 7 đoạn (BCD-to-7-Segment Decoder/Driver)',
+          formula: 'Segments (a, b, c, d, e, f, g) = f(Q3, Q2, Q1, Q0)',
+          body: `
+            <p>Các ngõ ra <code>Q11..Q0</code> của 3 thanh ghi D Flip-Flop được nối tới 3 IC giải mã/lái LED 7 đoạn (như 74LS47 / 74HC4511) để bật sáng các thanh <code>a–g</code> tương ứng với chữ số thập phân <code>0–9</code>.</p>
+            <p>Nhờ cơ chế chốt độc lập của 3 thanh ghi, cả 3 chữ số được hiển thị đồng thời, không nhấp nháy trong khi người dùng nhập tiếp các chữ số sau.</p>
+          `,
+          xrayKey: null
+        }
+      };
+
+      const XRAY_SVGS = {
+        '74ls147': {
+          title: 'Cấu Trúc Cổng Logic Bên Trong IC 74LS147 (DIP-16)',
+          svg: `
+            <svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+              <rect x="110" y="20" width="380" height="180" rx="10" fill="#131c31" stroke="#38bdf8" stroke-width="2"/>
+              <text x="300" y="44" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">IC 74LS147 — BỘ MÃ HÓA ƯU TIÊN</text>
+              <text x="300" y="14" fill="#fecdd3" font-family="JetBrains Mono, monospace" font-size="12" text-anchor="middle">VCC = +5V (Chân 16)  |  GND = 0V (Chân 8)</text>
+              <rect x="135" y="65" width="140" height="110" rx="6" fill="#0b1120" stroke="#64748b"/>
+              <text x="205" y="112" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Mảng cổng AND</text>
+              <text x="205" y="132" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Ưu tiên 9̄ → 1̄</text>
+              <rect x="315" y="65" width="145" height="110" rx="6" fill="#0b1120" stroke="#64748b"/>
+              <text x="387" y="112" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">4 Cổng NOR</text>
+              <text x="387" y="132" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Xuất Ō3..Ō0</text>
+              <line x1="275" y1="120" x2="315" y2="120" stroke="#38bdf8" stroke-width="2.5"/>
+            </svg>
+          `,
+          desc: '<p>Bên trong <strong>74LS147</strong> gồm mạng cổng đảo đầu vào, hệ thống cổng AND khóa chéo theo thứ tự ưu tiên giảm dần từ phím <code>9̄</code> xuống <code>1̄</code> và 4 cổng NOR xuất mã BCD bù tại <code>Ō3, Ō2, Ō1, Ō0</code>.</p>'
+        },
+        jk: {
+          title: 'Cấu Trúc Cổng NAND Bên Trong JK Flip-Flop & One-Shot',
+          svg: `
+            <svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+              <rect x="90" y="20" width="420" height="180" rx="10" fill="#131c31" stroke="#f59e0b" stroke-width="2"/>
+              <text x="300" y="44" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">JK FLIP-FLOP CẠNH XUỐNG (4 CỔNG NAND)</text>
+              <rect x="130" y="68" width="130" height="95" rx="6" fill="#0b1120" stroke="#f59e0b"/>
+              <text x="195" y="110" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">2 Cổng NAND Lái</text>
+              <text x="195" y="130" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">(J, K, CLK̄)</text>
+              <rect x="315" y="68" width="150" height="95" rx="6" fill="#0b1120" stroke="#38bdf8"/>
+              <text x="390" y="110" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">2 Cổng NAND Chốt</text>
+              <text x="390" y="130" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">(PRĒ, CLR̄ → Q, Q̄)</text>
+              <line x1="260" y1="95" x2="315" y2="95" stroke="#f59e0b" stroke-width="2.5"/>
+              <line x1="260" y1="138" x2="315" y2="138" stroke="#f59e0b" stroke-width="2.5"/>
+            </svg>
+          `,
+          desc: '<p>Mỗi tầng của <strong>Ring Counter</strong> dùng JK Flip-Flop kích cạnh xuống từ <code>Q̄</code> của One-Shot. Các chân bất đồng bộ <code>PRĒ</code> và <code>CLR̄</code> nối với nút <code>CLEAR</code> để ép trạng thái ban đầu về <code>(X, Y, Z) = (0, 0, 1)</code>.</p>'
+        },
+        dff: {
+          title: 'Cấu Trúc 6 Cổng NAND Bên Trong D Flip-Flop Cạnh Lên',
+          svg: `
+            <svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg">
+              <rect x="90" y="20" width="420" height="180" rx="10" fill="#131c31" stroke="#10b981" stroke-width="2"/>
+              <text x="300" y="44" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">D FLIP-FLOP CẠNH LÊN (6 CỔNG NAND)</text>
+              <rect x="130" y="68" width="140" height="95" rx="6" fill="#0b1120" stroke="#38bdf8"/>
+              <text x="200" y="110" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">4 Cổng NAND</text>
+              <text x="200" y="130" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Chốt lái cạnh lên</text>
+              <rect x="320" y="68" width="145" height="95" rx="6" fill="#0b1120" stroke="#10b981"/>
+              <text x="392" y="110" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700" text-anchor="middle">2 Cổng NAND</text>
+              <text x="392" y="130" fill="#a7f3d0" font-family="JetBrains Mono, monospace" font-size="11.5" text-anchor="middle">Chốt ngõ ra Q</text>
+              <line x1="270" y1="115" x2="320" y2="115" stroke="#10b981" stroke-width="2.5"/>
+            </svg>
+          `,
+          desc: '<p>D Flip-Flop chốt giá trị ngõ vào <code>D</code> (từ bus BCD) đúng thời điểm <code>CLK</code> chuyển từ <code>0 → 1</code> và duy trì mức điện áp tại <code>Q</code> cho tới lần nạp mới hoặc khi nhận <code>CLR̄ = 0</code>.</p>'
+        }
+      };
+
+      const SEVEN_SEG_MAP = [
+        [1, 1, 1, 1, 1, 1, 0],
+        [0, 1, 1, 0, 0, 0, 0],
+        [1, 1, 0, 1, 1, 0, 1],
+        [1, 1, 1, 1, 0, 0, 1],
+        [0, 1, 1, 0, 0, 1, 1],
+        [1, 0, 1, 1, 0, 1, 1],
+        [1, 0, 1, 1, 1, 1, 1],
+        [1, 1, 1, 0, 0, 0, 0],
+        [1, 1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 0, 1, 1]
+      ];
+
+      const SEG_NAMES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+      function initSevenSegmentSVGs() {
+        const rects = [
+          'x="12" y="6" width="36" height="8" rx="4"',
+          'x="48" y="14" width="8" height="32" rx="4"',
+          'x="48" y="54" width="8" height="32" rx="4"',
+          'x="12" y="86" width="36" height="8" rx="4"',
+          'x="4" y="54" width="8" height="32" rx="4"',
+          'x="4" y="14" width="8" height="32" rx="4"',
+          'x="12" y="46" width="36" height="8" rx="4"'
+        ];
+        ['svg-seg-msd', 'svg-seg-2nd', 'svg-seg-lsd'].forEach(id => {
+          const svg = document.getElementById(id);
+          svg.innerHTML = rects.map(r => `<rect class="seg-bar" ${r}/>`).join('');
+        });
+      }
+
+      function renderLedDigit(svgId, bcdId, val, activeClass) {
+        const d = val <= 9 ? val : 0;
+        const pat = SEVEN_SEG_MAP[d];
+        const svg = document.getElementById(svgId);
+        svg.querySelectorAll('.seg-bar').forEach((bar, idx) => {
+          bar.className.baseVal = pat[idx] ? `seg-bar ${activeClass}` : 'seg-bar';
+        });
+        document.getElementById(bcdId).textContent = `${d.toString(2).padStart(4, '0')} (${d})`;
+      }
+
+      function renderBitGroup(val, prefix, startBit) {
+        let html = '';
+        for (let i = 0; i < 4; i++) {
+          const bitNum = startBit - i;
+          const bitVal = (val >> (3 - i)) & 1;
+          html += `<span class="bit-pill ${bitVal ? 'bit-1' : 'bit-0'}">${prefix}${bitNum}=${bitVal}</span>`;
+        }
+        return html;
+      }
+
+      function renderBlockDetail(blockKey) {
+        lastRenderedBlock = blockKey;
+        const info = BLOCK_CONTENT[blockKey] || BLOCK_CONTENT.keys;
+        document.querySelectorAll('.block-tab').forEach(tab => {
+          tab.classList.toggle('active', tab.dataset.block === blockKey);
+        });
+
+        const xrayBtnHtml = info.xrayKey
+          ? `<button class="btn btn-primary" id="btn-xray-block" data-xray="${info.xrayKey}">🔍 Xem cấu trúc cổng bên trong IC</button>`
+          : '';
+
+        document.getElementById('block-detail-content').innerHTML = `
+          <span class="term-tag">${info.terms}</span>
+          <h3>${info.title}</h3>
+          <div class="formula-box">${info.formula}</div>
+          ${info.body}
+          ${xrayBtnHtml}
+        `;
+
+        const xrayBtn = document.getElementById('btn-xray-block');
+        if (xrayBtn) {
+          xrayBtn.addEventListener('click', () => {
+            const data = XRAY_SVGS[xrayBtn.dataset.xray];
+            if (!data) return;
+            document.getElementById('xray-title').textContent = data.title;
+            document.getElementById('xray-svg-box').innerHTML = data.svg;
+            document.getElementById('xray-desc').innerHTML = data.desc;
+            document.getElementById('xray-modal').classList.remove('hidden');
+          });
+        }
+      }
+
+      function syncUI(s) {
+        // 1. LED 7 đoạn & Số thập phân
+        renderLedDigit('svg-seg-msd', 'bcd-msd', s.regMSD, 'on-msd');
+        renderLedDigit('svg-seg-2nd', 'bcd-2nd', s.reg2nd, 'on-2nd');
+        renderLedDigit('svg-seg-lsd', 'bcd-lsd', s.regLSD, 'on-lsd');
+
+        const totalDec = `${s.regMSD}${s.reg2nd}${s.regLSD}`;
+        document.getElementById('decimal-total-display').textContent = totalDec;
+        document.getElementById('decimal-status-text').textContent =
+          s.pressedKey !== null ? `Đang nhập phím: ${s.pressedKey}` : `Giá trị lưu: ${parseInt(totalDec, 10)}`;
+
+        // 2. Vị trí chữ số kế tiếp
+        let nextSlot = 'msd';
+        let nextLabel = 'Vị trí kế tiếp: Hàng trăm (MSD)';
+        if (s.jkX === 1) {
+          nextSlot = '2nd';
+          nextLabel = 'Vị trí kế tiếp: Hàng chục (2nd MSD)';
+        } else if (s.jkY === 1) {
+          nextSlot = 'lsd';
+          nextLabel = 'Vị trí kế tiếp: Hàng đơn vị (LSD)';
+        }
+        document.getElementById('slot-msd').classList.toggle('active-slot', nextSlot === 'msd');
+        document.getElementById('slot-2nd').classList.toggle('active-slot', nextSlot === '2nd');
+        document.getElementById('slot-lsd').classList.toggle('active-slot', nextSlot === 'lsd');
+        document.getElementById('next-digit-badge').textContent = nextLabel;
+
+        // 3. Phím bấm sáng phản hồi
+        document.querySelectorAll('.key-btn[data-digit]').forEach(btn => {
+          btn.classList.toggle('pressed', s.pressedKey === parseInt(btn.dataset.digit, 10));
+        });
+
+        // 4. Tiến trình 5 bước
+        document.querySelectorAll('.pipe-step').forEach(el => {
+          const st = parseInt(el.dataset.step, 10);
+          el.classList.toggle('current', s.pipelineStep === st);
+          el.classList.toggle('done', s.pipelineStep > st);
+        });
+        document.getElementById('pipeline-desc').textContent = Sim.STEP_DESCRIPTIONS[s.pipelineStep];
+
+        // 5. Bảng trạng thái thời gian thực
+        document.getElementById('ttl-voltage-tag').textContent =
+          s.bcdBus !== 0 || s.key0Inv === 1 ? 'Bus: 4.96 V (HIGH)' : 'Bus: 0.00 V (LOW)';
+
+        document.getElementById('tbl-xyz').innerHTML = `
+          <span class="bit-pill ${s.jkX ? 'bit-1' : 'bit-0'}">X=${s.jkX}</span>
+          <span class="bit-pill ${s.jkY ? 'bit-1' : 'bit-0'}">Y=${s.jkY}</span>
+          <span class="bit-pill ${s.jkZ ? 'bit-1' : 'bit-0'}">Z=${s.jkZ}</span>
+        `;
+        document.getElementById('tbl-bcd').innerHTML =
+          renderBitGroup(s.bcdBus, 'B', 3) + `<span class="dec-inline">(${s.bcdBus})</span>`;
+        document.getElementById('tbl-q-msd').innerHTML =
+          renderBitGroup(s.regMSD, 'Q', 11) + `<span class="dec-inline">= ${s.regMSD}</span>`;
+        document.getElementById('tbl-q-2nd').innerHTML =
+          renderBitGroup(s.reg2nd, 'Q', 7) + `<span class="dec-inline">= ${s.reg2nd}</span>`;
+        document.getElementById('tbl-q-lsd').innerHTML =
+          renderBitGroup(s.regLSD, 'Q', 3) + `<span class="dec-inline">= ${s.regLSD}</span>`;
+
+        const activeSegsLSD = SEVEN_SEG_MAP[s.regLSD <= 9 ? s.regLSD : 0]
+          .map((on, i) => (on ? SEG_NAMES[i] : null))
+          .filter(Boolean)
+          .join(',');
+        document.getElementById('tbl-led-summary').innerHTML =
+          `<strong>${s.regMSD} ${s.reg2nd} ${s.regLSD}</strong> (LSD sáng thanh: ${activeSegsLSD})`;
+
+        // 6. Kịch bản phím thứ 4
+        document.getElementById('scenario-status').textContent = s.scenarioText;
+
+        // 7. Cột giải thích 5 khối (chỉ render lại khi đổi tab/khối chọn)
+        if (lastRenderedBlock !== s.selectedBlock) {
+          renderBlockDetail(s.selectedBlock);
+        }
+
+        // 8. Đồng bộ sơ đồ 2D
+        if (App.Schematic2D) App.Schematic2D.render();
+      }
+
+      function bindEvents() {
+        // Chuyển chế độ 3D / 2D / Song song
+        document.querySelectorAll('.view-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const mode = btn.dataset.view;
+            Sim.state.viewMode = mode;
+            document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b === btn));
+
+            const wrapper = document.getElementById('stage-wrapper');
+            const box3d = document.getElementById('viewport-3d-box');
+            const box2d = document.getElementById('viewport-2d-box');
+            wrapper.dataset.mode = mode;
+
+            box3d.classList.toggle('hidden', mode === '2d');
+            box2d.classList.toggle('hidden', mode === '3d');
+
+            if (App.Scene3D) App.Scene3D.resize();
+            if (App.Schematic2D) App.Schematic2D.render();
+          });
+        });
+
+        // Bộ lọc nhóm dây tín hiệu
+        document.querySelectorAll('.sig-toggle input[data-group]').forEach(chk => {
+          chk.addEventListener('change', () => {
+            Sim.state.wireGroups[chk.dataset.group] = chk.checked;
+            Sim.notify();
+          });
+        });
+
+        // Bàn phím ảo 0–9 & CLEAR
+        document.querySelectorAll('.key-btn[data-digit]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            Sim.pressKey(parseInt(btn.dataset.digit, 10));
+          });
+        });
+        document.getElementById('btn-clear').addEventListener('click', () => Sim.resetAll());
+
+        // Stepper: Bước, Chạy/Dừng, Reset, Tốc độ
+        document.getElementById('btn-step').addEventListener('click', () => {
+          Sim.state.paused = true;
+          document.getElementById('btn-play-pause').textContent = '▶️ Chạy tiếp';
+          Sim.stepForward();
+        });
+
+        document.getElementById('btn-play-pause').addEventListener('click', () => {
+          Sim.state.paused = !Sim.state.paused;
+          document.getElementById('btn-play-pause').textContent = Sim.state.paused ? '▶️ Chạy tiếp' : '⏸️ Tạm dừng';
+          Sim.notify();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => Sim.resetAll());
+
+        document.getElementById('speed-slider').addEventListener('input', e => {
+          Sim.state.speed = parseFloat(e.target.value);
+          document.getElementById('speed-value').textContent = `${Sim.state.speed.toFixed(2)}x`;
+        });
+
+        // Nút "Thử ngay" kịch bản phím thứ 4
+        document.getElementById('btn-try-4th-key').addEventListener('click', () => {
+          Sim.runFourthKeyScenario();
+        });
+
+        // Chuyển 5 tab giải thích
+        document.querySelectorAll('.block-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            Sim.state.selectedBlock = tab.dataset.block;
+            renderBlockDetail(tab.dataset.block);
+          });
+        });
+
+        // Header actions & Modals
+        document.getElementById('btn-toggle-labels').addEventListener('click', () => {
+          Sim.state.showLabels = !Sim.state.showLabels;
+          document.getElementById('btn-toggle-labels').textContent =
+            Sim.state.showLabels ? '🏷️ Nhãn: Bật' : '🏷️ Nhãn: Tắt';
+        });
+
+        document.getElementById('btn-reset-cam').addEventListener('click', () => {
+          if (App.Scene3D) App.Scene3D.resetCamera();
+        });
+
+        const xrayModal = document.getElementById('xray-modal');
+        const helpModal = document.getElementById('help-modal');
+
+        document.getElementById('btn-open-help').addEventListener('click', () => {
+          helpModal.classList.remove('hidden');
+        });
+        document.getElementById('btn-close-help').addEventListener('click', () => {
+          helpModal.classList.add('hidden');
+        });
+        document.getElementById('btn-close-xray').addEventListener('click', () => {
+          xrayModal.classList.add('hidden');
+        });
+
+        xrayModal.addEventListener('click', e => {
+          if (e.target === xrayModal) xrayModal.classList.add('hidden');
+        });
+        helpModal.addEventListener('click', e => {
+          if (e.target === helpModal) helpModal.classList.add('hidden');
+        });
+
+        // Phím tắt bàn phím
+        window.addEventListener('keydown', e => {
+          const modalOpen = !xrayModal.classList.contains('hidden') || !helpModal.classList.contains('hidden');
+          if (e.key === 'Escape' && modalOpen) {
+            xrayModal.classList.add('hidden');
+            helpModal.classList.add('hidden');
+            return;
+          }
+          if (e.key >= '0' && e.key <= '9') {
+            e.preventDefault();
+            Sim.pressKey(parseInt(e.key, 10));
+          } else if (e.key === 'c' || e.key === 'C' || e.key === 'Backspace' || e.key === 'Escape') {
+            Sim.resetAll();
+          }
+        });
+
+        window.addEventListener('resize', () => {
+          if (App.Scene3D) App.Scene3D.resize();
+        });
+      }
+
+      // Vòng lặp chính 60 FPS
+      let lastTime = performance.now();
+      function mainLoop(now) {
+        requestAnimationFrame(mainLoop);
+        const dtMs = Math.min(now - lastTime, 50);
+        lastTime = now;
+
+        Sim.update(dtMs);
+        if (App.Scene3D && Sim.state.viewMode !== '2d') {
+          App.Scene3D.renderFrame(dtMs);
+        }
+      }
+
+      initSevenSegmentSVGs();
+      bindEvents();
+      Sim.subscribe(syncUI);
+      syncUI(Sim.state);
+      if (App.Scene3D) App.Scene3D.resize();
+      requestAnimationFrame(mainLoop);
+    })();
+  </script>
+</body>
+</html>

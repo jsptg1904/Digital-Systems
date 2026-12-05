@@ -8,6 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="lab-theme.css" />
+  <script defer src="shared/ui.js"></script>
+  <script defer src="shared/scene3d.js"></script>
   <!-- Thư viện Three.js & OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -473,31 +476,195 @@
       }
       .step-list { grid-template-columns: 1fr; }
     }
+
+    /* ======================================================================
+       HARDWARE LAB INSTRUMENT DOCKED LAYOUT OVERRIDES
+       ====================================================================== */
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lab-workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 420px;
+    }
+
+    .lab-stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg-canvas);
+      overflow: hidden;
+    }
+
+    #canvas-container,
+    #labels-layer {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .stage-toolbar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .stage-toolbar .utility-group {
+      pointer-events: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lab-inspector {
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-hairline);
+      overflow-y: auto;
+      min-height: 0;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .hud-dock {
+      position: static !important;
+      transform: none !important;
+      width: 100% !important;
+      max-width: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 12px !important;
+      padding: 0 !important;
+      pointer-events: auto !important;
+    }
+
+    .panel,
+    .pip-schematic,
+    .metric-card,
+    .analogy-banner,
+    .step-item,
+    .bit-btn,
+    .digit-btn,
+    .util-btn,
+    .xray-control {
+      border-radius: var(--radius-sm) !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      background-image: none !important;
+    }
+
+    .panel {
+      background: var(--bg-elevated) !important;
+      border: 1px solid var(--border-hairline) !important;
+      padding: 12px !important;
+    }
+
+    .pip-schematic {
+      width: 100% !important;
+      background: var(--bg-elevated) !important;
+      border: 1px solid var(--border-hairline) !important;
+      padding: 10px 12px !important;
+    }
+
+    .pip-schematic svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .metric-value,
+    .bit-val,
+    #bcd-readout,
+    #pip-badge {
+      font-family: var(--font-mono) !important;
+      font-variant-numeric: tabular-nums !important;
+    }
+
+    @media (max-width: 1024px) {
+      html, body {
+        height: auto;
+        overflow: auto;
+      }
+      .lab-workspace {
+        grid-template-columns: 1fr;
+      }
+      .lab-stage {
+        height: 58vh;
+        min-height: 380px;
+      }
+      .lab-inspector {
+        border-left: none;
+        border-top: 1px solid var(--border-hairline);
+        overflow-y: visible;
+      }
+    }
   </style>
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div id="labels-layer"></div>
-
-  <!-- Thanh trên cùng -->
-  <header class="top-bar">
-    <div class="brand-badge">
-      <h1><span class="dot-accent"></span> IC 7445 & RELAY K2 (+24V) — MÔ PHỎNG 3D</h1>
-      <p>Kéo chuột xoay 360° • Cuộn phóng to soi công tắc T2 bên trong IC 7445 và cuộn dây Relay K2</p>
+  <!-- UNIFIED TOP INSTRUMENT BAR -->
+  <nav class="lab-topbar" aria-label="Thanh điều hướng phòng thí nghiệm">
+    <div class="lab-topbar-left">
+      <a class="lab-home-link" href="index.html">← Trang chủ</a>
+      <span class="lab-divider-v" aria-hidden="true"></span>
+      <span class="lab-module-badge">LAB-02</span>
+      <span class="lab-topbar-title">IC 7445 &amp; Relay K2 (+24V) — Mô phỏng 3D</span>
     </div>
+    <div class="lab-topbar-right">
+      <span class="lab-switcher-label">Chuyển mạch</span>
+      <select class="lab-select" aria-label="Chuyển nhanh sang mạch khác" onchange="if(this.value) window.location.href=this.value">
+        <option value="7segLED.html">LAB-01: BCD-to-7-Segment (7447/7448)</option>
+        <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20IC%207445%20%C4%91i%E1%BB%81u%20khi%E1%BB%83n%20Relay%20K2%20(%2B24V).html" selected>LAB-02: IC 7445 &amp; Relay K2 (+24V)</option>
+        <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20M%E1%BA%A1ch%20Output%20Totem-pole%20%26%20Open-collector.html">LAB-03: Totem-pole &amp; Open-collector</option>
+        <option value="LCD.html">LAB-04: Kiến trúc 9 lớp TFT-LCD</option>
+        <option value="Cascade.html">LAB-05: 10 Bài Học Ghép Tầng &amp; MSI</option>
+        <option value="mach-nhap-ban-phim-3d-2d.html">LAB-06: Mạch Nhập Bàn Phím 74LS147</option>
+      </select>
+    </div>
+  </nav>
 
-    <div class="right-top-stack">
-      <div class="utility-group">
-        <div class="xray-control">
-          <span>X-Ray vỏ:</span>
-          <input type="range" id="rng-xray" min="0.1" max="0.95" step="0.05" value="0.22" oninput="updateXRayOpacity(this.value)">
+  <div class="lab-workspace">
+    <!-- CỘT TRÁI: SÂN KHẤU 3D TOÀN PHẦN (68-72% VIEWPORT) -->
+    <section class="lab-stage">
+      <div id="canvas-container"></div>
+      <div id="labels-layer"></div>
+
+      <div class="stage-toolbar">
+        <div class="utility-group">
+          <div class="xray-control">
+            <span>X-Ray vỏ:</span>
+            <input type="range" id="rng-xray" min="0.1" max="0.95" step="0.05" value="0.22" oninput="updateXRayOpacity(this.value)">
+          </div>
+          <button class="util-btn" onclick="setCameraPreset('overview')">Tổng quan</button>
+          <button class="util-btn" onclick="setCameraPreset('ic7445')">Bên trong IC 7445</button>
+          <button class="util-btn" onclick="setCameraPreset('relay')">Cuộn dây Relay K2</button>
+          <button id="btn-theme" class="util-btn" onclick="cycleTheme()">Theme: Dark</button>
         </div>
-        <button class="util-btn" onclick="setCameraPreset('overview')">Tổng quan</button>
-        <button class="util-btn" onclick="setCameraPreset('ic7445')">Bên trong IC 7445</button>
-        <button class="util-btn" onclick="setCameraPreset('relay')">Cuộn dây Relay K2</button>
-        <button id="btn-theme" class="util-btn" onclick="cycleTheme()">Theme: Dark</button>
       </div>
+    </section>
 
+    <!-- CỘT PHẢI: BẢNG ĐIỀU KHIỂN & SƠ ĐỒ ĐỐI CHIẾU -->
+    <aside class="lab-inspector">
       <!-- Sơ đồ 2D đối chiếu trực tiếp -->
       <div class="pip-schematic">
         <div class="pip-header">
@@ -554,10 +721,8 @@
           <text x="196" y="116" text-anchor="middle" fill="var(--text-secondary)" font-family="Inter" font-size="8.5">Đèn tải</text>
         </svg>
       </div>
-    </div>
-  </header>
 
-  <!-- Bảng điều khiển phía dưới -->
+  <!-- Bảng điều khiển -->
   <main class="hud-dock">
     <!-- Cột trái: Bộ chọn 4-bit BCD đầu vào cho IC 7445 -->
     <section class="panel">
@@ -626,6 +791,8 @@
       </div>
     </section>
   </main>
+    </aside>
+  </div>
 
   <script>
     // =========================================================================
@@ -690,7 +857,7 @@
     scene.background = new THREE.Color(0x0b1120);
     scene.fog = new THREE.FogExp2(0x0b1120, 0.017);
 
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+    const camera = new THREE.PerspectiveCamera(42, (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight), 0.1, 150);
     const camPresets = {
       overview: { pos: new THREE.Vector3(0.4, 12.6, 15.0), target: new THREE.Vector3(0.4, 0.7, 0.0) },
       ic7445:   { pos: new THREE.Vector3(-4.0, 6.8, 7.6),  target: new THREE.Vector3(-3.8, 0.7, 0.2) },
@@ -703,7 +870,7 @@
     camera.position.copy(targetCamPos);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1150,8 +1317,8 @@
     });
 
     function updateProjectedLabels() {
-      const wHalf = window.innerWidth / 2;
-      const hHalf = window.innerHeight / 2;
+      const wHalf = (container.clientWidth || window.innerWidth) / 2;
+      const hHalf = (container.clientHeight || window.innerHeight) / 2;
       labelConfigs.forEach((cfg) => {
         const p = cfg.pos.clone().project(camera);
         if (p.z > 1) {
@@ -1417,13 +1584,18 @@
       renderer.render(scene, camera);
     }
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+    function syncViewportSize() {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+      renderer.setSize(w, h);
+    }
+
+    window.addEventListener('resize', syncViewportSize);
 
     window.onload = function () {
+      syncViewportSize();
       applyTheme();
       updateCircuit();
       animate();

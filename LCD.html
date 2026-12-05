@@ -6,6 +6,9 @@
 <title>3D TFT-LCD Internal Architecture | Học Từ Zero Đến Chuyên Sâu</title>
 <!-- Core Three.js r128 from cdnjs; smooth camera orbit/pan/zoom/fly-to is built-in below -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="stylesheet" href="lab-theme.css" />
+<script defer src="shared/ui.js"></script>
+<script defer src="shared/scene3d.js"></script>
 <style>
 :root {
 --bg-app: #080c14;
@@ -874,10 +877,120 @@ font-size: 0.86rem;
 line-height: 1.5;
 }
 .quiz-why.show { display: block; }
+/* ======================================================================
+   HARDWARE LAB INSTRUMENT OVERRIDES (lab-theme.css)
+   ====================================================================== */
+:root {
+  --bg-app: var(--bg-canvas);
+  --bg-panel: var(--bg-surface);
+  --bg-card: var(--bg-elevated);
+  --border: var(--border-hairline);
+  --text-main: var(--text-primary);
+  --text-muted: var(--text-secondary);
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+header {
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-hairline) !important;
+  padding: 8px 16px !important;
+}
+
+.badge {
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--state-low) !important;
+  border-radius: var(--radius-xs) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+}
+
+.level-switch,
+.level-btn,
+.mode-tabs,
+.mode-tab,
+.card,
+.lab-card,
+.mini-btn,
+.toggle-opt,
+.lc-class-card,
+.layer-item,
+.hud-card,
+.pixel-meter,
+.tour-banner,
+.preset-pill,
+.color-preview-box,
+.svg-box,
+.order-pill {
+  border-radius: var(--radius-sm) !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+
+.card,
+.lab-card,
+.hud-card,
+.pixel-meter {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-hairline) !important;
+  backdrop-filter: none !important;
+}
+
+.workspace {
+  grid-template-columns: minmax(0, 1.9fr) minmax(380px, 440px) !important;
+}
+
+.right-panel {
+  border-left: 1px solid var(--border-hairline) !important;
+  padding: 14px !important;
+  gap: 14px !important;
+}
+
+#explode-val,
+#volt-val,
+#pixel-meter-text,
+#val-r,
+#val-g,
+#val-b,
+.ts-tag {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+@media (max-width: 1080px) {
+  .workspace {
+    grid-template-columns: 1fr !important;
+  }
+  .right-panel {
+    border-left: none !important;
+    border-top: 1px solid var(--border-hairline) !important;
+  }
+}
 </style>
 </head>
 <body class="mode-simple">
-
+<!-- UNIFIED TOP INSTRUMENT BAR -->
+<nav class="lab-topbar" aria-label="Thanh điều hướng phòng thí nghiệm">
+  <div class="lab-topbar-left">
+    <a class="lab-home-link" href="index.html">← Trang chủ</a>
+    <span class="lab-divider-v" aria-hidden="true"></span>
+    <span class="lab-module-badge">LAB-04</span>
+    <span class="lab-topbar-title">Kiến Trúc 9 Lớp TFT-LCD &amp; Điểm Ảnh RGB</span>
+  </div>
+  <div class="lab-topbar-right">
+    <span class="lab-switcher-label">Chuyển mạch</span>
+    <select class="lab-select" aria-label="Chuyển nhanh sang mạch khác" onchange="if(this.value) window.location.href=this.value">
+      <option value="7segLED.html">LAB-01: BCD-to-7-Segment (7447/7448)</option>
+      <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20IC%207445%20%C4%91i%E1%BB%81u%20khi%E1%BB%83n%20Relay%20K2%20(%2B24V).html">LAB-02: IC 7445 &amp; Relay K2 (+24V)</option>
+      <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20M%E1%BA%A1ch%20Output%20Totem-pole%20%26%20Open-collector.html">LAB-03: Totem-pole &amp; Open-collector</option>
+      <option value="LCD.html" selected>LAB-04: Kiến trúc 9 lớp TFT-LCD</option>
+      <option value="Cascade.html">LAB-05: 10 Bài Học Ghép Tầng &amp; MSI</option>
+      <option value="mach-nhap-ban-phim-3d-2d.html">LAB-06: Mạch Nhập Bàn Phím 74LS147</option>
+    </select>
+    <button type="button" class="lab-btn" onclick="HTSLab.toggleTheme(this)">Giao diện: Tối</button>
+  </div>
+</nav>
 
 <!-- GLOBAL FLOATING GLOSSARY TOOLTIP -->
 <div id="term-tooltip" role="tooltip"></div>

@@ -1,0 +1,2901 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digital Systems 3D Lab HCMUT CS1</title>
+    <link rel="stylesheet" href="lab-theme.css" />
+    <script defer src="shared/ui.js"></script>
+    <script defer src="shared/scene3d.js"></script>
+    <style>
+        :root {
+            --bg-main: #0b1120;
+            --bg-panel: #111827;
+            --bg-card: #1e293b;
+            --bg-input: #0f172a;
+            --border: #334155;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #10b981;
+            --warn: #f59e0b;
+            --danger: #ef4444;
+            --hiz: #94a3b8;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--bg-main);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Header */
+        header {
+            height: 52px;
+            background: #0f172a;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            flex-shrink: 0;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 15px;
+            letter-spacing: 0.2px;
+        }
+
+        .brand-badge {
+            background: linear-gradient(135deg, #0284c7, #10b981);
+            color: #fff;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+        }
+
+        .main-tabs {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid transparent;
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .tab-btn.active {
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+            border-color: rgba(56, 189, 248, 0.4);
+        }
+
+        /* Main 2-Column Workspace */
+        .workspace {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Left: 3D Viewport */
+        .viewport-wrap {
+            flex: 1.18;
+            position: relative;
+            background: radial-gradient(circle at 50% 35%, #162238 0%, #090e1a 100%);
+            min-width: 0;
+            min-height: 280px;
+        }
+
+        #three-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: grab;
+        }
+
+        #three-canvas:active {
+            cursor: grabbing;
+        }
+
+        .viewport-hud {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            pointer-events: none;
+            gap: 8px;
+        }
+
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(6px);
+            border: 1px solid var(--border);
+            padding: 6px 11px;
+            border-radius: 8px;
+            font-size: 12px;
+            pointer-events: auto;
+        }
+
+        .hud-title {
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 13px;
+        }
+
+        .hud-sub {
+            color: var(--text-muted);
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        .hud-actions {
+            display: flex;
+            gap: 6px;
+            pointer-events: auto;
+        }
+
+        .hud-btn {
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .hud-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .legend-bar {
+            position: absolute;
+            bottom: 10px;
+            left: 12px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 5px 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .dot-high {
+            background: #22c55e;
+            box-shadow: 0 0 6px #22c55e;
+        }
+
+        .dot-low {
+            background: #475569;
+        }
+
+        .dot-hiz {
+            background: transparent;
+            border: 1.5px dashed #94a3b8;
+        }
+
+        .dot-err {
+            background: #ef4444;
+            box-shadow: 0 0 6px #ef4444;
+        }
+
+        /* Right: Control & Learning Panel */
+        .side-panel {
+            flex: 0.92;
+            max-width: 560px;
+            min-width: 340px;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .panel-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Lesson Navigation Strip */
+        .lesson-bar {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 5px;
+        }
+
+        .lesson-chip {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            border-radius: 7px;
+            padding: 6px 4px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.15s;
+        }
+
+        .lesson-chip:hover {
+            border-color: var(--accent);
+            color: var(--text-main);
+        }
+
+        .lesson-chip.active {
+            background: rgba(56, 189, 248, 0.18);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        .card-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        /* "What's happening?" Live Box */
+        .live-box {
+            background: linear-gradient(180deg, rgba(16, 185, 129, 0.08), rgba(15, 23, 42, 0.9));
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        .live-box.danger {
+            background: linear-gradient(180deg, rgba(239, 68, 68, 0.18), rgba(15, 23, 42, 0.95));
+            border-color: var(--danger);
+        }
+
+        .live-row {
+            font-size: 12.5px;
+            line-height: 1.5;
+            margin-bottom: 6px;
+        }
+
+        .live-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .live-label {
+            font-weight: 700;
+            color: var(--accent-2);
+        }
+
+        .live-box.danger .live-label {
+            color: #fca5a5;
+        }
+
+        .trap-pill {
+            margin-top: 8px;
+            background: rgba(245, 158, 11, 0.12);
+            border-left: 3px solid var(--warn);
+            padding: 7px 9px;
+            border-radius: 0 6px 6px 0;
+            font-size: 12px;
+            line-height: 1.45;
+            color: #fde68a;
+        }
+
+        /* Controls UI */
+        .ctrl-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .ctrl-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .ctrl-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 600;
+            min-width: 72px;
+            font-family: var(--font-mono);
+        }
+
+        .bit-btn {
+            min-width: 34px;
+            height: 30px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg-input);
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-weight: 700;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 0 6px;
+            transition: all 0.12s;
+        }
+
+        .bit-btn.on {
+            background: rgba(34, 197, 94, 0.22);
+            border-color: #22c55e;
+            color: #86efac;
+        }
+
+        .bit-btn.active-low-on {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: var(--accent);
+            color: #bae6fd;
+        }
+
+        .bit-btn.danger-on {
+            background: rgba(239, 68, 68, 0.25);
+            border-color: var(--danger);
+            color: #fecaca;
+        }
+
+        .action-btn {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: filter 0.15s;
+        }
+
+        .action-btn:hover {
+            filter: brightness(1.12);
+        }
+
+        .action-btn.sec {
+            background: #334155;
+            color: var(--text-main);
+        }
+
+        .action-btn.warn {
+            background: #d97706;
+        }
+
+        .action-btn.danger {
+            background: #dc2626;
+        }
+
+        .action-btn.green {
+            background: #059669;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        /* Tables & Theory */
+        .theory-text {
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: #cbd5e1;
+        }
+
+        .theory-text p {
+            margin-bottom: 7px;
+        }
+
+        .theory-text p:last-child {
+            margin-bottom: 0;
+        }
+
+        .term {
+            color: #7dd3fc;
+            font-weight: 600;
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .gloss-inline {
+            color: #94a3b8;
+            font-style: italic;
+            font-size: 11.5px;
+        }
+
+        table.mini-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+            font-family: var(--font-mono);
+            margin-top: 8px;
+        }
+
+        table.mini-table th,
+        table.mini-table td {
+            border: 1px solid var(--border);
+            padding: 5px 6px;
+            text-align: center;
+        }
+
+        table.mini-table th {
+            background: #0f172a;
+            color: var(--accent);
+        }
+
+        table.mini-table tr.hl {
+            background: rgba(56, 189, 248, 0.16);
+            color: #fff;
+            font-weight: 700;
+        }
+
+        /* Mini Quiz & Exam */
+        .quiz-q {
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            line-height: 1.45;
+        }
+
+        .quiz-opt {
+            display: block;
+            width: 100%;
+            text-align: left;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 8px 10px;
+            border-radius: 7px;
+            font-size: 12px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+
+        .quiz-opt:hover {
+            border-color: var(--accent);
+        }
+
+        .quiz-opt.selected {
+            border-color: var(--accent);
+            background: rgba(56, 189, 248, 0.15);
+        }
+
+        .quiz-opt.correct {
+            border-color: #22c55e;
+            background: rgba(34, 197, 94, 0.18);
+            color: #bbf7d0;
+        }
+
+        .quiz-opt.wrong {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.18);
+            color: #fecaca;
+        }
+
+        .quiz-feedback {
+            font-size: 12px;
+            line-height: 1.45;
+            padding: 8px;
+            border-radius: 7px;
+            margin-top: 6px;
+            background: rgba(15, 23, 42, 0.7);
+            border: 1px solid var(--border);
+        }
+
+        .short-input {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .search-box {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .dict-item {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .dict-term {
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 13px;
+        }
+
+        .dict-desc {
+            font-size: 12.5px;
+            color: #cbd5e1;
+            margin-top: 4px;
+            line-height: 1.45;
+        }
+
+        .timing-canvas-wrap {
+            width: 100%;
+            background: #090e1a;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px;
+            margin-top: 8px;
+        }
+
+        #timing-2d {
+            width: 100%;
+            height: 175px;
+            display: block;
+        }
+
+        .badge-tag {
+            display: inline-block;
+            font-size: 10.5px;
+            font-family: var(--font-mono);
+            padding: 2px 6px;
+            border-radius: 5px;
+            background: rgba(56, 189, 248, 0.16);
+            color: #7dd3fc;
+            margin-right: 4px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Responsive: stack 3D scene above panel on smaller screens */
+        @media (max-width: 900px) {
+            body {
+                height: auto;
+                min-height: 100vh;
+                overflow-y: auto;
+            }
+
+            .workspace {
+                flex-direction: column;
+                overflow: visible;
+            }
+
+            .viewport-wrap {
+                flex: none;
+                height: 42vh;
+                min-height: 290px;
+            }
+
+            .side-panel {
+                flex: none;
+                max-width: none;
+                min-width: 0;
+                border-left: none;
+                border-top: 1px solid var(--border);
+            }
+
+            .panel-scroll {
+                overflow-y: visible;
+            }
+        }
+
+        /* ==================================================================
+           HARDWARE LAB INSTRUMENT OVERRIDES (lab-theme.css)
+           ================================================================== */
+        :root {
+            --bg-main: var(--bg-canvas);
+            --bg-panel: var(--bg-surface);
+            --bg-card: var(--bg-elevated);
+            --bg-input: var(--bg-inset);
+            --border: var(--border-hairline);
+            --text-main: var(--text-primary);
+            --text-muted: var(--text-secondary);
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+        }
+
+        header {
+            height: 44px !important;
+            background: var(--bg-surface) !important;
+            border-bottom: 1px solid var(--border-hairline) !important;
+            padding: 0 14px !important;
+        }
+
+        .brand-badge,
+        .tab-btn,
+        .hud-pill,
+        .hud-btn,
+        .lesson-chip,
+        .card,
+        .btn,
+        .quiz-opt,
+        .exam-card,
+        .trap-card,
+        .dict-item,
+        input,
+        select {
+            border-radius: var(--radius-sm) !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+            background-image: none !important;
+        }
+
+        .hud-pill,
+        .card,
+        .exam-card,
+        .trap-card,
+        .dict-item {
+            background: var(--bg-surface) !important;
+            border: 1px solid var(--border-hairline) !important;
+        }
+
+        .viewport-wrap {
+            flex: 1 1 68% !important;
+            min-width: 0 !important;
+        }
+
+        .inspector,
+        .side-panel,
+        .right-pane {
+            border-left: 1px solid var(--border-hairline) !important;
+        }
+
+        code,
+        .mono,
+        #lesson-badge,
+        #exam-score-badge,
+        #live-content {
+            font-family: var(--font-mono) !important;
+            font-variant-numeric: tabular-nums !important;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- UNIFIED TOP INSTRUMENT BAR -->
+    <nav class="lab-topbar" aria-label="Thanh điều hướng phòng thí nghiệm">
+        <div class="lab-topbar-left">
+            <a class="lab-home-link" href="index.html">← Trang chủ</a>
+            <span class="lab-divider-v" aria-hidden="true"></span>
+            <span class="lab-module-badge">LAB-05</span>
+            <span class="lab-topbar-title">Digital Systems 3D Lab — 10 Bài Học Ghép Tầng &amp; MSI</span>
+        </div>
+        <div class="lab-topbar-right">
+            <span class="lab-switcher-label">Chuyển mạch</span>
+            <select class="lab-select" aria-label="Chuyển nhanh sang mạch khác" onchange="if(this.value) window.location.href=this.value">
+                <option value="7segLED.html">LAB-01: BCD-to-7-Segment (7447/7448)</option>
+                <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20IC%207445%20%C4%91i%E1%BB%81u%20khi%E1%BB%83n%20Relay%20K2%20(%2B24V).html">LAB-02: IC 7445 &amp; Relay K2 (+24V)</option>
+                <option value="M%C3%B4%20ph%E1%BB%8Fng%203D%20M%E1%BA%A1ch%20Output%20Totem-pole%20%26%20Open-collector.html">LAB-03: Totem-pole &amp; Open-collector</option>
+                <option value="LCD.html">LAB-04: Kiến trúc 9 lớp TFT-LCD</option>
+                <option value="Cascade.html" selected>LAB-05: 10 Bài Học Ghép Tầng &amp; MSI</option>
+                <option value="mach-nhap-ban-phim-3d-2d.html">LAB-06: Mạch Nhập Bàn Phím 74LS147</option>
+            </select>
+            <button type="button" class="lab-btn" onclick="HTSLab.toggleTheme(this)">Giao diện: Tối</button>
+        </div>
+    </nav>
+
+    <header>
+        <div class="brand">
+            <span class="brand-badge">HCMUT CS1</span>
+            <span>Digital Systems 3D Interactive Lab</span>
+        </div>
+        <nav class="main-tabs">
+            <button class="tab-btn active" data-tab="lessons">10 Bài Học 3D</button>
+            <button class="tab-btn" data-tab="exam">Đề Thi Mô Phỏng (12)</button>
+            <button class="tab-btn" data-tab="traps">Bẫy Thi Cuối Kỳ</button>
+            <button class="tab-btn" data-tab="dict">Từ Điển Thuật Ngữ</button>
+        </nav>
+    </header>
+
+    <main class="workspace">
+        <!-- Left: Interactive 3D Canvas -->
+        <section class="viewport-wrap">
+            <canvas id="three-canvas"></canvas>
+            <div class="viewport-hud">
+                <div class="hud-pill">
+                    <div class="hud-title" id="hud-lesson-title">Bài 1: Magnitude Comparator (74HC85)</div>
+                    <div class="hud-sub">Kéo chuột trái để xoay • Cuộn để zoom • Kéo chuột phải để dịch chuyển</div>
+                </div>
+                <div class="hud-actions">
+                    <button class="hud-btn" id="btn-reset-cam">Đặt lại góc nhìn</button>
+                </div>
+            </div>
+            <div class="legend-bar">
+                <span class="legend-item"><i class="dot dot-high"></i>Logic 1 (HIGH)</span>
+                <span class="legend-item"><i class="dot dot-low"></i>Logic 0 (LOW)</span>
+                <span class="legend-item"><i class="dot dot-hiz"></i>Hi-Z (Ngắt kết nối)</span>
+                <span class="legend-item"><i class="dot dot-err"></i>Bus Contention (Xung đột)</span>
+            </div>
+        </section>
+
+        <!-- Right: Control & Study Panel -->
+        <aside class="side-panel">
+            <!-- TAB 1: LESSONS -->
+            <div class="panel-scroll" id="tab-lessons">
+                <div class="lesson-bar" id="lesson-selector"></div>
+
+                <!-- Dynamic Controls Card -->
+                <div class="card">
+                    <div class="card-title">
+                        <span>Bảng Điều Khiển Mạch</span>
+                        <span id="lesson-badge" class="badge-tag">Bài 1 / 10</span>
+                    </div>
+                    <div id="lesson-controls"></div>
+                </div>
+
+                <!-- "What is happening?" Live Explainer -->
+                <div class="live-box" id="live-box">
+                    <div class="card-title" style="color:#34d399; margin-bottom:6px;">
+                        <span>Đang xảy ra gì? (Cập nhật trực tiếp)</span>
+                    </div>
+                    <div id="live-content"></div>
+                </div>
+
+                <!-- Theory & Diagrams Card -->
+                <div class="card">
+                    <div class="card-title"><span>Lý Thuyết &amp; Ghi Nhớ Nhanh</span></div>
+                    <div id="lesson-theory" class="theory-text"></div>
+                </div>
+
+                <!-- Per-lesson Quick Quiz -->
+                <div class="card">
+                    <div class="card-title"><span>Kiểm Tra Nhanh Bài Này</span></div>
+                    <div id="lesson-quiz"></div>
+                </div>
+            </div>
+
+            <!-- TAB 2: MOCK FINAL EXAM -->
+            <div class="panel-scroll hidden" id="tab-exam">
+                <div class="card">
+                    <div class="card-title">
+                        <span>Đề Thi Mô Phỏng Cuối Kỳ (Tiếng Anh chuẩn HCMUT)</span>
+                        <span class="badge-tag" id="exam-score-badge">Chưa chấm</span>
+                    </div>
+                    <p class="theory-text" style="margin-bottom:10px;">
+                        Gồm <strong>12 câu</strong> (10 trắc nghiệm + 2 câu thiết kế ngắn) phủ đủ: Cascading Comparator
+                        (2), Code Converter (2), Tristate Buffer (2), 74ALS173 &amp; Data Bus (3), Timing Diagram (2),
+                        Tổng hợp (1). Làm xong bấm <strong>Chấm điểm</strong> để xem giải thích tiếng Việt chi tiết.
+                    </p>
+                    <div class="ctrl-group">
+                        <button class="action-btn green" id="btn-grade-exam">Chấm điểm ngay</button>
+                        <button class="action-btn sec" id="btn-reset-exam">Làm lại từ đầu</button>
+                    </div>
+                </div>
+                <div id="exam-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </div>
+
+            <!-- TAB 3: EXAM TRAPS -->
+            <div class="panel-scroll hidden" id="tab-traps">
+                <div class="card">
+                    <div class="card-title" style="color:#fbbf24;"><span>7 Bẫy Kinh Điển Hay Mất Điểm Nhất Ở Đề Cuối
+                            Kỳ</span></div>
+                    <p class="theory-text">Đọc kỹ trước khi vào phòng thi: chỉ cần dính 1 trong 7 bẫy này là sai nguyên
+                        câu hoặc vẽ ngược toàn bộ giản đồ!</p>
+                </div>
+                <div id="traps-list" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </div>
+
+            <!-- TAB 4: GLOSSARY -->
+            <div class="panel-scroll hidden" id="tab-dict">
+                <div class="card">
+                    <div class="card-title"><span>Từ Điển Thuật Ngữ Digital Systems</span></div>
+                    <input type="text" id="dict-search" class="search-box"
+                        placeholder="Tìm thuật ngữ (VD: Hi-Z, Active-LOW, Bus, Latch, Propagation)..." />
+                </div>
+                <div id="dict-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Three.js r128 from cdnjs + OrbitControls r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. IN-MEMORY APPLICATION STATE (NO localStorage / sessionStorage USED)
+            // =========================================================================
+            const state = {
+                activeTab: 'lessons',
+                lessonId: 1,
+                // Lesson 1: 74HC85 Comparator
+                l1: { mode8bit: false, A: 0b1010, B: 0b1001, A8: 0b10100101, B8: 0b10100011, iaGt: 0, iaLt: 0, iaEq: 1 },
+                // Lesson 2: Digital Thermostat
+                l2: { temp: 20, setpoint: 22, furnaceOn: true },
+                // Lesson 3: Counter/Decoder Timing
+                l3: { count: 0, autoTimer: null },
+                // Lesson 4: BCD to Binary Converter (2x 74HC83)
+                l4: { tens: 5, units: 2 }, // Default 0101 0010 (BCD 52)
+                // Lesson 5: Tristate Buffer
+                l5: { activeLow: false, enable: 1, input: 1, contentionTest: false },
+                // Lesson 6: 74ALS173 Tristate Register
+                l6: { D: 0b1011, Q: 0b0000, IE1: 0, IE2: 0, OE1: 0, OE2: 0, MR: 1, flashTick: 0 },
+                // Lesson 7: Data Bus Register-to-Register Transfer
+                l7: {
+                    regA: 0b1011, regB: 0b0110, regC: 0b0000,
+                    OEA: 1, OEB: 1, OEC: 1,
+                    IEA: 1, IEB: 1, IEC: 1,
+                    step: 0, flashC: 0
+                },
+                // Lesson 8: Bus Timing Diagram
+                l8: { timePct: 50 }, // 0..100, t1=25, t2=55, t3=80
+                // Lesson 9: Simplified Bus Representation
+                l9: { simplified: false, oe: 0, dataByte: 0b10101100 },
+                // Lesson 10: Bidirectional Busing
+                l10: { regVal: 0b1101, busExtVal: 0b0110, IE: 1, OE: 0, flashTick: 0 },
+                // Lesson Mini-Quiz answers
+                miniAnswers: {},
+                // Mock Exam state
+                examAnswers: {},
+                examGraded: false
+            };
+
+            // =========================================================================
+            // 2. GLOSSARY, TRAPS & MOCK EXAM DATA
+            // =========================================================================
+            const GLOSSARY = [
+                { term: 'Magnitude Comparator', vi: 'Mạch so sánh độ lớn: so sánh hai số nhị phân A và B để cho biết A > B, A < B hay A = B (VD: IC 74HC85).' },
+                { term: 'Cascading Input', vi: 'Ngõ vào nối tầng (IA>B, IA<B, IA=B): nhận kết quả so sánh từ chip tầng thấp (bit nhỏ) truyền lên chip tầng cao (bit lớn).' },
+                { term: 'Active-HIGH', vi: 'Kích hoạt mức CAO: chân điều khiển thực hiện chức năng khi nhận mức logic 1 (không có vòng tròn đảo ở ký hiệu).' },
+                { term: 'Active-LOW', vi: 'Kích hoạt mức THẤP: chân điều khiển thực hiện chức năng khi nhận mức logic 0 (có vòng tròn đảo hoặc gạch ngang trên tên chân, VD: OĒ, MŘ).' },
+                { term: 'ADC (Analog-to-Digital Converter)', vi: 'Bộ chuyển đổi tín hiệu tương tự (như điện áp cảm biến nhiệt) sang số nhị phân để mạch số xử lý.' },
+                { term: 'SR Latch', vi: 'Mạch chốt nhớ 1 bit tạo từ 2 cổng NOR (hoặc NAND) mắc chéo nhau; giữ nguyên trạng thái SET (1) hoặc CLEAR (0) ngay cả khi tín hiệu kích đã tắt.' },
+                { term: 'Counter', vi: 'Bộ đếm: đếm số xung Clock đi vào và xuất ra giá trị đếm dạng nhị phân.' },
+                { term: 'Decoder', vi: 'Bộ giải mã: chuyển mã nhị phân ở ngõ vào thành tín hiệu kích hoạt duy nhất một ngõ ra tương ứng (thường Active-LOW).' },
+                { term: 'Code Converter', vi: 'Mạch chuyển mã: đổi một dạng biểu diễn số này sang dạng khác, ví dụ đổi BCD sang Binary.' },
+                { term: 'BCD (Binary-Coded Decimal)', vi: 'Số thập phân mã hóa nhị phân: mỗi chữ số thập phân (0-9) được mã hóa riêng bằng đúng 4 bit nhị phân.' },
+                { term: 'MSB / LSB', vi: 'MSB (Most Significant Bit): bit có trọng số lớn nhất (bên trái nhất). LSB (Least Significant Bit): bit có trọng số nhỏ nhất (bên phải nhất).' },
+                { term: 'Tristate Buffer', vi: 'Cổng đệm 3 trạng thái: ngõ ra có thể ở mức 0, mức 1, hoặc trạng thái thứ ba là Hi-Z.' },
+                { term: 'Hi-Z (High Impedance)', vi: 'Trạng thái tổng trở cao (ngắt kết nối): chân output như bị cắt dây, không kéo bus lên 1 cũng không kéo xuống 0.' },
+                { term: 'Bus Contention', vi: 'Xung đột bus: lỗi thiết kế xảy ra khi có từ 2 thiết bị trở lên cùng xuất dữ liệu (cùng Output Enable) lên chung một đường bus, gây dữ liệu sai hoặc hỏng IC.' },
+                { term: 'Register', vi: 'Thanh ghi: nhóm nhiều Flip-Flop ghép chung xung Clock để lưu trữ cùng lúc một từ dữ liệu nhiều bit (VD: 74ALS173 lưu 4 bit).' },
+                { term: 'Enable / Input Enable (IE) / Output Enable (OE)', vi: 'Chân cho phép hoạt động. IE cho phép nạp dữ liệu vào register; OE cho phép xuất dữ liệu từ register ra bus.' },
+                { term: 'Clock (CP) & Rising Edge', vi: 'Xung nhịp đồng bộ toàn hệ thống. Rising Edge (cạnh lên ↑) là thời điểm tín hiệu chuyển từ 0 lên 1 — lúc Flip-Flop chốt dữ liệu mới.' },
+                { term: 'Master Reset (MR)', vi: 'Chân xóa tổng: khi kích hoạt sẽ xóa ngay toàn bộ các Flip-Flop trong thanh ghi về 0.' },
+                { term: 'Data Bus', vi: 'Đường dây chung truyền dữ liệu nhiều bit giữa nhiều thanh ghi hoặc giữa CPU và thiết bị ngoại vi.' },
+                { term: 'Bidirectional', vi: 'Hai chiều: một chân I/O dùng chung cho cả việc nhận dữ liệu (Input) lẫn phát dữ liệu (Output) để giảm số chân IC.' },
+                { term: 'Don\'t care (X)', vi: 'Không quan tâm: ký hiệu X trong bảng sự thật nghĩa là ngõ vào đó bằng 0 hay 1 đều không ảnh hưởng đến ngõ ra.' },
+                { term: 'Propagation Delay', vi: 'Độ trễ lan truyền: khoảng thời gian cực nhỏ (nano giây) từ khi ngõ vào thay đổi đến khi ngõ ra phản hồi xong.' }
+            ];
+
+            const EXAM_TRAPS = [
+                {
+                    title: '1. Nhầm Active-LOW và Active-HIGH',
+                    desc: 'Hầu hết chân điều khiển trên IC thực tế (74ALS173: IĒ1, IĒ2, OĒ1, OĒ2, MŘ; Decoder output O̅3, O̅6) đều là Active-LOW (có vòng tròn nhỏ ở chân hoặc dấu gạch ngang trên đầu). Muốn BẬT chức năng phải đặt mức 0 (LOW), đặt 1 là TẮT!'
+                },
+                {
+                    title: '2. Quên cố định Cascade Input ở tầng thấp nhất của 74HC85',
+                    desc: 'Khi ghép 2 IC 74HC85 để so sánh 8 bit, tầng thấp nhất (A3..A0, B3..B0) bắt buộc nối: IA>B = 0, IA<B = 0, IA=B = 1. Nếu bạn để IA=B = 0 thì khi 2 số 8-bit bằng nhau hoàn toàn, ngõ ra OA=B sẽ sai (ra 0 thay vì 1).'
+                },
+                {
+                    title: '3. Nghĩ rằng Hi-Z tương đương với mức 0',
+                    desc: 'Sai hoàn toàn! Logic 0 là đang nối xuống GND (0V). Hi-Z (High Impedance) là ngắt mạch hở như cắt đứt dây. Nhờ Hi-Z mà nhiều IC có thể nối chung một dây bus mà không chập mạch.'
+                },
+                {
+                    title: '4. Kích hoạt 2 Output Enable (OE) cùng lúc trên Data Bus',
+                    desc: 'Quy tắc vàng của Bus: tại một thời điểm CHỈ ĐƯỢC TỐI ĐA 1 thiết bị có OE ở mức kích hoạt (LOW). Nếu 2 thiết bị cùng xuất ra bus (một con đẩy 1, một con kéo 0) sẽ gây Bus Contention → dữ liệu vô nghĩa và quá dòng cháy chip.'
+                },
+                {
+                    title: '5. Nghĩ rằng dữ liệu nạp ngay khi IĒ = 0 và Clock đang ở mức HIGH',
+                    desc: 'Thanh ghi 74ALS173 dùng Flip-Flop kích cạnh lên (positive edge-triggered). Dữ liệu D chỉ được chốt vào Q đúng khoảnh khắc Clock nhảy từ 0 lên 1 (↑). Giữ Clock ở mức 1 đứng yên sẽ KHÔNG nạp dữ liệu mới.'
+                },
+                {
+                    title: '6. Đọc ngược thứ tự MSB / LSB trong BCD và Binary',
+                    desc: 'Chữ số hàng chục BCD nằm bên TRÁI (trọng số 80, 40, 20, 10), hàng đơn vị nằm bên PHẢI (8, 4, 2, 1). Trong Binary b6..b0, b6 là MSB (trọng số 64, bên trái) và b0 là LSB (trọng số 1, bên phải).'
+                },
+                {
+                    title: '7. Đọc sai Timing Diagram (Giản đồ thời gian)',
+                    desc: 'Luôn đọc từ trái sang phải theo trục thời gian. Tìm cạnh lên của Clock (t2) rồi gióng thẳng đứng lên/xuống để kiểm tra trạng thái IE, OE và dữ liệu trên Bus. Vùng gạch chéo nghĩa là Hi-Z (không có dữ liệu hợp lệ).'
+                }
+            ];
+
+            const EXAM_QUESTIONS = [
+                {
+                    id: 'q1', type: 'mcq', topic: 'Cascading Comparator',
+                    q: 'Two 74HC85 comparators are cascaded to compare two 8-bit numbers. What logic levels must be applied to the cascade inputs (IA>B, IA<B, IA=B) of the LOWER-ORDER chip?',
+                    opts: ['IA>B = 1, IA<B = 1, IA=B = 0', 'IA>B = 0, IA<B = 0, IA=B = 1', 'IA>B = 0, IA<B = 0, IA=B = 0', 'IA>B = 1, IA<B = 0, IA=B = 0'],
+                    ans: 1,
+                    exp: 'Tầng thấp nhất không có tầng nào thấp hơn nó, nên ta giả định phần bit thấp hơn nữa đang "bằng nhau" bằng cách nối IA>B = 0, IA<B = 0, IA=B = 1.'
+                },
+                {
+                    id: 'q2', type: 'mcq', topic: 'Cascading Comparator',
+                    q: 'In an 8-bit comparator made from two 74HC85 ICs, A = 1010 0011 and B = 1010 1100. What is the final output of the HIGHER-ORDER 74HC85?',
+                    opts: ['OA>B = 1, OA<B = 0, OA=B = 0', 'OA>B = 0, OA<B = 0, OA=B = 1', 'OA>B = 0, OA<B = 1, OA=B = 0', 'Undefined'],
+                    ans: 2,
+                    exp: '4 bit cao của A và B đều là 1010 (bằng nhau), nên IC tầng cao sẽ dựa vào kết quả Cascade Input từ tầng thấp. Ở tầng thấp: 0011 (3) < 1100 (12), nên tầng thấp truyền IA<B = 1 lên tầng cao → kết quả cuối OA<B = 1.'
+                },
+                {
+                    id: 'q3', type: 'mcq', topic: 'Code Converter',
+                    q: 'Convert the 8-bit BCD code 0101 0010 (representing decimal 52) into its equivalent 7-bit Binary number (b6..b0).',
+                    opts: ['0110100', '1010010', '0110010', '1101000'],
+                    ans: 0,
+                    exp: 'BCD 0101 0010 có các bit 1 tại trọng số 40, 10 và 2. Cộng theo nhị phân: 40 (0101000) + 10 (0001010) + 2 (0000010) = 52 = 0110100 (32 + 16 + 4).'
+                },
+                {
+                    id: 'q4', type: 'mcq', topic: 'Code Converter',
+                    q: 'In the BCD-to-Binary converter using two 74HC83 4-bit binary adders, why is the LSB of the BCD units digit (A0) connected directly to binary output b0?',
+                    opts: ['Because 74HC83 has only 3 inputs', 'Because all other BCD bit weights (2, 4, 8, 10, 20, 40, 80) are even numbers', 'Because A0 is always 0', 'To reduce propagation delay to zero'],
+                    ans: 1,
+                    exp: 'Tất cả các bit BCD khác đều có trọng số chẵn (2, 4, 8, 10, 20, 40, 80), chỉ duy nhất bit A0 có trọng số lẻ (1). Do đó bit lẻ b0 của kết quả nhị phân luôn bằng đúng A0!'
+                },
+                {
+                    id: 'q5', type: 'mcq', topic: 'Tristate Buffer',
+                    q: 'What does the Hi-Z (High Impedance) output state of a tristate buffer physically mean?',
+                    opts: ['The output is forced to Logic 0 (0V)', 'The output oscillates between 0 and 1', 'The output is effectively disconnected (open circuit) from the bus', 'The output supplies maximum current'],
+                    ans: 2,
+                    exp: 'Hi-Z là trạng thái tổng trở cực lớn, tương đương ngắt công tắc hở mạch khỏi bus, không phải mức 0 cũng không phải mức 1.'
+                },
+                {
+                    id: 'q6', type: 'mcq', topic: 'Tristate Buffer',
+                    q: 'A tristate buffer has an ACTIVE-LOW enable pin (Ē). If Input = 1 and Ē = 1, what is the Output?',
+                    opts: ['1', '0', 'Hi-Z', 'Inverted (0)'],
+                    ans: 2,
+                    exp: 'Vì chân Enable là Active-LOW (Ē), nó chỉ cho phép truyền tín hiệu khi Ē = 0. Khi Ē = 1 buffer bị tắt nên Output rơi vào trạng thái Hi-Z.'
+                },
+                {
+                    id: 'q7', type: 'mcq', topic: '74ALS173 & Data Bus',
+                    q: 'In a shared Data Bus connecting three 74ALS173 registers (A, B, C), what happens if OEA = 0 and OEB = 0 at the same time?',
+                    opts: ['The bus outputs the logical OR of A and B', 'Bus contention occurs, causing indeterminate logic levels and possible IC damage', 'Register C receives A + B', 'Nothing happens until a clock pulse arrives'],
+                    ans: 1,
+                    exp: 'Cả OEA và OEB đều bằng 0 (Active-LOW) nghĩa là cả A và B cùng đẩy dữ liệu lên bus → gây Bus Contention (xung đột bus), dữ liệu không xác định và có thể hỏng IC.'
+                },
+                {
+                    id: 'q8', type: 'mcq', topic: '74ALS173 & Data Bus',
+                    q: 'For a 74ALS173 register with MR = 1 (inactive), which exact condition loads new data from D3..D0 into internal flip-flops Q3..Q0?',
+                    opts: ['IE1 = 0, IE2 = 0 and a rising edge (↑) on CP', 'IE1 = 1, IE2 = 1, and CP = HIGH', 'OE1 = 0, OE2 = 0 and a rising edge (↑) on CP', 'IE1 = 0, IE2 = 1 and falling edge on CP'],
+                    ans: 0,
+                    exp: '74ALS173 yêu cầu cả 2 chân Active-LOW Input Enable đều bằng 0 (IĒ1 = IĒ2 = 0), MŘ không kích hoạt (= 1), và có cạnh lên (↑) của xung Clock CP.'
+                },
+                {
+                    id: 'q9', type: 'short', topic: '74ALS173 & Data Bus (Short Design)',
+                    q: 'Short Design: Three 74ALS173 registers (A, B, C) share a data bus. Write the required active-LOW values of OEA, OEB, OEC, IEA, IEB, IEC to transfer data from Register B to Register A ([B] → [A]). (Format example: OEB=0, IEA=0, others=1)',
+                    keywords: ['OEB=0', 'IEA=0'],
+                    modelAns: 'OEB = 0, IEA = 0; tất cả các chân còn lại (OEA, OEC, IEB, IEC) = 1, sau đó cấp 1 xung Clock cạnh lên (↑ CP).',
+                    exp: 'B là nguồn phát nên chỉ OEB = 0 (OEA = OEC = 1). A là đích nhận nên chỉ IEA = 0 (IEB = IEC = 1). Cuối cùng cấp xung Clock cạnh lên.'
+                },
+                {
+                    id: 'q10', type: 'mcq', topic: 'Timing Diagram',
+                    q: 'In the standard register-to-register transfer timing diagram ([A] → [C]) with markers t1, t2, t3, what event occurs at t2?',
+                    opts: ['Register A outputs are disabled and bus returns to Hi-Z', 'The rising edge of Clock latches valid data from DB3..DB0 into Register C', 'Register A first places data onto the bus', 'Master Reset clears Register C'],
+                    ans: 1,
+                    exp: 't1 là lúc OEA xuống LOW để A đẩy dữ liệu lên bus; t2 là cạnh lên của Clock để C chốt dữ liệu hợp lệ trên bus; t3 là lúc OEA lên HIGH trả bus về Hi-Z.'
+                },
+                {
+                    id: 'q11', type: 'mcq', topic: 'Timing Diagram',
+                    q: 'On a bus timing diagram, a cross-hatched (shaded) region on DB3..DB0 after t3 indicates:',
+                    opts: ['All bus lines are Logic 1', 'All bus lines are Logic 0', 'The bus is in the Hi-Z (floating/disconnected) state', 'A clock glitch occurred'],
+                    ans: 2,
+                    exp: 'Sau t3 khi OEA trở về 1 (tắt xuất), không còn thanh ghi nào lái bus nữa nên vùng gạch chéo biểu thị trạng thái Hi-Z.'
+                },
+                {
+                    id: 'q12', type: 'short', topic: 'Synthesis (Short Design)',
+                    q: 'Short Design: Why do modern microprocessors use Bidirectional Registers (shared I/O pins) and simplified bus notation like "/8" instead of separate unidirectional input/output pins? Give the key hardware benefit.',
+                    keywords: ['pin', 'chân', 'wire', 'dây', 'giảm', 'reduce', 'fewer'],
+                    modelAns: 'Giảm một nửa số chân IC và số đường dây nối vào Data Bus (VD: chỉ cần 4 chân I/O thay vì 4 chân Input + 4 chân Output = 8 chân), giúp mạch gọn và rẻ hơn.',
+                    exp: 'Bidirectional busing gộp chân vào/ra thành 1 chân I/O chung điều khiển bằng IE và OE, giúp tiết kiệm đáng kể số chân IC (package pins) và diện tích mạch in.'
+                }
+            ];
+
+            // =========================================================================
+            // 3. THREE.JS SCENE ENGINE & 3D COMPONENT BUILDERS
+            // =========================================================================
+            const canvas = document.getElementById('three-canvas');
+            const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 200);
+            camera.position.set(0, 8.5, 13.5);
+
+            // Initialize OrbitControls (with lightweight fallback if CDN script is unreachable)
+            let controls;
+            if (typeof THREE.OrbitControls === 'function') {
+                controls = new THREE.OrbitControls(camera, canvas);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.08;
+                controls.maxDistance = 32;
+                controls.minDistance = 4;
+            } else {
+                // Minimal zero-dependency orbit fallback
+                const spherical = new THREE.Spherical().setFromVector3(camera.position);
+                const target = new THREE.Vector3();
+                let dragging = false, prevX = 0, prevY = 0;
+                canvas.addEventListener('pointerdown', e => { dragging = true; prevX = e.clientX; prevY = e.clientY; });
+                window.addEventListener('pointerup', () => { dragging = false; });
+                window.addEventListener('pointermove', e => {
+                    if (!dragging) return;
+                    spherical.theta -= (e.clientX - prevX) * 0.008;
+                    spherical.phi = Math.max(0.2, Math.min(Math.PI - 0.2, spherical.phi - (e.clientY - prevY) * 0.008));
+                    prevX = e.clientX; prevY = e.clientY;
+                    camera.position.setFromSpherical(spherical).add(target);
+                    camera.lookAt(target);
+                });
+                canvas.addEventListener('wheel', e => {
+                    spherical.radius = Math.max(4, Math.min(30, spherical.radius + e.deltaY * 0.01));
+                    camera.position.setFromSpherical(spherical).add(target);
+                }, { passive: true });
+                controls = {
+                    target,
+                    update: () => { camera.lookAt(target); },
+                    reset: () => { spherical.set(16, 1.0, 0); target.set(0, 0, 0); camera.position.setFromSpherical(spherical); }
+                };
+            }
+
+            // Static studio lighting & PCB reference grid
+            scene.add(new THREE.AmbientLight(0xdbeafe, 0.72));
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(8, 16, 10);
+            scene.add(dirLight);
+            const rimLight = new THREE.PointLight(0x38bdf8, 0.55, 40);
+            rimLight.position.set(-10, 6, -8);
+            scene.add(rimLight);
+
+            const gridHelper = new THREE.GridHelper(26, 26, 0x1e3a5f, 0x132038);
+            gridHelper.position.y = -0.02;
+            scene.add(gridHelper);
+
+            // Dynamic group cleared on every lesson rebuild
+            const lessonGroup = new THREE.Group();
+            scene.add(lessonGroup);
+            let activePulses = [];
+            let activeBlinkers = [];
+
+            /**
+             * Dispose all geometries, materials, and textures inside the active lesson group.
+             */
+            function clearLessonScene() {
+                activePulses = [];
+                activeBlinkers = [];
+                while (lessonGroup.children.length > 0) {
+                    const obj = lessonGroup.children[0];
+                    obj.traverse(node => {
+                        if (node.geometry) node.geometry.dispose();
+                        if (node.material) {
+                            const mats = Array.isArray(node.material) ? node.material : [node.material];
+                            mats.forEach(m => {
+                                if (m.map) m.map.dispose();
+                                m.dispose();
+                            });
+                        }
+                    });
+                    lessonGroup.remove(obj);
+                }
+            }
+
+            /**
+             * Create a crisp 2D canvas texture for IC labels or floating 3D tags.
+             */
+            function makeTextTexture(text, subtext, bg, fg, w = 512, h = 256) {
+                const c = document.createElement('canvas');
+                c.width = w; c.height = h;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+                ctx.lineWidth = 6;
+                ctx.strokeRect(4, 4, w - 8, h - 8);
+                ctx.fillStyle = fg;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = subtext ? 'bold 54px monospace' : 'bold 62px monospace';
+                ctx.fillText(text, w / 2, subtext ? h * 0.38 : h * 0.52);
+                if (subtext) {
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = 'bold 34px sans-serif';
+                    ctx.fillText(subtext, w / 2, h * 0.72);
+                }
+                const tex = new THREE.CanvasTexture(c);
+                tex.needsUpdate = true;
+                return tex;
+            }
+
+            /**
+             * Create a floating 3D label sprite (always faces camera).
+             */
+            function addLabel(text, pos, color = '#e2e8f0', bg = 'rgba(15,23,42,0.88)', scale = [2.2, 0.65]) {
+                const c = document.createElement('canvas');
+                c.width = 384; c.height = 112;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                if (ctx.roundRect) ctx.roundRect(4, 4, 376, 104, 18);
+                else ctx.fillRect(4, 4, 376, 104);
+                ctx.fill();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 4;
+                ctx.stroke();
+                ctx.fillStyle = color;
+                ctx.font = 'bold 42px monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, 192, 58);
+                const tex = new THREE.CanvasTexture(c);
+                const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+                const sprite = new THREE.Sprite(mat);
+                sprite.position.set(pos[0], pos[1], pos[2]);
+                sprite.scale.set(scale[0], scale[1], 1);
+                lessonGroup.add(sprite);
+                return sprite;
+            }
+
+            /**
+             * Build a 3D IC chip package with metallic DIP legs and crisp top silkscreen.
+             */
+            function addIC(name, sub, pos, size = [3.2, 0.7, 2.2], bodyColor = '#1e293b', pinsPerSide = 6) {
+                const g = new THREE.Group();
+                g.position.set(pos[0], pos[1], pos[2]);
+                const [w, h, d] = size;
+                const topTex = makeTextTexture(name, sub, bodyColor, '#f8fafc');
+                const sideMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.55, metalness: 0.25 });
+                const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.45, metalness: 0.15 });
+                const box = new THREE.Mesh(
+                    new THREE.BoxGeometry(w, h, d),
+                    [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]
+                );
+                g.add(box);
+
+                // Pin-1 orientation notch
+                const notch = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.18, 0.08, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8 })
+                );
+                notch.position.set(-w / 2 + 0.3, h / 2 + 0.02, 0);
+                g.add(notch);
+
+                // Metallic pins along front and back
+                const pinMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 });
+                const pinGeo = new THREE.BoxGeometry(0.12, 0.35, 0.16);
+                for (let i = 0; i < pinsPerSide; i++) {
+                    const px = -w * 0.38 + (pinsPerSide > 1 ? (i / (pinsPerSide - 1)) * w * 0.76 : 0);
+                    const p1 = new THREE.Mesh(pinGeo, pinMat);
+                    p1.position.set(px, -h * 0.25, d / 2 + 0.08);
+                    const p2 = new THREE.Mesh(pinGeo, pinMat);
+                    p2.position.set(px, -h * 0.25, -d / 2 - 0.08);
+                    g.add(p1, p2);
+                }
+                lessonGroup.add(g);
+                return g;
+            }
+
+            /**
+             * Add a glowing 3D LED indicator dome with optional text tag.
+             */
+            function addLED(pos, stateVal, label = '', customOnColor = 0x22c55e) {
+                // stateVal: 1 (HIGH), 0 (LOW), 'Hi-Z', 'ERR'
+                let color = 0x334155, emissive = 0x000000, opacity = 1, wire = false;
+                if (stateVal === 1 || stateVal === true) { color = customOnColor; emissive = customOnColor; }
+                else if (stateVal === 'Hi-Z') { color = 0x94a3b8; opacity = 0.45; wire = true; }
+                else if (stateVal === 'ERR') { color = 0xef4444; emissive = 0xef4444; }
+
+                const mesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.24, 16, 16),
+                    new THREE.MeshStandardMaterial({
+                        color, emissive, emissiveIntensity: stateVal ? 0.75 : 0,
+                        transparent: opacity < 1, opacity, wireframe: wire
+                    })
+                );
+                mesh.position.set(pos[0], pos[1], pos[2]);
+                lessonGroup.add(mesh);
+                if (stateVal === 'ERR') activeBlinkers.push(mesh);
+
+                if (label) {
+                    const txtColor = stateVal === 'ERR' ? '#f87171' : (stateVal === 'Hi-Z' ? '#94a3b8' : (stateVal ? '#86efac' : '#94a3b8'));
+                    addLabel(label, [pos[0], pos[1] + 0.55, pos[2]], txtColor, 'rgba(15,23,42,0.82)', [1.45, 0.42]);
+                }
+                return mesh;
+            }
+
+            /**
+             * Draw a 3D multi-segment wire with logic color and optional animated signal pulse.
+             */
+            function addWire(pts, mode = 'low', radius = 0.055, animatePulse = false, pulseSpeed = 0.45) {
+                const vectors = pts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+                let color = 0x475569, emissive = 0x000000, opacity = 1, wire = false;
+                if (mode === 'high') { color = 0x22c55e; emissive = 0x16a34a; }
+                else if (mode === 'cyan') { color = 0x38bdf8; emissive = 0x0284c7; }
+                else if (mode === 'warn') { color = 0xf59e0b; emissive = 0xd97706; }
+                else if (mode === 'hiz') { color = 0x94a3b8; opacity = 0.35; wire = true; }
+                else if (mode === 'err') { color = 0xef4444; emissive = 0xdc2626; }
+
+                const mat = new THREE.MeshStandardMaterial({
+                    color, emissive, emissiveIntensity: (mode === 'high' || mode === 'cyan' || mode === 'warn' || mode === 'err') ? 0.55 : 0,
+                    transparent: opacity < 1, opacity, wireframe: wire
+                });
+
+                for (let i = 0; i < vectors.length - 1; i++) {
+                    const a = vectors[i], b = vectors[i + 1];
+                    const dist = a.distanceTo(b);
+                    if (dist < 0.001) continue;
+                    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, dist, 8), mat);
+                    cyl.position.copy(a).add(b).multiplyScalar(0.5);
+                    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+                    lessonGroup.add(cyl);
+                    if (mode === 'err') activeBlinkers.push(cyl);
+                }
+
+                if (animatePulse && vectors.length >= 2) {
+                    const pulseColor = mode === 'err' ? 0xff4444 : (mode === 'warn' ? 0xfbbf24 : (mode === 'cyan' ? 0x7dd3fc : 0x4ade80));
+                    const sphere = new THREE.Mesh(
+                        new THREE.SphereGeometry(radius * 2.5, 12, 12),
+                        new THREE.MeshBasicMaterial({ color: pulseColor })
+                    );
+                    lessonGroup.add(sphere);
+                    activePulses.push({ mesh: sphere, pts: vectors, t: Math.random(), speed: pulseSpeed });
+                }
+            }
+
+            /**
+             * Helper to format an integer into an n-bit binary string.
+             */
+            function toBin(val, bits) {
+                return (val >>> 0).toString(2).padStart(bits, '0').slice(-bits);
+            }
+
+            // =========================================================================
+            // 4. LESSON DEFINITIONS (3D SCENE + CONTROLS + LIVE BOX + THEORY + QUIZ)
+            // =========================================================================
+            const LESSONS = {
+                // -----------------------------------------------------------------------
+                // LESSON 1: Magnitude Comparator & Cascading Input (74HC85)
+                // -----------------------------------------------------------------------
+                1: {
+                    short: 'Bài 1: 74HC85',
+                    title: 'Bài 1: Magnitude Comparator & Cascading Input (IC 74HC85)',
+                    cam: [0, 7.8, 12.5],
+                    render3D() {
+                        const s = state.l1;
+                        if (!s.mode8bit) {
+                            // 4-bit single 74HC85
+                            const res = compute74HC85(s.A, s.B, s.iaGt, s.iaLt, s.iaEq);
+                            addIC('74HC85', '4-Bit Comparator', [0, 0.5, 0], [4.2, 0.85, 3.0], '#1e293b', 8);
+
+                            // Input LEDs A3..A0 & B3..B0 on left
+                            for (let i = 0; i < 4; i++) {
+                                const bitIdx = 3 - i;
+                                const aBit = (s.A >> bitIdx) & 1;
+                                const bBit = (s.B >> bitIdx) & 1;
+                                const zA = -1.2 + i * 0.45;
+                                const zB = 0.75 + i * 0.45;
+                                addLED([-4.2, 0.5, zA], aBit, `A${bitIdx}=${aBit}`);
+                                addWire([[-4.0, 0.5, zA], [-2.1, 0.5, zA]], aBit ? 'high' : 'low', 0.045, !!aBit);
+                                addLED([-4.2, 0.5, zB], bBit, `B${bitIdx}=${bBit}`, 0x38bdf8);
+                                addWire([[-4.0, 0.5, zB], [-2.1, 0.5, zB]], bBit ? 'cyan' : 'low', 0.045, !!bBit);
+                            }
+
+                            // Cascade inputs on bottom
+                            const casc = [
+                                { name: 'IA>B', v: s.iaGt, x: -1.1 },
+                                { name: 'IA=B', v: s.iaEq, x: 0 },
+                                { name: 'IA<B', v: s.iaLt, x: 1.1 }
+                            ];
+                            casc.forEach(c => {
+                                addLED([c.x, 0.5, 3.3], c.v, `${c.name}=${c.v}`, 0xf59e0b);
+                                addWire([[c.x, 0.5, 3.1], [c.x, 0.5, 1.5]], c.v ? 'warn' : 'low', 0.05, !!c.v);
+                            });
+
+                            // Outputs on right
+                            const outs = [
+                                { name: 'OA>B', v: res.gt, z: -0.95 },
+                                { name: 'OA=B', v: res.eq, z: 0 },
+                                { name: 'OA<B', v: res.lt, z: 0.95 }
+                            ];
+                            outs.forEach(o => {
+                                addWire([[2.1, 0.5, o.z], [4.2, 0.5, o.z]], o.v ? 'high' : 'low', 0.06, !!o.v);
+                                addLED([4.4, 0.5, o.z], o.v, `${o.name}=${o.v}`);
+                            });
+                        } else {
+                            // 8-bit cascaded: 2x 74HC85 (Lower-Order on left, Higher-Order on right)
+                            const lowA = s.A8 & 0xF, lowB = s.B8 & 0xF;
+                            const highA = (s.A8 >> 4) & 0xF, highB = (s.B8 >> 4) & 0xF;
+                            const rLow = compute74HC85(lowA, lowB, s.iaGt, s.iaLt, s.iaEq);
+                            const rHigh = compute74HC85(highA, highB, rLow.gt, rLow.lt, rLow.eq);
+
+                            addIC('74HC85 (LOW)', 'Bits A3..A0 / B3..B0', [-3.6, 0.5, 0], [3.5, 0.85, 2.6], '#1e293b', 7);
+                            addIC('74HC85 (HIGH)', 'Bits A7..A4 / B7..B4', [3.2, 0.5, 0], [3.5, 0.85, 2.6], '#172554', 7);
+
+                            addLabel(`A_low=${toBin(lowA, 4)} B_low=${toBin(lowB, 4)}`, [-3.6, 1.75, -1.7], '#7dd3fc', 'rgba(15,23,42,0.9)', [3.6, 0.65]);
+                            addLabel(`A_hi=${toBin(highA, 4)} B_hi=${toBin(highB, 4)}`, [3.2, 1.75, -1.7], '#7dd3fc', 'rgba(15,23,42,0.9)', [3.6, 0.65]);
+
+                            // Cascade input of lower chip
+                            const badTrap = (s.iaGt !== 0 || s.iaLt !== 0 || s.iaEq !== 1);
+                            addLabel(`Cascade IN: >:${s.iaGt} =:${s.iaEq} <:${s.iaLt}`, [-3.6, 0.5, 3.0],
+                                badTrap ? '#f87171' : '#fbbf24', 'rgba(15,23,42,0.9)', [3.5, 0.65]);
+                            addWire([[-3.6, 0.5, 2.6], [-3.6, 0.5, 1.3]], badTrap ? 'err' : 'warn', 0.06, true);
+
+                            // Cascading wires from LOW outputs -> HIGH cascade inputs (animated!)
+                            const links = [
+                                { n: 'OA>B → IA>B', v: rLow.gt, z: -0.75 },
+                                { n: 'OA=B → IA=B', v: rLow.eq, z: 0 },
+                                { n: 'OA<B → IA<B', v: rLow.lt, z: 0.75 }
+                            ];
+                            links.forEach(l => {
+                                addWire([[-1.85, 0.5, l.z], [1.45, 0.5, l.z]], l.v ? 'cyan' : 'low', 0.06, !!l.v, 0.65);
+                                if (l.v) addLabel(l.n, [-0.2, 1.25, l.z], '#38bdf8', 'rgba(15,23,42,0.92)', [2.4, 0.5]);
+                            });
+
+                            // Final 8-bit outputs on far right
+                            const outs = [
+                                { name: 'OA>B', v: rHigh.gt, z: -0.85 },
+                                { name: 'OA=B', v: rHigh.eq, z: 0 },
+                                { name: 'OA<B', v: rHigh.lt, z: 0.85 }
+                            ];
+                            outs.forEach(o => {
+                                addWire([[4.95, 0.5, o.z], [6.6, 0.5, o.z]], o.v ? 'high' : 'low', 0.065, !!o.v);
+                                addLED([6.85, 0.5, o.z], o.v, `${o.name}=${o.v}`);
+                            });
+                        }
+                    },
+                    renderControls() {
+                        const s = state.l1;
+                        const bits = s.mode8bit ? 8 : 4;
+                        const valA = s.mode8bit ? s.A8 : s.A;
+                        const valB = s.mode8bit ? s.B8 : s.B;
+                        let html = `
+              <div class="ctrl-group">
+                <button class="action-btn ${!s.mode8bit ? '' : 'sec'}" id="l1-4bit">Chế độ 4-bit (1 IC)</button>
+                <button class="action-btn ${s.mode8bit ? '' : 'sec'}" id="l1-8bit">Chế độ 8-bit (2 IC Cascaded)</button>
+              </div>
+              <div class="ctrl-group"><span class="ctrl-label">A (${valA}):</span>
+            `;
+                        for (let i = bits - 1; i >= 0; i--) {
+                            const on = (valA >> i) & 1;
+                            html += `<button class="bit-btn ${on ? 'on' : ''}" data-l1-a="${i}">A${i}:${on}</button>`;
+                        }
+                        html += `</div><div class="ctrl-group"><span class="ctrl-label">B (${valB}):</span>`;
+                        for (let i = bits - 1; i >= 0; i--) {
+                            const on = (valB >> i) & 1;
+                            html += `<button class="bit-btn ${on ? 'on' : ''}" data-l1-b="${i}">B${i}:${on}</button>`;
+                        }
+                        html += `</div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Cascade IN:</span>
+                <button class="bit-btn ${s.iaGt ? 'danger-on' : ''}" id="l1-igt">IA>B=${s.iaGt}</button>
+                <button class="bit-btn ${s.iaEq ? 'on' : 'danger-on'}" id="l1-ieq">IA=B=${s.iaEq}</button>
+                <button class="bit-btn ${s.iaLt ? 'danger-on' : ''}" id="l1-ilt">IA<B=${s.iaLt}</button>
+                <button class="action-btn sec" id="l1-fix-casc" style="padding:5px 8px;">Chuẩn (0,1,0)</button>
+              </div>`;
+                        return html;
+                    },
+                    bindControls() {
+                        const s = state.l1;
+                        document.getElementById('l1-4bit').onclick = () => { s.mode8bit = false; refreshLesson(); };
+                        document.getElementById('l1-8bit').onclick = () => { s.mode8bit = true; refreshLesson(); };
+                        document.querySelectorAll('[data-l1-a]').forEach(btn => {
+                            btn.onclick = () => {
+                                const bit = +btn.dataset.l1A;
+                                if (s.mode8bit) s.A8 ^= (1 << bit); else s.A ^= (1 << bit);
+                                refreshLesson();
+                            };
+                        });
+                        document.querySelectorAll('[data-l1-b]').forEach(btn => {
+                            btn.onclick = () => {
+                                const bit = +btn.dataset.l1B;
+                                if (s.mode8bit) s.B8 ^= (1 << bit); else s.B ^= (1 << bit);
+                                refreshLesson();
+                            };
+                        });
+                        document.getElementById('l1-igt').onclick = () => { s.iaGt ^= 1; refreshLesson(); };
+                        document.getElementById('l1-ieq').onclick = () => { s.iaEq ^= 1; refreshLesson(); };
+                        document.getElementById('l1-ilt').onclick = () => { s.iaLt ^= 1; refreshLesson(); };
+                        document.getElementById('l1-fix-casc').onclick = () => { s.iaGt = 0; s.iaEq = 1; s.iaLt = 0; refreshLesson(); };
+                    },
+                    getLiveStatus() {
+                        const s = state.l1;
+                        const badCasc = !(s.iaGt === 0 && s.iaLt === 0 && s.iaEq === 1);
+                        let aVal, bVal, res, bits;
+                        if (!s.mode8bit) {
+                            bits = 4; aVal = s.A; bVal = s.B;
+                            res = compute74HC85(s.A, s.B, s.iaGt, s.iaLt, s.iaEq);
+                        } else {
+                            bits = 8; aVal = s.A8; bVal = s.B8;
+                            const rLow = compute74HC85(s.A8 & 0xF, s.B8 & 0xF, s.iaGt, s.iaLt, s.iaEq);
+                            res = compute74HC85((s.A8 >> 4) & 0xF, (s.B8 >> 4) & 0xF, rLow.gt, rLow.lt, rLow.eq);
+                        }
+                        const relation = res.gt ? 'A > B (OA>B = 1)' : (res.lt ? 'A < B (OA<B = 1)' : (res.eq ? 'A = B (OA=B = 1)' : 'Kết quả bất thường do Cascade Input sai!'));
+                        const why = s.mode8bit
+                            ? `IC tầng cao so sánh 4 bit cao (${toBin(aVal >> 4, 4)} vs ${toBin(bVal >> 4, 4)}). Nếu 4 bit cao bằng nhau, nó mới nghe kết quả truyền từ tầng thấp lên.`
+                            : `IC 74HC85 so sánh từ MSB (A3, B3) xuống LSB (A0, B0). Khi cả 4 bit bằng nhau, kết quả sẽ lấy trực tiếp từ 3 chân Cascade Input.`;
+                        return {
+                            danger: badCasc && (aVal === bVal),
+                            pins: `Cascade IN (tầng thấp nhất): IA>B=${s.iaGt}, IA=B=${s.iaEq}, IA<B=${s.iaLt} ${badCasc ? '⚠️ (ĐANG ĐẶT SAI!)' : '(Chuẩn)'}`,
+                            data: `A = ${toBin(aVal, bits)} (${aVal}) | B = ${toBin(bVal, bits)} (${bVal}) → Output: ${relation}`,
+                            why,
+                            trap: 'Bẫy thi: Luôn kiểm tra chân Cascade Input của chip tầng thấp nhất phải là IA>B = 0, IA<B = 0, IA=B = 1. Thử đặt A = B rồi bấm IA=B = 0 để xem kết quả sai ngay!'
+                        };
+                    },
+                    theory: `
+            <p><span class="term">Magnitude Comparator</span> <span class="gloss-inline">(bộ so sánh độ lớn)</span> như IC <span class="term">74HC85</span> so sánh hai số nhị phân 4-bit (A3..A0 và B3..B0) và bật đúng 1 trong 3 ngõ ra <span class="term">OA>B</span>, <span class="term">OA=B</span>, <span class="term">OA<B</span> lên mức 1.</p>
+            <p><span class="term">Cascading Input</span> <span class="gloss-inline">(ngõ vào nối tầng: IA>B, IA=B, IA<B)</span> cho phép nối nhiều IC 74HC85 để so sánh số 8-bit, 12-bit... bằng cách nối 3 ngõ ra của tầng thấp (lower-order) vào 3 ngõ vào nối tầng của tầng cao (higher-order).</p>
+            <p><strong>Tại sao?</strong> Khi 4 bit cao khác nhau, tầng cao tự quyết định luôn. Chỉ khi 4 bit cao <em>bằng nhau</em>, tầng cao mới nhìn vào tầng thấp để quyết định cuối cùng.</p>
+          `,
+                    quiz: {
+                        q: 'Với 1 chip 74HC85 hoạt động độc lập (4-bit), nếu A = 1010 và B = 1010, ta nối sai Cascade Input thành IA>B = 0, IA<B = 0, IA=B = 0 thì OA=B sẽ bằng mấy?',
+                        opts: ['OA=B = 1', 'OA=B = 0 (Sai vì IA=B đang bằng 0)', 'OA>B = 1'],
+                        ans: 1,
+                        exp: 'Khi A = B trên tất cả các bit, 74HC85 sao chép trạng thái Cascade Input ra Output. Do IA=B = 0 nên OA=B ra 0!'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 2: Digital Thermostat (Figure 9-38)
+                // -----------------------------------------------------------------------
+                2: {
+                    short: 'Bài 2: Thermostat',
+                    title: 'Bài 2: Ứng Dụng Digital Thermostat (Figure 9-38)',
+                    cam: [0, 8.2, 13.5],
+                    render3D() {
+                        const s = state.l2;
+                        const isLow = s.temp < s.setpoint;
+                        const isHigh = s.temp > s.setpoint;
+
+                        // Chain of 3D blocks
+                        addIC('TEMP SENSOR', `${s.temp}°C`, [-6.2, 0.5, -1.6], [2.4, 0.8, 1.5], '#1e3a8a', 3);
+                        addIC('ADC', 'Analog → Digital', [-3.1, 0.5, -1.6], [2.2, 0.8, 1.5], '#0f766e', 4);
+                        addIC('KEYPAD + REG', `Setpoint ${s.setpoint}°C`, [-3.1, 0.5, 1.8], [2.8, 0.8, 1.5], '#334155', 4);
+                        addIC('74HC85', 'Comparator', [0.3, 0.5, 0], [2.5, 0.9, 2.6], '#1e293b', 6);
+                        addIC('NOR SR LATCH', s.furnaceOn ? 'Q = 1 (SET)' : 'Q = 0 (CLR)', [3.6, 0.5, 0], [2.5, 0.85, 2.2], '#312e81', 4);
+
+                        // Furnace 3D glowing cube
+                        const fColor = s.furnaceOn ? 0xf97316 : 0x334155;
+                        const furnace = new THREE.Mesh(
+                            new THREE.BoxGeometry(2.0, 1.6, 2.0),
+                            new THREE.MeshStandardMaterial({ color: fColor, emissive: s.furnaceOn ? 0xea580c : 0x000000, emissiveIntensity: 0.8 })
+                        );
+                        furnace.position.set(6.8, 0.8, 0);
+                        lessonGroup.add(furnace);
+                        addLabel(s.furnaceOn ? 'FURNACE: ON 🔥' : 'FURNACE: OFF', [6.8, 2.15, 0],
+                            s.furnaceOn ? '#fdba74' : '#94a3b8', 'rgba(15,23,42,0.9)', [2.8, 0.6]);
+
+                        // Wires
+                        addWire([[-5.0, 0.5, -1.6], [-4.2, 0.5, -1.6]], 'cyan', 0.06, true);
+                        addWire([[-2.0, 0.5, -1.6], [-1.0, 0.5, -0.7]], 'cyan', 0.06, true);
+                        addWire([[-1.7, 0.5, 1.8], [-1.0, 0.5, 0.7]], 'warn', 0.06, true);
+
+                        // Comparator -> NOR SR Latch
+                        addWire([[1.55, 0.5, -0.6], [2.35, 0.5, -0.6]], isLow ? 'high' : 'low', 0.06, isLow);
+                        addLabel(`A<B (SET)=${isLow ? 1 : 0}`, [1.95, 1.25, -1.15], isLow ? '#4ade80' : '#94a3b8', 'rgba(15,23,42,0.88)', [2.4, 0.45]);
+                        addWire([[1.55, 0.5, 0.6], [2.35, 0.5, 0.6]], isHigh ? 'warn' : 'low', 0.06, isHigh);
+                        addLabel(`A>B (CLR)=${isHigh ? 1 : 0}`, [1.95, 1.25, 1.15], isHigh ? '#fbbf24' : '#94a3b8', 'rgba(15,23,42,0.88)', [2.4, 0.45]);
+
+                        // SR Latch -> Furnace Controller
+                        addWire([[4.85, 0.5, 0], [5.8, 0.5, 0]], s.furnaceOn ? 'warn' : 'low', 0.08, s.furnaceOn);
+                    },
+                    renderControls() {
+                        const s = state.l2;
+                        return `
+              <div class="ctrl-group">
+                <span class="ctrl-label">Nhiệt độ (${s.temp}°C):</span>
+                <input type="range" id="l2-temp" min="15" max="30" value="${s.temp}" />
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Setpoint (${s.setpoint}°C):</span>
+                <input type="range" id="l2-set" min="16" max="28" value="${s.setpoint}" />
+              </div>
+              <div class="ctrl-group">
+                <button class="action-btn sec" id="l2-cold">Trời lạnh (18°C)</button>
+                <button class="action-btn sec" id="l2-eq">Đúng nhiệt độ (= Setpoint)</button>
+                <button class="action-btn sec" id="l2-hot">Quá nóng (27°C)</button>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        const updateThermostat = () => {
+                            const s = state.l2;
+                            if (s.temp < s.setpoint) s.furnaceOn = true; // SET = 1
+                            else if (s.temp > s.setpoint) s.furnaceOn = false; // CLR = 1
+                            // When temp === setpoint, SR Latch HOLDS its previous state!
+                            refreshLesson();
+                        };
+                        document.getElementById('l2-temp').oninput = e => { state.l2.temp = +e.target.value; updateThermostat(); };
+                        document.getElementById('l2-set').oninput = e => { state.l2.setpoint = +e.target.value; updateThermostat(); };
+                        document.getElementById('l2-cold').onclick = () => { state.l2.temp = 18; updateThermostat(); };
+                        document.getElementById('l2-eq').onclick = () => { state.l2.temp = state.l2.setpoint; updateThermostat(); };
+                        document.getElementById('l2-hot').onclick = () => { state.l2.temp = 27; updateThermostat(); };
+                    },
+                    getLiveStatus() {
+                        const s = state.l2;
+                        const setPin = s.temp < s.setpoint ? 1 : 0;
+                        const clrPin = s.temp > s.setpoint ? 1 : 0;
+                        let why = '';
+                        if (setPin) why = `Nhiệt độ phòng (${s.temp}°C) < Setpoint (${s.setpoint}°C) → 74HC85 bật chân A<B = 1 (SET) → SR Latch chốt Q = 1 để BẬT lò sưởi.`;
+                        else if (clrPin) why = `Nhiệt độ phòng (${s.temp}°C) > Setpoint (${s.setpoint}°C) → 74HC85 bật chân A>B = 1 (CLR) → SR Latch xóa Q = 0 để TẮT lò sưởi.`;
+                        else why = `Nhiệt độ phòng = Setpoint (${s.temp}°C) → cả SET = 0 và CLR = 0 → SR Latch GIỮ NGUYÊN trạng thái cũ (${s.furnaceOn ? 'ON' : 'OFF'}) giúp lò không bị bật/tắt liên tục!`;
+
+                        return {
+                            danger: false,
+                            pins: `74HC85 → SR Latch: SET (A<B) = ${setPin}, CLR (A>B) = ${clrPin} | Furnace Controller = ${s.furnaceOn ? '1 (ON)' : '0 (OFF)'}`,
+                            data: `Temp (A) = ${toBin(s.temp, 5)} (${s.temp}°C) vs Setpoint (B) = ${toBin(s.setpoint, 5)} (${s.setpoint}°C)`,
+                            why,
+                            trap: 'Bẫy thi: Nhờ cặp cổng NOR cắn chéo tạo SR Latch, khi Temp = Setpoint (S = 0, R = 0), ngõ ra KHÔNG bị reset về 0 mà GIỮ NGUYÊN trạng thái trước đó (Memory/Hold).'
+                        };
+                    },
+                    theory: `
+            <p><strong>Digital Thermostat (Figure 9-38)</strong> dùng cảm biến nhiệt đưa qua <span class="term">ADC</span> <span class="gloss-inline">(Analog-to-Digital Converter: đổi tín hiệu nhiệt độ tương tự sang nhị phân)</span> rồi so sánh với nhiệt độ cài từ <span class="term">Keypad encoder and registers</span> bằng IC <span class="term">74HC85</span>.</p>
+            <p><strong>SR Latch bằng 2 cổng NOR cắn chéo:</strong> Ngõ ra cổng NOR này nối ngược về ngõ vào cổng NOR kia. Khi <code>SET = 1, CLR = 0</code> → nhớ mức 1 (bật lò). Khi <code>SET = 0, CLR = 1</code> → nhớ mức 0 (tắt lò). Khi <code>SET = 0, CLR = 0</code> → giữ nguyên trạng thái cũ!</p>
+          `,
+                    quiz: {
+                        q: 'Trong Digital Thermostat, nếu lò sưởi đang BẬT (Q = 1) và nhiệt độ tăng lên bằng đúng Setpoint (Temp = Setpoint), lò sưởi sẽ ở trạng thái nào?',
+                        opts: ['Tắt ngay lập tức', 'Vẫn giữ trạng thái BẬT nhờ SR Latch đang ở chế độ Hold (S = 0, R = 0)', 'Nhấp nháy liên tục'],
+                        ans: 1,
+                        exp: 'Khi Temp = Setpoint, cả A<B và A>B đều bằng 0 (S = 0, R = 0), nên NOR SR Latch giữ nguyên trạng thái cũ (đang BẬT vẫn tiếp tục BẬT cho tới khi Temp vượt quá Setpoint).'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 3: Counter/Decoder for Timing & Sequencing
+                // -----------------------------------------------------------------------
+                3: {
+                    short: 'Bài 3: Timing',
+                    title: 'Bài 3: Counter/Decoder cho Timing và Sequencing',
+                    cam: [0, 7.6, 12.2],
+                    render3D() {
+                        const c = state.l3.count;
+                        const o3Low = (c === 3); // Active-LOW decoder output O3
+                        const o6Low = (c === 6); // Active-LOW decoder output O6
+                        const vK1 = o3Low ? 24 : 0;
+                        const vK2 = o6Low ? 24 : 0;
+
+                        addIC('CLOCK + COUNTER', `Count = ${c} (${toBin(c, 4)})`, [-4.5, 0.5, 0], [3.2, 0.85, 2.2], '#1e293b', 5);
+                        addIC('4-to-16 DECODER', 'Active-LOW Outputs', [0.0, 0.5, 0], [3.0, 0.85, 2.8], '#172554', 8);
+
+                        // Relays K1 and K2
+                        addIC('RELAY K1', o3Low ? '24V ON ⚡' : '0V OFF', [4.8, 0.5, -1.2], [2.4, 0.9, 1.5], o3Low ? '#b45309' : '#334155', 2);
+                        addIC('RELAY K2', o6Low ? '24V ON ⚡' : '0V OFF', [4.8, 0.5, 1.2], [2.4, 0.9, 1.5], o6Low ? '#b45309' : '#334155', 2);
+
+                        // 4-bit counter lines to decoder
+                        for (let i = 0; i < 4; i++) {
+                            const bit = (c >> (3 - i)) & 1;
+                            const z = -0.75 + i * 0.5;
+                            addWire([[-2.9, 0.5, z], [-1.5, 0.5, z]], bit ? 'cyan' : 'low', 0.05, !!bit);
+                        }
+
+                        // O3 and O6 active-LOW lines
+                        addWire([[1.5, 0.5, -1.2], [3.6, 0.5, -1.2]], o3Low ? 'warn' : 'low', 0.065, o3Low);
+                        addLabel(`O̅3 = ${o3Low ? '0 (ACTIVE!)' : '1'} → ${vK1}V`, [2.55, 1.35, -1.5],
+                            o3Low ? '#fbbf24' : '#94a3b8', 'rgba(15,23,42,0.9)', [2.9, 0.5]);
+
+                        addWire([[1.5, 0.5, 1.2], [3.6, 0.5, 1.2]], o6Low ? 'warn' : 'low', 0.065, o6Low);
+                        addLabel(`O̅6 = ${o6Low ? '0 (ACTIVE!)' : '1'} → ${vK2}V`, [2.55, 1.35, 1.5],
+                            o6Low ? '#fbbf24' : '#94a3b8', 'rgba(15,23,42,0.9)', [2.9, 0.5]);
+
+                        // Progress bar of 0..15 LEDs on front
+                        for (let k = 0; k < 16; k++) {
+                            const x = -5.6 + k * 0.75;
+                            const isCur = (k === c);
+                            const isTrig = (k === 3 || k === 6);
+                            addLED([x, 0.35, 3.0], isCur ? 1 : 0, (isCur || isTrig) ? `${k}` : '', isTrig ? 0xf59e0b : 0x38bdf8);
+                        }
+                    },
+                    renderControls() {
+                        const c = state.l3.count;
+                        return `
+              <div class="ctrl-group">
+                <button class="action-btn green" id="l3-step">+1 Xung CLOCK (Count: ${c}/15)</button>
+                <button class="action-btn sec" id="l3-jump3">Nhảy tới 3 (O̅3)</button>
+                <button class="action-btn sec" id="l3-jump6">Nhảy tới 6 (O̅6)</button>
+                <button class="action-btn warn" id="l3-auto">${state.l3.autoTimer ? 'Dừng tự chạy' : 'Tự động đếm'}</button>
+                <button class="action-btn sec" id="l3-reset">Reset = 0</button>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        document.getElementById('l3-step').onclick = () => { state.l3.count = (state.l3.count + 1) % 16; refreshLesson(); };
+                        document.getElementById('l3-jump3').onclick = () => { state.l3.count = 3; refreshLesson(); };
+                        document.getElementById('l3-jump6').onclick = () => { state.l3.count = 6; refreshLesson(); };
+                        document.getElementById('l3-reset').onclick = () => { state.l3.count = 0; refreshLesson(); };
+                        document.getElementById('l3-auto').onclick = () => {
+                            if (state.l3.autoTimer) {
+                                clearInterval(state.l3.autoTimer);
+                                state.l3.autoTimer = null;
+                                refreshLesson();
+                            } else {
+                                state.l3.autoTimer = setInterval(() => {
+                                    if (state.lessonId !== 3) { clearInterval(state.l3.autoTimer); state.l3.autoTimer = null; return; }
+                                    state.l3.count = (state.l3.count + 1) % 16;
+                                    refreshLesson();
+                                }, 750);
+                                refreshLesson();
+                            }
+                        };
+                    },
+                    getLiveStatus() {
+                        const c = state.l3.count;
+                        const o3 = c === 3 ? 0 : 1;
+                        const o6 = c === 6 ? 0 : 1;
+                        const k1 = o3 === 0 ? '24V (KÍCH HOẠT)' : '0V (Tắt)';
+                        const k2 = o6 === 0 ? '24V (KÍCH HOẠT)' : '0V (Tắt)';
+                        let why = `Bộ Counter đang đếm tới ${c} (${toBin(c, 4)}). Decoder giải mã số ${c} và kéo duy nhất ngõ ra O̅${c} xuống LOW (0).`;
+                        if (c === 3) why = 'Đúng thời điểm xung số 3! Decoder kéo O̅3 = 0 (Active-LOW), đóng mạch cấp 24V để kích hoạt Relay K1.';
+                        if (c === 6) why = 'Đúng thời điểm xung số 6! Decoder kéo O̅6 = 0 (Active-LOW), đóng mạch cấp 24V để kích hoạt Relay K2.';
+                        return {
+                            danger: false,
+                            pins: `O̅3 = ${o3} → Relay K1: ${k1} | O̅6 = ${o6} → Relay K2: ${k2}`,
+                            data: `Counter Output = ${toBin(c, 4)} (Decimal: ${c}/15)`,
+                            why,
+                            trap: 'Bẫy thi: Ngõ ra Decoder thường là Active-LOW (O̅3 = 0 mới là kích hoạt!). Đừng nhìn thấy số 0 mà tưởng Relay đang tắt!'
+                        };
+                    },
+                    theory: `
+            <p><span class="term">Counter</span> <span class="gloss-inline">(bộ đếm)</span> tăng giá trị nhị phân lên 1 mỗi khi nhận 1 xung <span class="term">Clock</span>. <span class="term">Decoder</span> <span class="gloss-inline">(bộ giải mã)</span> nhận số đếm đó và kích hoạt đúng một ngõ ra tương ứng theo trình tự thời gian (Timing &amp; Sequencing).</p>
+            <p>Vì ngõ ra Decoder là <span class="term">Active-LOW</span> <span class="gloss-inline">(kích hoạt khi mức 0)</span>, tại xung số 3 thì <code>O̅3 = 0</code> (cấp 24V cho Relay K1), tại xung số 6 thì <code>O̅6 = 0</code> (cấp 24V cho Relay K2). Các thời điểm khác ở mức 1 (Relay nhận 0V).</p>
+          `,
+                    quiz: {
+                        q: 'Khi Counter đếm đến 0110 (số 6), ngõ ra Active-LOW O̅3 và O̅6 của Decoder có giá trị lần lượt là:',
+                        opts: ['O̅3 = 0, O̅6 = 1', 'O̅3 = 1, O̅6 = 0', 'O̅3 = 0, O̅6 = 0'],
+                        ans: 1,
+                        exp: 'Tại số 6, chỉ ngõ ra O̅6 được kích hoạt (Active-LOW nên O̅6 = 0), tất cả các ngõ ra khác kể cả O̅3 đều bằng 1.'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 4: Code Converter: BCD to Binary (2x 74HC83)
+                // -----------------------------------------------------------------------
+                4: {
+                    short: 'Bài 4: BCD→Bin',
+                    title: 'Bài 4: Code Converter — BCD sang Binary (2× IC 74HC83)',
+                    cam: [0, 8.6, 13.5],
+                    render3D() {
+                        const { tens, units } = state.l4;
+                        const calc = computeBCDtoBin(tens, units);
+
+                        // BCD Input block
+                        addIC('BCD INPUT', `${toBin(tens, 4)} ${toBin(units, 4)} (${tens}${units})`,
+                            [-5.6, 0.5, 0], [3.0, 0.85, 2.8], '#0f766e', 8);
+
+                        // Two 74HC83 4-bit Binary Adders
+                        addIC('74HC83 #1', `A:${toBin(calc.a1, 4)} + B:${toBin(calc.b1, 4)}`, [-0.8, 0.5, -1.6], [3.2, 0.85, 2.2], '#1e293b', 8);
+                        addIC('74HC83 #2', `A:${toBin(calc.a2, 4)} + B:${toBin(calc.b2, 4)}`, [2.6, 0.5, 1.5], [3.2, 0.85, 2.2], '#172554', 8);
+
+                        // Wires from BCD to Adder 1 & Adder 2 & direct LSB b0
+                        addWire([[-4.1, 0.5, -0.8], [-2.4, 0.5, -1.6]], 'cyan', 0.06, true);
+                        addWire([[-4.1, 0.5, 0.4], [1.0, 0.5, 1.5]], 'warn', 0.06, true);
+
+                        // Carry/Sum from Adder 1 -> Adder 2
+                        addWire([[0.8, 0.5, -1.4], [1.0, 0.5, 1.1]], 'high', 0.065, true, 0.65);
+                        addLabel('Σ3,Σ2,C4 → Adder #2', [0.85, 1.45, -0.15], '#4ade80', 'rgba(15,23,42,0.9)', [2.7, 0.48]);
+
+                        // Direct A0 -> b0 wire
+                        const a0 = units & 1;
+                        addWire([[-4.1, 0.5, -1.2], [-4.1, 0.5, -3.2], [6.2, 0.5, -3.2], [6.2, 0.5, -2.4]], a0 ? 'high' : 'low', 0.055, !!a0);
+                        addLabel('A0 → b0 (Thẳng)', [1.0, 0.9, -3.45], '#86efac', 'rgba(15,23,42,0.88)', [2.6, 0.45]);
+
+                        // Final 7-bit Binary LEDs b6..b0 on right
+                        for (let i = 0; i < 7; i++) {
+                            const bit = (calc.total >> (6 - i)) & 1;
+                            const z = 2.4 - i * 0.8;
+                            addLED([6.2, 0.5, z], bit, `b${6 - i}=${bit}`);
+                        }
+                        addLabel(`BIN: ${toBin(calc.total, 7)} (${calc.total})`, [6.2, 2.1, 0], '#38bdf8', 'rgba(15,23,42,0.92)', [3.2, 0.6]);
+                    },
+                    renderControls() {
+                        const { tens, units } = state.l4;
+                        const tensWeights = [80, 40, 20, 10], tensNames = ['D1', 'C1', 'B1', 'A1'];
+                        const unitWeights = [8, 4, 2, 1], unitNames = ['D0', 'C0', 'B0', 'A0'];
+                        let html = `
+              <div class="ctrl-group">
+                <button class="action-btn" id="l4-ex52">Ví dụ BCD 52 (0101 0010)</button>
+                <button class="action-btn green" id="l4-ex95">Ví dụ BCD 95 (1001 0101)</button>
+                <button class="action-btn sec" id="l4-ex00">Xóa về 00</button>
+              </div>
+              <div class="ctrl-group"><span class="ctrl-label">Chục (${tens}0):</span>
+            `;
+                        for (let i = 0; i < 4; i++) {
+                            const bit = (tens >> (3 - i)) & 1;
+                            html += `<button class="bit-btn ${bit ? 'on' : ''}" data-l4-t="${3 - i}">${tensNames[i]}(${tensWeights[i]}):${bit}</button>`;
+                        }
+                        html += `</div><div class="ctrl-group"><span class="ctrl-label">Đơn vị (${units}):</span>`;
+                        for (let i = 0; i < 4; i++) {
+                            const bit = (units >> (3 - i)) & 1;
+                            html += `<button class="bit-btn ${bit ? 'on' : ''}" data-l4-u="${3 - i}">${unitNames[i]}(${unitWeights[i]}):${bit}</button>`;
+                        }
+                        html += `</div>`;
+                        return html;
+                    },
+                    bindControls() {
+                        document.getElementById('l4-ex52').onclick = () => { state.l4.tens = 5; state.l4.units = 2; refreshLesson(); };
+                        document.getElementById('l4-ex95').onclick = () => { state.l4.tens = 9; state.l4.units = 5; refreshLesson(); };
+                        document.getElementById('l4-ex00').onclick = () => { state.l4.tens = 0; state.l4.units = 0; refreshLesson(); };
+                        document.querySelectorAll('[data-l4-t]').forEach(btn => {
+                            btn.onclick = () => {
+                                const next = state.l4.tens ^ (1 << +btn.dataset.l4T);
+                                state.l4.tens = next <= 9 ? next : 9;
+                                refreshLesson();
+                            };
+                        });
+                        document.querySelectorAll('[data-l4-u]').forEach(btn => {
+                            btn.onclick = () => {
+                                const next = state.l4.units ^ (1 << +btn.dataset.l4U);
+                                state.l4.units = next <= 9 ? next : 9;
+                                refreshLesson();
+                            };
+                        });
+                    },
+                    getLiveStatus() {
+                        const { tens, units } = state.l4;
+                        const c = computeBCDtoBin(tens, units);
+                        const activeW = [];
+                        [80, 40, 20, 10].forEach((w, idx) => { if ((tens >> (3 - idx)) & 1) activeW.push(w); });
+                        [8, 4, 2, 1].forEach((w, idx) => { if ((units >> (3 - idx)) & 1) activeW.push(w); });
+                        const sumStr = activeW.length ? activeW.join(' + ') + ' = ' + c.total : '0';
+                        return {
+                            danger: false,
+                            pins: `74HC83 #1 (C0=0): Σ=${toBin(c.s1, 4)}, C4=${c.c4_1} | 74HC83 #2 (C0=0): Σ=${toBin(c.s2, 4)}`,
+                            data: `BCD ${toBin(tens, 4)} ${toBin(units, 4)} (${tens}${units}) → Binary b6..b0 = ${toBin(c.total, 7)} (${c.total})`,
+                            why: `Các bit BCD đang bật (= 1) có trọng số: ${sumStr}. Hai bộ cộng 4-bit 74HC83 cộng toàn bộ trọng số nhị phân này lại (trừ A0 đi thẳng ra b0).`,
+                            trap: 'Bẫy thi: Nhớ rằng mỗi chữ số BCD chỉ từ 0–9 (1010..1111 là không hợp lệ). Khi đổi tay trong bài thi, cứ viết nhị phân 7-bit của từng trọng số (80,40,20,10,8,4,2,1) ứng với bit 1 rồi cộng lại!'
+                        };
+                    },
+                    getDynamicTheory() {
+                        const { tens, units } = state.l4;
+                        const c = computeBCDtoBin(tens, units);
+                        const weights = [
+                            { n: 'D1', w: 80, on: (tens >> 3) & 1 },
+                            { n: 'C1', w: 40, on: (tens >> 2) & 1 },
+                            { n: 'B1', w: 20, on: (tens >> 1) & 1 },
+                            { n: 'A1', w: 10, on: tens & 1 },
+                            { n: 'D0', w: 8, on: (units >> 3) & 1 },
+                            { n: 'C0', w: 4, on: (units >> 2) & 1 },
+                            { n: 'B0', w: 2, on: (units >> 1) & 1 },
+                            { n: 'A0', w: 1, on: units & 1 }
+                        ];
+                        let rows = weights.filter(x => x.on).map(x => {
+                            const b = toBin(x.w, 7).split('');
+                            return `<tr class="hl"><td>${x.n} (${x.w})</td>${b.map(d => `<td>${d}</td>`).join('')}</tr>`;
+                        }).join('');
+                        if (!rows) rows = `<tr><td colspan="8">Chưa có bit BCD nào bật = 1</td></tr>`;
+                        const totB = toBin(c.total, 7).split('');
+                        return `
+              <p><span class="term">Code Converter</span> <span class="gloss-inline">(mạch chuyển mã)</span> đổi 2 chữ số <span class="term">BCD</span> (trọng số 80,40,20,10 và 8,4,2,1) thành nhị phân 7-bit <code>b6..b0</code> (64,32,16,8,4,2,1).</p>
+              <p><strong>IC 74HC83</strong> là bộ cộng nhị phân 4-bit có chân nhớ vào <code>C0</code>, nhớ ra <code>C4</code> và tổng <code>Σ3..Σ0</code>. Mạch thực tế chỉ cần 2 IC 74HC83 để cộng tất cả các bit BCD.</p>
+              <table class="mini-table">
+                <thead><tr><th>Bit BCD = 1</th><th>b6(64)</th><th>b5(32)</th><th>b4(16)</th><th>b3(8)</th><th>b2(4)</th><th>b1(2)</th><th>b0(1)</th></tr></thead>
+                <tbody>
+                  ${rows}
+                  <tr style="background:#0f172a;color:#38bdf8;font-weight:700;">
+                    <td>TỔNG (${c.total})</td>${totB.map(d => `<td>${d}</td>`).join('')}
+                  </tr>
+                </tbody>
+              </table>
+            `;
+                    },
+                    quiz: {
+                        q: 'Chuyển BCD 1001 0101 (số 95) sang Binary 7-bit b6..b0 ta được:',
+                        opts: ['1011111', '1011011', '1100101'],
+                        ans: 0,
+                        exp: '95 = 80 + 10 + 4 + 1 = 64 + 16 + 8 + 4 + 2 + 1 = 1011111 (b6..b0).'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 5: Tristate Buffer
+                // -----------------------------------------------------------------------
+                5: {
+                    short: 'Bài 5: Tristate',
+                    title: 'Bài 5: Tristate Buffer & Trạng Thái Hi-Z',
+                    cam: [0, 6.8, 10.8],
+                    render3D() {
+                        const s = state.l5;
+                        const isEnabled = s.activeLow ? (s.enable === 0) : (s.enable === 1);
+                        const outState = s.contentionTest ? 'ERR' : (isEnabled ? s.input : 'Hi-Z');
+
+                        // 3D triangular Tristate Buffer prism
+                        const shape = new THREE.Shape();
+                        shape.moveTo(-1.4, -1.1);
+                        shape.lineTo(-1.4, 1.1);
+                        shape.lineTo(1.4, 0);
+                        shape.closePath();
+                        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.7, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06 });
+                        geo.rotateX(-Math.PI / 2);
+                        const gate = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+                            color: isEnabled ? 0x0369a1 : 0x334155, roughness: 0.4, metalness: 0.2
+                        }));
+                        gate.position.set(0, 0.2, 0);
+                        lessonGroup.add(gate);
+
+                        addLabel(s.activeLow ? 'TRISTATE (Active-LOW)' : 'TRISTATE (Active-HIGH)', [0, 1.55, 0], '#7dd3fc', 'rgba(15,23,42,0.9)', [3.5, 0.55]);
+
+                        // Inversion bubble if Active-LOW
+                        if (s.activeLow) {
+                            const bubble = new THREE.Mesh(
+                                new THREE.SphereGeometry(0.24, 16, 16),
+                                new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.4 })
+                            );
+                            bubble.position.set(0, 0.55, 0.9);
+                            lessonGroup.add(bubble);
+                        }
+
+                        // Input wire & LED
+                        addLED([-4.2, 0.55, 0], s.input, `IN = ${s.input}`);
+                        addWire([[-3.95, 0.55, 0], [-1.4, 0.55, 0]], s.input ? 'high' : 'low', 0.065, !!s.input);
+
+                        // Enable wire & LED
+                        addLED([0, 0.55, 3.0], s.enable, `${s.activeLow ? 'Ē' : 'E'} = ${s.enable}`, 0x38bdf8);
+                        addWire([[0, 0.55, 2.75], [0, 0.55, s.activeLow ? 1.1 : 0.6]], isEnabled ? 'cyan' : 'low', 0.06, isEnabled);
+
+                        // Output wire & LED
+                        const wireMode = s.contentionTest ? 'err' : (isEnabled ? (s.input ? 'high' : 'low') : 'hiz');
+                        addWire([[1.4, 0.55, 0], [4.2, 0.55, 0]], wireMode, 0.07, isEnabled && !s.contentionTest);
+                        addLED([4.45, 0.55, 0], outState, `OUT = ${outState}`);
+
+                        // Second conflicting buffer if contentionTest is ON
+                        if (s.contentionTest) {
+                            addIC('BUFFER #2 (ON!)', 'Output = 0 vs 1', [0, 0.55, -2.8], [2.8, 0.7, 1.3], '#7f1d1d', 3);
+                            addWire([[1.4, 0.55, -2.8], [2.8, 0.55, -2.8], [2.8, 0.55, 0]], 'err', 0.075, true, 0.9);
+                            addLabel('⚠️ BUS CONTENTION!', [2.8, 1.9, -1.4], '#f87171', 'rgba(127,29,29,0.92)', [3.2, 0.65]);
+                        }
+                    },
+                    renderControls() {
+                        const s = state.l5;
+                        return `
+              <div class="ctrl-group">
+                <button class="action-btn ${!s.activeLow ? '' : 'sec'}" id="l5-ah">Active-HIGH (Không vòng tròn)</button>
+                <button class="action-btn ${s.activeLow ? '' : 'sec'}" id="l5-al">Active-LOW (Có vòng tròn Ē)</button>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Chân điều khiển:</span>
+                <button class="bit-btn ${s.enable ? 'on' : ''}" id="l5-en">${s.activeLow ? 'Ē' : 'Enable'} = ${s.enable}</button>
+                <button class="bit-btn ${s.input ? 'on' : ''}" id="l5-in">Input = ${s.input}</button>
+              </div>
+              <div class="ctrl-group">
+                <button class="action-btn ${s.contentionTest ? 'danger' : 'sec'}" id="l5-cont">
+                  ${s.contentionTest ? 'Tắt mô phỏng Xung Đột' : 'Thử bẫy: Bật 2 Buffer cùng lúc'}
+                </button>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        const s = state.l5;
+                        document.getElementById('l5-ah').onclick = () => { s.activeLow = false; refreshLesson(); };
+                        document.getElementById('l5-al').onclick = () => { s.activeLow = true; refreshLesson(); };
+                        document.getElementById('l5-en').onclick = () => { s.enable ^= 1; refreshLesson(); };
+                        document.getElementById('l5-in').onclick = () => { s.input ^= 1; refreshLesson(); };
+                        document.getElementById('l5-cont').onclick = () => { s.contentionTest = !s.contentionTest; if (s.contentionTest) s.enable = s.activeLow ? 0 : 1; refreshLesson(); };
+                    },
+                    getLiveStatus() {
+                        const s = state.l5;
+                        const isEn = s.activeLow ? s.enable === 0 : s.enable === 1;
+                        const outText = s.contentionTest ? 'XUNG ĐỘT (Bus Contention!)' : (isEn ? String(s.input) : 'Hi-Z (Disconnected)');
+                        return {
+                            danger: s.contentionTest,
+                            pins: `Loại: ${s.activeLow ? 'Active-LOW (Ē)' : 'Active-HIGH (E)'} | ${s.activeLow ? 'Ē' : 'E'} = ${s.enable} (${isEn ? 'ĐANG BẬT' : 'ĐANG TẮT'}) | Input = ${s.input}`,
+                            data: `Output = ${outText}`,
+                            why: s.contentionTest
+                                ? 'Hai Tristate Buffer cùng bật và nối chung dây Output: một con đẩy mức 1, một con kéo mức 0 gây ngắn mạch (Bus Contention)!'
+                                : (isEn ? 'Chân Enable đang kích hoạt nên cổng đóng công tắc, truyền thẳng Input ra Output.' : 'Chân Enable không kích hoạt nên ngõ ra hở mạch (Hi-Z), dây output chuyển màu xám nét đứt.'),
+                            trap: 'Bẫy thi: Hi-Z KHÔNG phải là số 0 hay 1! Nếu hai Tristate cùng bật trên 1 dây bus sẽ gây Bus Contention (lỗi thiết kế nghiêm trọng).'
+                        };
+                    },
+                    theory: `
+            <p><span class="term">Tristate Buffer</span> <span class="gloss-inline">(cổng đệm 3 trạng thái)</span> cho phép nhiều thiết bị chia sẻ chung một đường bus nhờ trạng thái thứ 3 là <span class="term">Hi-Z</span> <span class="gloss-inline">(High Impedance: ngắt kết nối hoàn toàn khỏi bus)</span>.</p>
+            <table class="mini-table">
+              <thead><tr><th>Enable (Active-HIGH)</th><th>Enable Ē (Active-LOW)</th><th>Output</th></tr></thead>
+              <tbody>
+                <tr><td>0</td><td>1</td><td>Disconnected (Hi-Z)</td></tr>
+                <tr><td>1</td><td>0</td><td>Output = Input</td></tr>
+              </tbody>
+            </table>
+          `,
+                    quiz: {
+                        q: 'Tristate buffer loại Active-HIGH có Enable = 0 và Input = 1. Ngõ ra Output bằng bao nhiêu?',
+                        opts: ['0', '1', 'Hi-Z (Disconnected)'],
+                        ans: 2,
+                        exp: 'Với Active-HIGH, khi Enable = 0 thì ngõ ra luôn bị ngắt kết nối (Hi-Z), bất kể Input bằng 0 hay 1.'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 6: 74ALS173 Tristate Register
+                // -----------------------------------------------------------------------
+                6: {
+                    short: 'Bài 6: 74ALS173',
+                    title: 'Bài 6: IC 74ALS173 — 4-Bit Tristate Register',
+                    cam: [0, 8.2, 12.2],
+                    render3D() {
+                        const s = state.l6;
+                        const ieActive = (s.IE1 === 0 && s.IE2 === 0);
+                        const oeActive = (s.OE1 === 0 && s.OE2 === 0);
+                        const mrActive = (s.MR === 0);
+
+                        // Main 74ALS173 housing
+                        addIC('74ALS173', '4-Bit Tristate Register', [0, 0.4, 0], [4.6, 0.75, 3.6], '#1e293b', 8);
+
+                        // 4 Internal D Flip-Flops visible on top of IC
+                        for (let i = 0; i < 4; i++) {
+                            const bitIdx = 3 - i;
+                            const qBit = (s.Q >> bitIdx) & 1;
+                            const dBit = (s.D >> bitIdx) & 1;
+                            const z = -1.2 + i * 0.8;
+
+                            const ffColor = s.flashTick > 0 ? 0xfacc15 : (qBit ? 0x10b981 : 0x334155);
+                            const ff = new THREE.Mesh(
+                                new THREE.BoxGeometry(1.1, 0.35, 0.52),
+                                new THREE.MeshStandardMaterial({ color: ffColor, emissive: (qBit || s.flashTick > 0) ? ffColor : 0x000000, emissiveIntensity: 0.6 })
+                            );
+                            ff.position.set(0, 0.95, z);
+                            lessonGroup.add(ff);
+                            addLabel(`Q${bitIdx}=${qBit}`, [0, 1.48, z], qBit ? '#86efac' : '#cbd5e1', 'rgba(15,23,42,0.85)', [1.2, 0.38]);
+
+                            // D inputs (left)
+                            addLED([-4.6, 0.5, z], dBit, `D${bitIdx}=${dBit}`, 0x38bdf8);
+                            addWire([[-4.35, 0.5, z], [-2.3, 0.5, z]], dBit ? 'cyan' : 'low', 0.05, ieActive && dBit);
+
+                            // O tristate outputs (right)
+                            const oVal = oeActive ? qBit : 'Hi-Z';
+                            addWire([[2.3, 0.5, z], [4.4, 0.5, z]], oeActive ? (qBit ? 'high' : 'low') : 'hiz', 0.06, oeActive && !!qBit);
+                            addLED([4.65, 0.5, z], oVal, `O${bitIdx}=${oVal}`);
+                        }
+
+                        // Control pins along bottom
+                        addLabel(`IĒ1=${s.IE1} IĒ2=${s.IE2} ${ieActive ? '(LOAD READY)' : '(LOCKED)'}`,
+                            [-2.0, 0.6, 2.9], ieActive ? '#38bdf8' : '#94a3b8', 'rgba(15,23,42,0.9)', [3.4, 0.5]);
+                        addLabel(`OĒ1=${s.OE1} OĒ2=${s.OE2} ${oeActive ? '(OUT ON)' : '(Hi-Z)'}`,
+                            [2.2, 0.6, 2.9], oeActive ? '#4ade80' : '#94a3b8', 'rgba(15,23,42,0.9)', [3.1, 0.5]);
+                        addLabel(`MŘ=${s.MR} ${mrActive ? '(RESET!)' : ''} | CP ↑`,
+                            [0, 0.6, -2.7], mrActive ? '#f87171' : '#fbbf24', 'rgba(15,23,42,0.9)', [3.2, 0.5]);
+                    },
+                    renderControls() {
+                        const s = state.l6;
+                        let html = `<div class="ctrl-group"><span class="ctrl-label">Data D (${toBin(s.D, 4)}):</span>`;
+                        for (let i = 3; i >= 0; i--) {
+                            const bit = (s.D >> i) & 1;
+                            html += `<button class="bit-btn ${bit ? 'on' : ''}" data-l6-d="${i}">D${i}:${bit}</button>`;
+                        }
+                        html += `</div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Input En:</span>
+                <button class="bit-btn ${s.IE1 === 0 ? 'active-low-on' : ''}" id="l6-ie1">IĒ1=${s.IE1}</button>
+                <button class="bit-btn ${s.IE2 === 0 ? 'active-low-on' : ''}" id="l6-ie2">IĒ2=${s.IE2}</button>
+                <span class="ctrl-label" style="min-width:auto; margin-left:6px;">Output En:</span>
+                <button class="bit-btn ${s.OE1 === 0 ? 'active-low-on' : ''}" id="l6-oe1">OĒ1=${s.OE1}</button>
+                <button class="bit-btn ${s.OE2 === 0 ? 'active-low-on' : ''}" id="l6-oe2">OĒ2=${s.OE2}</button>
+              </div>
+              <div class="ctrl-group">
+                <button class="action-btn green" id="l6-cp">⚡ Cấp xung CLOCK (↑ CP)</button>
+                <button class="action-btn ${s.MR === 0 ? 'danger' : 'sec'}" id="l6-mr">MŘ (Master Reset) = ${s.MR}</button>
+              </div>`;
+                        return html;
+                    },
+                    bindControls() {
+                        const s = state.l6;
+                        document.querySelectorAll('[data-l6-d]').forEach(btn => {
+                            btn.onclick = () => { s.D ^= (1 << +btn.dataset.l6D); refreshLesson(); };
+                        });
+                        document.getElementById('l6-ie1').onclick = () => { s.IE1 ^= 1; refreshLesson(); };
+                        document.getElementById('l6-ie2').onclick = () => { s.IE2 ^= 1; refreshLesson(); };
+                        document.getElementById('l6-oe1').onclick = () => { s.OE1 ^= 1; refreshLesson(); };
+                        document.getElementById('l6-oe2').onclick = () => { s.OE2 ^= 1; refreshLesson(); };
+                        document.getElementById('l6-mr').onclick = () => {
+                            s.MR ^= 1;
+                            if (s.MR === 0) s.Q = 0;
+                            refreshLesson();
+                        };
+                        document.getElementById('l6-cp').onclick = () => {
+                            if (s.MR === 1 && s.IE1 === 0 && s.IE2 === 0) {
+                                s.Q = s.D;
+                                s.flashTick = 18;
+                                refreshLesson();
+                                setTimeout(() => { s.flashTick = 0; if (state.lessonId === 6) render3DCurrent(); }, 420);
+                            } else {
+                                refreshLesson();
+                            }
+                        };
+                    },
+                    getLiveStatus() {
+                        const s = state.l6;
+                        const ieOk = s.IE1 === 0 && s.IE2 === 0;
+                        const oeOk = s.OE1 === 0 && s.OE2 === 0;
+                        const outStr = oeOk ? `${toBin(s.Q, 4)} (Dec: ${s.Q})` : 'Hi-Z (Ngắt khỏi ngõ ra)';
+                        let why = '';
+                        if (s.MR === 0) why = 'MŘ = 0 (Active-LOW) đang kích hoạt Master Reset → xóa ngay toàn bộ Q3..Q0 về 0000 bất chấp xung Clock!';
+                        else if (ieOk) why = 'IĒ1 = IĒ2 = 0 đã mở cổng nạp. Hãy bấm nút "Cấp xung CLOCK (↑ CP)" để các Flip-Flop chốt D vào Q.';
+                        else why = 'Một trong hai chân IĒ1/IĒ2 đang bằng 1 nên thanh ghi KHÓA nạp dù có xung Clock, Q vẫn giữ giá trị cũ.';
+                        return {
+                            danger: false,
+                            pins: `MŘ=${s.MR} | IĒ=(${s.IE1},${s.IE2}) ${ieOk ? '→ Nạp OK' : '→ Khóa nạp'} | OĒ=(${s.OE1},${s.OE2}) ${oeOk ? '→ Xuất Q' : '→ Hi-Z'}`,
+                            data: `Input D = ${toBin(s.D, 4)} | Bên trong Q = ${toBin(s.Q, 4)} (${s.Q}) | Output O3..O0 = ${outStr}`,
+                            why,
+                            trap: 'Bẫy thi: Phải có ĐỒNG THỜI cả IĒ1 = 0, IĒ2 = 0, MŘ = 1 VÀ một cạnh lên của Clock (↑ CP) thì dữ liệu D mới vào được Q. Chỉnh D xong chưa bấm Clock thì Q chưa đổi!'
+                        };
+                    },
+                    theory: `
+            <p><span class="term">74ALS173</span> là thanh ghi 4-bit (<span class="term">Register</span>) chứa 4 D Flip-Flop và 4 Tristate Buffer ở ngõ ra. Tất cả chân điều khiển <code>IĒ1, IĒ2, OĒ1, OĒ2, MŘ</code> đều là <strong>Active-LOW</strong>.</p>
+            <table class="mini-table">
+              <thead><tr><th>MŘ</th><th>CP</th><th>IĒ1 / IĒ2</th><th>Chức năng Q</th><th>OĒ1 / OĒ2</th><th>Output O</th></tr></thead>
+              <tbody>
+                <tr><td>0</td><td>X</td><td>X</td><td>Reset (0000)</td><td>0 / 0</td><td>O = Q</td></tr>
+                <tr><td>1</td><td>↑</td><td>0 / 0</td><td>Load Q ← D</td><td>1 hoặc 1</td><td>Hi-Z</td></tr>
+                <tr><td>1</td><td>↑</td><td>Có chân = 1</td><td>Hold (Giữ Q)</td><td>-</td><td>-</td></tr>
+              </tbody>
+            </table>
+          `,
+                    quiz: {
+                        q: 'IC 74ALS173 đang lưu Q = 1100. Ta đặt D = 0011, MŘ = 1, IĒ1 = 0, IĒ2 = 1, OĒ1 = 0, OĒ2 = 0 rồi cấp 1 xung Clock (↑ CP). Output O3..O0 sẽ là:',
+                        opts: ['0011', '1100', 'Hi-Z'],
+                        ans: 1,
+                        exp: 'Vì IĒ2 = 1 nên thanh ghi không nạp D mới (giữ nguyên Q = 1100). Vì OĒ1 = OĒ2 = 0 nên O3..O0 xuất ra Q = 1100.'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 7: Data Bus - Register-to-Register Transfer
+                // -----------------------------------------------------------------------
+                7: {
+                    short: 'Bài 7: Data Bus',
+                    title: 'Bài 7: Data Bus – Truyền Dữ Liệu Giữa Các Register',
+                    cam: [0, 9.2, 13.8],
+                    render3D() {
+                        const s = state.l7;
+                        const busInfo = evaluateBusL7();
+
+                        // 3 Registers A, B, C
+                        const regs = [
+                            { id: 'A', x: -4.8, val: s.regA, oe: s.OEA, ie: s.IEA, color: '#1e3a8a' },
+                            { id: 'B', x: 0.0, val: s.regB, oe: s.OEB, ie: s.IEB, color: '#1e293b' },
+                            { id: 'C', x: 4.8, val: s.regC, oe: s.OEC, ie: s.IEC, color: s.flashC > 0 ? '#065f46' : '#172554' }
+                        ];
+
+                        regs.forEach(r => {
+                            addIC(`REG ${r.id} (74ALS173)`, `Q = ${toBin(r.val, 4)}`, [r.x, 0.5, -2.5], [3.2, 0.85, 2.1], r.color, 6);
+                            addLabel(`OE${r.id}=${r.oe} IE${r.id}=${r.ie}`, [r.x, 1.75, -2.5],
+                                (r.oe === 0 || r.ie === 0) ? '#38bdf8' : '#94a3b8', 'rgba(15,23,42,0.9)', [2.8, 0.5]);
+
+                            // Drop wires from register to 4-line Data Bus (DB3..DB0)
+                            for (let b = 0; b < 4; b++) {
+                                const bit = (r.val >> (3 - b)) & 1;
+                                const zBus = 1.0 + b * 0.65;
+                                const xPin = r.x - 0.9 + b * 0.6;
+                                let wMode = 'hiz';
+                                let anim = false;
+                                if (busInfo.contention && r.oe === 0) { wMode = 'err'; anim = true; }
+                                else if (r.oe === 0) { wMode = bit ? 'high' : 'low'; anim = true; }
+                                else if (r.ie === 0 && !busInfo.hiz && !busInfo.contention) {
+                                    const busBit = (busInfo.val >> (3 - b)) & 1;
+                                    wMode = busBit ? 'cyan' : 'low'; anim = true;
+                                }
+                                const pts = r.oe === 0
+                                    ? [[xPin, 0.5, -1.45], [xPin, 0.5, zBus]]
+                                    : [[xPin, 0.5, zBus], [xPin, 0.5, -1.45]];
+                                addWire(pts, wMode, 0.048, anim, 0.7);
+                            }
+                        });
+
+                        // 4 Horizontal Data Bus lines DB3..DB0
+                        for (let b = 0; b < 4; b++) {
+                            const zBus = 1.0 + b * 0.65;
+                            let mode = 'hiz';
+                            if (busInfo.contention) mode = 'err';
+                            else if (!busInfo.hiz) mode = ((busInfo.val >> (3 - b)) & 1) ? 'high' : 'low';
+                            addWire([[-6.8, 0.5, zBus], [6.8, 0.5, zBus]], mode, 0.075, !busInfo.hiz, 0.55);
+                            addLabel(`DB${3 - b}`, [-7.5, 0.55, zBus], mode === 'err' ? '#f87171' : (mode === 'high' ? '#4ade80' : '#94a3b8'), 'rgba(15,23,42,0.88)', [1.1, 0.4]);
+                        }
+
+                        const busLabel = busInfo.contention ? '⚠️ BUS CONTENTION!' : (busInfo.hiz ? 'DATA BUS: Hi-Z' : `DATA BUS: ${toBin(busInfo.val, 4)}`);
+                        addLabel(busLabel, [0, 1.35, 3.6], busInfo.contention ? '#f87171' : (busInfo.hiz ? '#94a3b8' : '#4ade80'), 'rgba(15,23,42,0.92)', [4.2, 0.65]);
+                    },
+                    renderControls() {
+                        const s = state.l7;
+                        return `
+              <div class="ctrl-group">
+                <button class="action-btn green" id="l7-next">▶ Bước tiếp theo ([A] → [C]: Bước ${s.step}/3)</button>
+                <button class="action-btn sec" id="l7-reset">Reset quy trình</button>
+                <button class="action-btn danger" id="l7-err">Thử bẫy 2 OE = 0</button>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Output En:</span>
+                <button class="bit-btn ${s.OEA === 0 ? 'active-low-on' : ''}" id="l7-oea">OEĀ=${s.OEA}</button>
+                <button class="bit-btn ${s.OEB === 0 ? 'active-low-on' : ''}" id="l7-oeb">OEB̄=${s.OEB}</button>
+                <button class="bit-btn ${s.OEC === 0 ? 'active-low-on' : ''}" id="l7-oec">OEC̄=${s.OEC}</button>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Input En:</span>
+                <button class="bit-btn ${s.IEA === 0 ? 'active-low-on' : ''}" id="l7-iea">IEĀ=${s.IEA}</button>
+                <button class="bit-btn ${s.IEB === 0 ? 'active-low-on' : ''}" id="l7-ieb">IEB̄=${s.IEB}</button>
+                <button class="bit-btn ${s.IEC === 0 ? 'active-low-on' : ''}" id="l7-iec">IEC̄=${s.IEC}</button>
+                <button class="action-btn warn" id="l7-clk">⚡ Clock (↑)</button>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        const s = state.l7;
+                        const pulseClock = () => {
+                            const bus = evaluateBusL7();
+                            if (!bus.contention && !bus.hiz) {
+                                if (s.IEA === 0) s.regA = bus.val;
+                                if (s.IEB === 0) s.regB = bus.val;
+                                if (s.IEC === 0) { s.regC = bus.val; s.flashC = 1; setTimeout(() => { s.flashC = 0; if (state.lessonId === 7) render3DCurrent(); }, 450); }
+                            }
+                            refreshLesson();
+                        };
+                        document.getElementById('l7-next').onclick = () => {
+                            s.step = (s.step % 3) + 1;
+                            if (s.step === 1) { s.OEA = 0; s.OEB = 1; s.OEC = 1; s.IEA = 1; s.IEB = 1; s.IEC = 1; refreshLesson(); }
+                            else if (s.step === 2) { s.OEA = 0; s.OEB = 1; s.OEC = 1; s.IEA = 1; s.IEB = 1; s.IEC = 0; refreshLesson(); }
+                            else if (s.step === 3) { s.OEA = 0; s.OEB = 1; s.OEC = 1; s.IEA = 1; s.IEB = 1; s.IEC = 0; pulseClock(); }
+                        };
+                        document.getElementById('l7-reset').onclick = () => {
+                            s.regA = 0b1011; s.regB = 0b0110; s.regC = 0b0000;
+                            s.OEA = 1; s.OEB = 1; s.OEC = 1; s.IEA = 1; s.IEB = 1; s.IEC = 1; s.step = 0;
+                            refreshLesson();
+                        };
+                        document.getElementById('l7-err').onclick = () => {
+                            s.OEA = 0; s.OEB = 0; s.OEC = 1; refreshLesson();
+                        };
+                        ['OEA', 'OEB', 'OEC', 'IEA', 'IEB', 'IEC'].forEach(k => {
+                            document.getElementById('l7-' + k.toLowerCase()).onclick = () => { s[k] ^= 1; refreshLesson(); };
+                        });
+                        document.getElementById('l7-clk').onclick = pulseClock;
+                    },
+                    getLiveStatus() {
+                        const s = state.l7;
+                        const bus = evaluateBusL7();
+                        const busText = bus.contention ? '⚠️ BUS CONTENTION (Dữ liệu không xác định!)' : (bus.hiz ? 'Hi-Z (Trống)' : `${toBin(bus.val, 4)} (Dec: ${bus.val})`);
+                        let why = 'Chưa có thanh ghi nào xuất dữ liệu (tất cả OĒ = 1) nên Data Bus đang ở trạng thái Hi-Z.';
+                        if (bus.contention) why = 'CẢNH BÁO NGUY HIỂM: Có từ 2 chân OĒ cùng bằng 0! Hai thanh ghi đang đẩy dữ liệu trái ngược nhau lên chung DB3..DB0.';
+                        else if (s.step === 1 || (s.OEA === 0 && s.IEC === 1)) why = 'Bước 1: Chỉ OEĀ = 0 nên Register A đặt dữ liệu 1011 lên bus DB3..DB0. Register B và C ở trạng thái Hi-Z.';
+                        else if (s.step === 2) why = 'Bước 2: Đặt IEC̄ = 0 để mở cửa nhận cho Register C (chờ xung Clock để chốt dữ liệu từ bus).';
+                        else if (s.step === 3) why = `Bước 3: Xung Clock cạnh lên đã chốt dữ liệu 1011 từ Data Bus vào Register C! Hiện tại [C] = ${toBin(s.regC, 4)}.`;
+                        else if (!bus.hiz) why = `Thanh ghi nguồn (${bus.driver}) đang đặt ${toBin(bus.val, 4)} lên Data Bus. Bấm Clock (↑) để nạp vào các thanh ghi đang có IĒ = 0.`;
+                        return {
+                            danger: bus.contention,
+                            pins: `OEĀ=${s.OEA}, OEB̄=${s.OEB}, OEC̄=${s.OEC} | IEĀ=${s.IEA}, IEB̄=${s.IEB}, IEC̄=${s.IEC}`,
+                            data: `Bus DB3..DB0 = ${busText} | [A]=${toBin(s.regA, 4)}, [B]=${toBin(s.regB, 4)}, [C]=${toBin(s.regC, 4)}`,
+                            why,
+                            trap: 'Quy tắc vàng: Tại mỗi thời điểm CHỈ ĐƯỢC 1 thanh ghi có OĒ = 0 (Output Enable). Tuy nhiên, có thể cho nhiều thanh ghi cùng IĒ = 0 nếu muốn truyền 1 dữ liệu đến nhiều nơi cùng lúc!'
+                        };
+                    },
+                    theory: `
+            <p><span class="term">Data Bus</span> <span class="gloss-inline">(đường truyền dữ liệu chung)</span> nối chung cùng bit của các thanh ghi (<code>O3A, O3B, O3C</code> nối chung dây <code>DB3</code>...).</p>
+            <p><strong>Quy trình chuẩn 3 bước truyền [A] → [C]:</strong><br/>
+            1. Chỉ cho phép A xuất: <code>OEĀ = 0, OEB̄ = 1, OEC̄ = 1</code>.<br/>
+            2. Chỉ cho phép C nhận: <code>IEC̄ = 0, IEĀ = 1, IEB̄ = 1</code>.<br/>
+            3. Cấp 1 xung <code>Clock (↑)</code> để C chốt dữ liệu từ bus.</p>
+          `,
+                    quiz: {
+                        q: 'Muốn truyền dữ liệu từ Register C sang Register B ([C] → [B]), cần đặt các chân điều khiển như thế nào trước khi cấp Clock?',
+                        opts: ['OEC̄ = 0, IEB̄ = 0, các chân OE/IE còn lại = 1', 'OEB̄ = 0, IEC̄ = 0, các chân còn lại = 1', 'OEC̄ = 1, IEB̄ = 1, các chân còn lại = 0'],
+                        ans: 0,
+                        exp: 'C là nguồn phát nên OEC̄ = 0; B là đích nhận nên IEB̄ = 0; tất cả các chân Active-LOW còn lại phải bằng 1.'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 8: Bus Timing Diagram
+                // -----------------------------------------------------------------------
+                8: {
+                    short: 'Bài 8: Timing',
+                    title: 'Bài 8: Bus Timing Diagram (Mốc t1, t2, t3)',
+                    cam: [0, 7.6, 12.2],
+                    render3D() {
+                        const pct = state.l8.timePct; // t1=25, t2=55, t3=80
+                        const oeaLow = (pct >= 25 && pct <= 80);
+                        const iecLow = (pct >= 20 && pct <= 75);
+                        const latched = (pct >= 55);
+                        const clkHigh = (pct >= 55 && pct <= 65);
+
+                        // 3D Bus Transfer mini-board synced with timing cursor
+                        addIC('REG A', 'Q = 1011', [-4.6, 0.5, -1.6], [2.6, 0.8, 1.8], '#1e3a8a', 4);
+                        addIC('REG C', latched ? 'Q = 1011 ✓' : 'Q = 0000', [4.6, 0.5, -1.6], [2.6, 0.8, 1.8], latched ? '#065f46' : '#1e293b', 4);
+
+                        // Data Bus DB3..DB0
+                        const busVal = 0b1011;
+                        for (let i = 0; i < 4; i++) {
+                            const bit = (busVal >> (3 - i)) & 1;
+                            const z = -0.3 + i * 0.45;
+                            const mode = oeaLow ? (bit ? 'high' : 'low') : 'hiz';
+                            addWire([[-3.3, 0.5, z], [3.3, 0.5, z]], mode, 0.06, oeaLow && !!bit, 0.6);
+                        }
+                        addLabel(oeaLow ? 'DB3..DB0 = 1011 (VALID)' : 'DB3..DB0 = Hi-Z', [0, 1.35, 0.35],
+                            oeaLow ? '#4ade80' : '#94a3b8', 'rgba(15,23,42,0.9)', [3.8, 0.55]);
+
+                        // 3D Time Cursor Bar across timeline platform
+                        const track = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.12, 1.6), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                        track.position.set(0, 0.1, 2.6);
+                        lessonGroup.add(track);
+
+                        // Markers t1, t2, t3
+                        [{ t: 25, l: 't1 (OEA↓)' }, { t: 55, l: 't2 (CLK↑)' }, { t: 80, l: 't3 (OEA↑)' }].forEach(m => {
+                            const mx = -4.2 + (m.t / 100) * 8.4;
+                            const pin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 1.6), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+                            pin.position.set(mx, 0.5, 2.6);
+                            lessonGroup.add(pin);
+                            addLabel(m.l, [mx, 1.25, 2.6], '#7dd3fc', 'rgba(15,23,42,0.88)', [1.85, 0.42]);
+                        });
+
+                        // Moving amber cursor
+                        const cx = -4.2 + (pct / 100) * 8.4;
+                        const cursor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 1.85), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+                        cursor.position.set(cx, 0.7, 2.6);
+                        lessonGroup.add(cursor);
+
+                        addLED([-4.6, 1.5, -1.6], oeaLow ? 1 : 0, `OEA=${oeaLow ? 0 : 1}`, 0x38bdf8);
+                        addLED([4.6, 1.5, -1.6], clkHigh ? 1 : 0, `CLK=${clkHigh ? '↑1' : '0'}`, 0xf59e0b);
+                    },
+                    renderControls() {
+                        const p = state.l8.timePct;
+                        return `
+              <div class="ctrl-group">
+                <span class="ctrl-label">Thời gian:</span>
+                <input type="range" id="l8-time" min="0" max="100" value="${p}" />
+              </div>
+              <div class="ctrl-group">
+                <button class="action-btn sec" id="l8-t0">Trước t1</button>
+                <button class="action-btn" id="l8-t1">Mốc t1 (OEA↓)</button>
+                <button class="action-btn green" id="l8-t2">Mốc t2 (Clock ↑)</button>
+                <button class="action-btn warn" id="l8-t3">Mốc t3 (OEA↑)</button>
+              </div>
+              <div class="timing-canvas-wrap">
+                <canvas id="timing-2d" width="480" height="175"></canvas>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        const draw = () => drawTiming2D(state.l8.timePct);
+                        draw();
+                        document.getElementById('l8-time').oninput = e => { state.l8.timePct = +e.target.value; refreshLesson(); };
+                        document.getElementById('l8-t0').onclick = () => { state.l8.timePct = 10; refreshLesson(); };
+                        document.getElementById('l8-t1').onclick = () => { state.l8.timePct = 30; refreshLesson(); };
+                        document.getElementById('l8-t2').onclick = () => { state.l8.timePct = 55; refreshLesson(); };
+                        document.getElementById('l8-t3').onclick = () => { state.l8.timePct = 88; refreshLesson(); };
+                    },
+                    getLiveStatus() {
+                        const p = state.l8.timePct;
+                        const oea = (p >= 25 && p <= 80) ? 0 : 1;
+                        const iec = (p >= 20 && p <= 75) ? 0 : 1;
+                        const busStr = oea === 0 ? '1011 (Hợp lệ từ Reg A)' : 'Hi-Z (Vùng gạch chéo)';
+                        const regC = p >= 55 ? '1011 (Đã nhận!)' : '0000 (Chưa nhận)';
+                        let why = '';
+                        if (p < 25) why = 'Trước t1: OEĀ = 1 nên Register A chưa bật xuất, Data Bus đang ở trạng thái Hi-Z.';
+                        else if (p < 55) why = 'Khoảng t1 → t2: Tại t1, OEĀ xuống 0 giúp A đưa 1011 lên bus. IEC̄ = 0 đã sẵn sàng, đang chờ cạnh lên Clock tại t2.';
+                        else if (p <= 80) why = 'Tại/Sau t2: Cạnh lên của Clock (↑) tại t2 đã chốt dữ liệu hợp lệ 1011 từ bus vào Register C!';
+                        else why = 'Sau t3: OEĀ quay về 1, ngõ ra Register A bị ngắt → Data Bus trở lại trạng thái Hi-Z, còn Register C vẫn giữ chặt 1011.';
+                        return {
+                            danger: false,
+                            pins: `OEĀ = ${oea} | IEC̄ = ${iec} | Vị trí con trỏ: ${p}% (t1=25%, t2=55%, t3=80%)`,
+                            data: `Bus DB3..DB0 = ${busStr} | Register C = ${regC}`,
+                            why,
+                            trap: 'Bẫy thi: Luôn đọc Timing Diagram từ TRÁI sang PHẢI. Dữ liệu chỉ được chốt đúng tại cạnh lên t2 – nếu OEĀ tắt trước t2 thì Register C sẽ chốt phải rác/Hi-Z!'
+                        };
+                    },
+                    theory: `
+            <p><strong>Cách đọc Timing Diagram cho sinh viên năm nhất:</strong> Trục ngang là thời gian chạy từ trái sang phải. Đường nằm trên = mức <code>1 (HIGH)</code>, nằm dưới = mức <code>0 (LOW)</code>, vùng gạch chéo = <code>Hi-Z</code>.</p>
+            <p>• <strong>t1:</strong> <code>OEĀ</code> xuống LOW → A xuất <code>1011</code> lên bus.<br/>
+            • <strong>t2:</strong> Cạnh lên <code>Clock ↑</code> lấy dữ liệu hợp lệ <code>1011</code> nạp vào C.<br/>
+            • <strong>t3:</strong> <code>OEĀ</code> lên HIGH → A ngắt xuất, bus về lại <code>Hi-Z</code>.</p>
+          `,
+                    quiz: {
+                        q: 'Trong Timing Diagram trên, nếu OEĀ quay về mức HIGH trước mốc t2 thì điều gì xảy ra tại cạnh lên Clock t2?',
+                        opts: ['Register C vẫn nhận đúng 1011', 'Bus đã về Hi-Z trước khi Clock lên, nên Register C nạp sai dữ liệu', 'Register A bị xóa về 0'],
+                        ans: 1,
+                        exp: 'Dữ liệu phải còn tồn tại hợp lệ trên bus tại đúng khoảnh khắc cạnh lên Clock (t2) thì thanh ghi nhận mới chốt đúng được.'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 9: Simplified Bus Representation
+                // -----------------------------------------------------------------------
+                9: {
+                    short: 'Bài 9: Bus /8',
+                    title: 'Bài 9: Biểu Diễn Bus Rút Gọn (74HC541 & Microprocessor)',
+                    cam: [0, 7.6, 12.2],
+                    render3D() {
+                        const s = state.l9;
+                        const enabled = (s.oe === 0);
+
+                        addIC('74HC541', '8-Bit Tristate Buffer', [-4.4, 0.5, 0], [3.2, 0.9, 3.8], '#0f766e', 8);
+                        addIC('MICROPROCESSOR', '8-Bit Data Bus [8]', [4.4, 0.5, 0], [3.4, 0.95, 3.8], '#172554', 8);
+
+                        if (!s.simplified) {
+                            // Detailed 8 separate wires
+                            for (let i = 0; i < 8; i++) {
+                                const bit = (s.dataByte >> (7 - i)) & 1;
+                                const z = -1.55 + i * 0.44;
+                                const mode = enabled ? (bit ? 'high' : 'low') : 'hiz';
+                                addWire([[-2.8, 0.5, z], [2.7, 0.5, z]], mode, 0.045, enabled && !!bit, 0.65);
+                            }
+                            addLabel('Dạng chi tiết: 8 dây D7..D0 riêng lẻ', [0, 1.6, 0], '#cbd5e1', 'rgba(15,23,42,0.9)', [4.6, 0.55]);
+                        } else {
+                            // Simplified single thick bus with /8 slash
+                            addWire([[-2.8, 0.5, 0], [2.7, 0.5, 0]], enabled ? 'cyan' : 'hiz', 0.28, enabled, 0.55);
+                            // Diagonal slash mark "/"
+                            addWire([[-0.35, 0.5, -0.55], [0.35, 0.5, 0.55]], 'warn', 0.06, false);
+                            addLabel('/8 DATA BUS [8]', [0, 1.65, 0], '#fbbf24', 'rgba(15,23,42,0.92)', [3.4, 0.6]);
+                        }
+
+                        addLED([-4.4, 1.6, 2.2], enabled ? 1 : 0, `OĒ=${s.oe} (${enabled ? 'ON' : 'Hi-Z'})`, 0x22c55e);
+                    },
+                    renderControls() {
+                        const s = state.l9;
+                        return `
+              <div class="ctrl-group">
+                <button class="action-btn ${!s.simplified ? '' : 'sec'}" id="l9-det">Dạng chi tiết (8 dây riêng)</button>
+                <button class="action-btn ${s.simplified ? 'green' : 'sec'}" id="l9-sim">Dạng rút gọn (/8 &amp; [8])</button>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">74HC541 OĒ:</span>
+                <button class="bit-btn ${s.oe === 0 ? 'active-low-on' : ''}" id="l9-oe">OĒ = ${s.oe}</button>
+                <button class="action-btn sec" id="l9-rand">Đổi byte dữ liệu (${toBin(s.dataByte, 8)})</button>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        document.getElementById('l9-det').onclick = () => { state.l9.simplified = false; refreshLesson(); };
+                        document.getElementById('l9-sim').onclick = () => { state.l9.simplified = true; refreshLesson(); };
+                        document.getElementById('l9-oe').onclick = () => { state.l9.oe ^= 1; refreshLesson(); };
+                        document.getElementById('l9-rand').onclick = () => { state.l9.dataByte = (state.l9.dataByte + 37) & 0xFF; refreshLesson(); };
+                    },
+                    getLiveStatus() {
+                        const s = state.l9;
+                        const en = s.oe === 0;
+                        return {
+                            danger: false,
+                            pins: `Chế độ vẽ: ${s.simplified ? 'Rút gọn (/8)' : 'Chi tiết (8 dây)'} | 74HC541 OĒ = ${s.oe} (${en ? 'Đang nối bus' : 'Hi-Z'})`,
+                            data: `8-bit Data Bus = ${en ? toBin(s.dataByte, 8) + ' (Dec: ' + s.dataByte + ')' : 'Hi-Z (Disconnected)'}`,
+                            why: 'Hai sơ đồ hoàn toàn giống nhau về mặt phần cứng! Vẽ 1 đường đậm kèm dấu gạch chéo "/8" hay ngoặc vuông "[8]" giúp sơ đồ 8-bit, 32-bit, 64-bit không bị rối dây.',
+                            trap: 'Bẫy thi: Ký hiệu "/8" trên 1 đường dây KHÔNG phải phép chia 8, mà nghĩa là bó dây đó gồm 8 dây song song chạy cùng nhau!'
+                        };
+                    },
+                    theory: `
+            <p>Khi hệ thống có bus 8, 16 hoặc 64 bit, vẽ từng dây sẽ cực kỳ rối. Người ta dùng <strong>Simplified Bus Representation</strong>:</p>
+            <p>• Đường đậm có gạch chéo <code>/8</code> nghĩa là bus rộng 8 dây song song.<br/>
+            • Số trong ngoặc vuông <code>[8]</code> (VD: <code>D[7..0]</code> hoặc <code>[8]</code>) chỉ số bit của cổng vào/ra trên <span class="term">74HC541</span> (8-bit Tristate Buffer) và <span class="term">Microprocessor</span>.</p>
+          `,
+                    quiz: {
+                        q: 'Trên sơ đồ mạch số, ký hiệu một đường nối đậm có dấu gạch chéo và số 16 (/16) nghĩa là gì?',
+                        opts: ['Tần số xung clock chia 16', 'Một bus gồm 16 đường dây dẫn song song', 'Điện áp hoạt động 16V'],
+                        ans: 1,
+                        exp: 'Ký hiệu /N trên sơ đồ rút gọn biểu thị bó bus có N đường dây bit song song.'
+                    }
+                },
+
+                // -----------------------------------------------------------------------
+                // LESSON 10: Bidirectional Busing
+                // -----------------------------------------------------------------------
+                10: {
+                    short: 'Bài 10: Bidir',
+                    title: 'Bài 10: Bidirectional Busing (Chân I/O Hai Chiều)',
+                    cam: [0, 7.6, 12.2],
+                    render3D() {
+                        const s = state.l10;
+                        const conflict = (s.IE === 0 && s.OE === 0);
+                        const writeMode = (s.OE === 0 && s.IE === 1);
+                        const readMode = (s.IE === 0 && s.OE === 1);
+
+                        addIC('BIDIR REGISTER', `Internal Q = ${toBin(s.regVal, 4)}`, [-4.2, 0.5, 0], [3.5, 0.9, 2.8], conflict ? '#7f1d1d' : '#1e293b', 4);
+                        addIC('EXTERNAL DEVICE', `Bus Data = ${toBin(s.busExtVal, 4)}`, [4.6, 0.5, 0], [3.2, 0.9, 2.8], '#172554', 4);
+
+                        // 4 Shared Bidirectional I/O pins (I/O3..I/O0)
+                        for (let i = 0; i < 4; i++) {
+                            const z = -0.9 + i * 0.6;
+                            let mode = 'hiz', pts = [[-2.45, 0.5, z], [3.0, 0.5, z]], anim = false;
+                            if (conflict) { mode = 'err'; anim = true; }
+                            else if (writeMode) {
+                                const bit = (s.regVal >> (3 - i)) & 1;
+                                mode = bit ? 'high' : 'low'; anim = true;
+                            } else if (readMode) {
+                                const bit = (s.busExtVal >> (3 - i)) & 1;
+                                mode = bit ? 'cyan' : 'low'; anim = true;
+                                pts = [[3.0, 0.5, z], [-2.45, 0.5, z]]; // Reverse direction animation!
+                            }
+                            addWire(pts, mode, 0.065, anim, 0.7);
+                        }
+
+                        const dirTxt = conflict ? '⚠️ XUNG ĐỘT (IĒ=0 & OĒ=0)' : (writeMode ? 'CHIỀU PHÁT: REG ➔ BUS' : (readMode ? 'CHIỀU NHẬN: REG ⬅ BUS' : 'Hi-Z (NGẮT KẾT NỐI)'));
+                        addLabel(dirTxt, [0.3, 1.7, 0], conflict ? '#f87171' : (writeMode ? '#4ade80' : (readMode ? '#38bdf8' : '#94a3b8')), 'rgba(15,23,42,0.92)', [4.8, 0.6]);
+                        addLabel('Chỉ 4 chân I/O3..I/O0 (thay vì 8 chân!)', [0.3, 0.5, 2.5], '#fbbf24', 'rgba(15,23,42,0.88)', [4.6, 0.5]);
+                    },
+                    renderControls() {
+                        const s = state.l10;
+                        return `
+              <div class="ctrl-group">
+                <button class="action-btn green" id="l10-write">Phát ra Bus (OĒ=0, IĒ=1)</button>
+                <button class="action-btn" id="l10-read">Nhận từ Bus (IĒ=0, OĒ=1)</button>
+                <button class="action-btn sec" id="l10-hiz">Ngắt Hi-Z (1, 1)</button>
+                <button class="action-btn danger" id="l10-conf">Thử bẫy (0, 0)</button>
+              </div>
+              <div class="ctrl-group">
+                <span class="ctrl-label">Điều khiển:</span>
+                <button class="bit-btn ${s.OE === 0 ? 'active-low-on' : ''}" id="l10-oe">OĒ = ${s.OE}</button>
+                <button class="bit-btn ${s.IE === 0 ? 'active-low-on' : ''}" id="l10-ie">IĒ = ${s.IE}</button>
+                <button class="action-btn warn" id="l10-clk">⚡ Clock (↑) để nhận</button>
+              </div>
+            `;
+                    },
+                    bindControls() {
+                        const s = state.l10;
+                        document.getElementById('l10-write').onclick = () => { s.OE = 0; s.IE = 1; refreshLesson(); };
+                        document.getElementById('l10-read').onclick = () => { s.OE = 1; s.IE = 0; refreshLesson(); };
+                        document.getElementById('l10-hiz').onclick = () => { s.OE = 1; s.IE = 1; refreshLesson(); };
+                        document.getElementById('l10-conf').onclick = () => { s.OE = 0; s.IE = 0; refreshLesson(); };
+                        document.getElementById('l10-oe').onclick = () => { s.OE ^= 1; refreshLesson(); };
+                        document.getElementById('l10-ie').onclick = () => { s.IE ^= 1; refreshLesson(); };
+                        document.getElementById('l10-clk').onclick = () => {
+                            if (s.IE === 0 && s.OE === 1) { s.regVal = s.busExtVal; s.busExtVal = (s.busExtVal ^ 0b1011); }
+                            refreshLesson();
+                        };
+                    },
+                    getLiveStatus() {
+                        const s = state.l10;
+                        const conflict = (s.IE === 0 && s.OE === 0);
+                        const write = (s.OE === 0 && s.IE === 1);
+                        const read = (s.IE === 0 && s.OE === 1);
+                        let why = 'Cả OĒ = 1 và IĒ = 1: chân I/O đang cách ly (Hi-Z), không phát cũng không nhận.';
+                        if (conflict) why = 'CẢNH BÁO: Bật cả OĒ = 0 và IĒ = 0 cùng lúc khi có thiết bị ngoài đang lái bus sẽ gây xung đột (Bus Contention) và vòng lặp dữ liệu sai!';
+                        else if (write) why = `OĒ = 0 bật Tristate ngõ ra: dữ liệu ${toBin(s.regVal, 4)} đi từ Register ra Bus chung qua chân I/O3..I/O0.`;
+                        else if (read) why = `IĒ = 0, OĒ = 1: Tristate ngõ ra tắt (Hi-Z) để nhường đường cho thiết bị ngoài đưa ${toBin(s.busExtVal, 4)} vào Register. Bấm Clock (↑) để chốt!`;
+                        return {
+                            danger: conflict,
+                            pins: `OĒ = ${s.OE} | IĒ = ${s.IE} | Chế độ: ${conflict ? 'XUNG ĐỘT' : (write ? 'OUTPUT' : (read ? 'INPUT' : 'Hi-Z'))}`,
+                            data: `Register Q = ${toBin(s.regVal, 4)} (${s.regVal}) | Bus ngoài = ${toBin(s.busExtVal, 4)} (${s.busExtVal})`,
+                            why,
+                            trap: 'Bẫy thi: Lợi ích lớn nhất của Bidirectional Register là GIẢM MỘT NỬA số chân IC nối bus (4 chân I/O thay vì 4 chân Input + 4 chân Output = 8 chân), nhưng tuyệt đối không bật cả IE và OE gây xung đột chiều truyền!'
+                        };
+                    },
+                    theory: `
+            <p><span class="term">Bidirectional Busing</span> <span class="gloss-inline">(bus hai chiều)</span> nối nội bộ đường vào (D) và đường ra tristate (O) ra chung một chân <code>I/O</code> trên vỏ IC.</p>
+            <p>• <strong>Lợi ích:</strong> Giảm 50% số chân IC và số mối hàn nối với Data Bus.<br/>
+            • <strong>Điều khiển chiều:</strong> <code>OĒ = 0, IĒ = 1</code> để phát ra bus; <code>OĒ = 1, IĒ = 0</code> + xung <code>CLOCK ↑</code> để nhận từ bus vào.</p>
+          `,
+                    quiz: {
+                        q: 'Một thanh ghi 8-bit thiết kế theo kiểu Bidirectional (chân I/O chung) giúp tiết kiệm bao nhiêu chân dữ liệu trên vỏ IC so với loại Input/Output tách riêng?',
+                        opts: ['Tiết kiệm 4 chân', 'Tiết kiệm 8 chân (chỉ cần 8 chân I/O thay vì 16 chân)', 'Không tiết kiệm chân nào'],
+                        ans: 1,
+                        exp: 'Loại tách riêng cần 8 chân Input + 8 chân Output = 16 chân; loại Bidirectional chỉ cần 8 chân I/O chung → giảm được 8 chân.'
+                    }
+                }
+            };
+
+            // =========================================================================
+            // 5. DIGITAL LOGIC HELPER FUNCTIONS
+            // =========================================================================
+            /**
+             * Exact truth-table implementation of the 74HC85 4-bit Magnitude Comparator.
+             */
+            function compute74HC85(a, b, iaGt, iaLt, iaEq) {
+                if (a > b) return { gt: 1, lt: 0, eq: 0 };
+                if (a < b) return { gt: 0, lt: 1, eq: 0 };
+                // A == B: outputs depend on cascade inputs
+                if (iaEq === 1) return { gt: 0, lt: 0, eq: 1 };
+                if (iaGt === 1 && iaLt === 0) return { gt: 1, lt: 0, eq: 0 };
+                if (iaGt === 0 && iaLt === 1) return { gt: 0, lt: 1, eq: 0 };
+                if (iaGt === 0 && iaLt === 0) return { gt: 1, lt: 1, eq: 0 }; // Datasheet behavior when all 3 cascade inputs = 0
+                return { gt: 0, lt: 0, eq: 0 }; // All 3 = 1
+            }
+
+            /**
+             * Exact 2x 74HC83 BCD-to-Binary hardware circuit calculation.
+             */
+            function computeBCDtoBin(tens, units) {
+                const d1 = (tens >> 3) & 1, c1 = (tens >> 2) & 1, b1 = (tens >> 1) & 1, a1 = tens & 1;
+                const d0 = (units >> 3) & 1, c0 = (units >> 2) & 1, b0 = (units >> 1) & 1, a0 = units & 1;
+                // Adder 1 (weights 16, 8, 4, 2)
+                const a1In = (d0 << 2) | (c0 << 1) | b0;
+                const b1In = (b1 << 3) | (a1 << 2) | (b1 << 1) | a1;
+                const sum1 = a1In + b1In;
+                const s1 = sum1 & 0xF;
+                const c4_1 = (sum1 >> 4) & 1;
+                // Adder 2 (weights 64, 32, 16, 8)
+                const a2In = (c4_1 << 2) | ((s1 >> 3) << 1) | ((s1 >> 2) & 1);
+                const b2In = (d1 << 3) | (c1 << 2) | (d1 << 1) | c1;
+                const sum2 = a2In + b2In;
+                const s2 = sum2 & 0xF;
+                const total = (s2 << 3) | ((s1 & 0x3) << 1) | a0;
+                return { a1: a1In, b1: b1In, s1, c4_1, a2: a2In, b2: b2In, s2, total };
+            }
+
+            /**
+             * Evaluate Lesson 7 shared Data Bus status (Hi-Z, valid driver, or contention).
+             */
+            function evaluateBusL7() {
+                const s = state.l7;
+                const drivers = [];
+                if (s.OEA === 0) drivers.push({ id: 'A', val: s.regA });
+                if (s.OEB === 0) drivers.push({ id: 'B', val: s.regB });
+                if (s.OEC === 0) drivers.push({ id: 'C', val: s.regC });
+                if (drivers.length === 0) return { hiz: true, contention: false, val: 0, driver: 'None' };
+                if (drivers.length > 1) return { hiz: false, contention: true, val: 0, driver: drivers.map(d => d.id).join('+') };
+                return { hiz: false, contention: false, val: drivers[0].val, driver: 'Reg ' + drivers[0].id };
+            }
+
+            /**
+             * Draw synchronized 2D Timing Diagram for Lesson 8 with interactive time cursor.
+             */
+            function drawTiming2D(pct) {
+                const c = document.getElementById('timing-2d');
+                if (!c) return;
+                const ctx = c.getContext('2d');
+                const W = c.width, H = c.height;
+                ctx.clearRect(0, 0, W, H);
+
+                const x0 = 76, x1 = W - 16, span = x1 - x0;
+                const tx = p => x0 + (p / 100) * span;
+
+                // Vertical guides for t1, t2, t3
+                ctx.font = 'bold 11px monospace';
+                [{ p: 25, n: 't1' }, { p: 55, n: 't2' }, { p: 80, n: 't3' }].forEach(m => {
+                    const x = tx(m.p);
+                    ctx.strokeStyle = 'rgba(56,189,248,0.4)';
+                    ctx.setLineDash([4, 4]);
+                    ctx.beginPath(); ctx.moveTo(x, 16); ctx.lineTo(x, H - 6); ctx.stroke();
+                    ctx.setLineDash([]);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillText(m.n, x - 6, 12);
+                });
+
+                const drawWave = (label, yTop, yBot, segs, color) => {
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.fillText(label, 8, (yTop + yBot) / 2 + 4);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    segs.forEach((pt, idx) => {
+                        const x = tx(pt[0]), y = pt[1] ? yTop : yBot;
+                        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    });
+                    ctx.stroke();
+                };
+
+                // IEC (active-LOW from 20 to 75)
+                drawWave('IEC̄', 24, 44, [[0, 1], [20, 1], [20, 0], [75, 0], [75, 1], [100, 1]], '#38bdf8');
+                // OEA (active-LOW from 25 to 80)
+                drawWave('OEĀ', 58, 78, [[0, 1], [25, 1], [25, 0], [80, 0], [80, 1], [100, 1]], '#4ade80');
+                // Clock (rising edge at t2 = 55)
+                drawWave('CLOCK', 92, 112, [[0, 0], [55, 0], [55, 1], [65, 1], [65, 0], [100, 0]], '#f59e0b');
+
+                // DB3..DB0 (Hi-Z hatched before t1 and after t3; valid 1011 between t1..t3)
+                const yT = 128, yB = 158;
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillText('DB3..0', 8, 147);
+
+                const drawHatched = (pA, pB) => {
+                    const xa = tx(pA), xb = tx(pB);
+                    ctx.fillStyle = 'rgba(148,163,184,0.18)';
+                    ctx.fillRect(xa, yT, xb - xa, yB - yT);
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 1;
+                    for (let x = xa; x < xb; x += 7) {
+                        ctx.beginPath(); ctx.moveTo(x, yB); ctx.lineTo(Math.min(x + 12, xb), yT); ctx.stroke();
+                    }
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillText('Hi-Z', (xa + xb) / 2 - 12, 147);
+                };
+                drawHatched(0, 25);
+                drawHatched(80, 100);
+
+                // Valid data envelope 1011
+                ctx.fillStyle = 'rgba(34,197,94,0.22)';
+                ctx.fillRect(tx(25), yT, tx(80) - tx(25), yB - yT);
+                ctx.strokeStyle = '#22c55e';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(tx(25), yT, tx(80) - tx(25), yB - yT);
+                ctx.fillStyle = '#86efac';
+                ctx.fillText('Valid Data: 1011', tx(52) - 48, 147);
+
+                // Interactive Amber Time Cursor
+                const cx = tx(pct);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.moveTo(cx, 14); ctx.lineTo(cx, H - 4); ctx.stroke();
+            }
+
+            // =========================================================================
+            // 6. UI RENDERING & TAB ROUTING
+            // =========================================================================
+            function render3DCurrent() {
+                clearLessonScene();
+                LESSONS[state.lessonId].render3D();
+            }
+
+            /**
+             * Refresh the active lesson's 3D scene, controls, live explainer, theory, and mini-quiz.
+             */
+            function refreshLesson(resetCam = false) {
+                const L = LESSONS[state.lessonId];
+                document.getElementById('hud-lesson-title').textContent = L.title;
+                document.getElementById('lesson-badge').textContent = `Bài ${state.lessonId} / 10`;
+
+                // Update active chip
+                document.querySelectorAll('.lesson-chip').forEach(ch => {
+                    ch.classList.toggle('active', +ch.dataset.id === state.lessonId);
+                });
+
+                // 3D scene
+                render3DCurrent();
+                if (resetCam && L.cam) {
+                    camera.position.set(L.cam[0], L.cam[1], L.cam[2]);
+                    controls.target.set(0, 0.4, 0);
+                    controls.update();
+                }
+
+                // Controls
+                document.getElementById('lesson-controls').innerHTML = L.renderControls();
+                L.bindControls();
+
+                // Live "What's happening?" box
+                const live = L.getLiveStatus();
+                const liveBox = document.getElementById('live-box');
+                liveBox.classList.toggle('danger', !!live.danger);
+                document.getElementById('live-content').innerHTML = `
+          <div class="live-row"><span class="live-label">1. Chân điều khiển:</span> ${live.pins}</div>
+          <div class="live-row"><span class="live-label">2. Dữ liệu Bus / Output:</span> <code>${live.data}</code></div>
+          <div class="live-row"><span class="live-label">3. Vì sao?</span> ${live.why}</div>
+          <div class="trap-pill">⚠️ ${live.trap}</div>
+        `;
+
+                // Theory
+                document.getElementById('lesson-theory').innerHTML = L.getDynamicTheory ? L.getDynamicTheory() : L.theory;
+
+                // Per-lesson Mini Quiz
+                renderMiniQuiz(state.lessonId, L.quiz);
+            }
+
+            function renderMiniQuiz(id, qObj) {
+                const chosen = state.miniAnswers[id];
+                let html = `<div class="quiz-q">${qObj.q}</div>`;
+                qObj.opts.forEach((opt, idx) => {
+                    let cls = 'quiz-opt';
+                    if (chosen !== undefined) {
+                        if (idx === qObj.ans) cls += ' correct';
+                        else if (idx === chosen) cls += ' wrong';
+                    }
+                    html += `<button class="${cls}" data-mq="${idx}">${String.fromCharCode(65 + idx)}. ${opt}</button>`;
+                });
+                if (chosen !== undefined) {
+                    const ok = chosen === qObj.ans;
+                    html += `<div class="quiz-feedback" style="border-color:${ok ? '#22c55e' : '#ef4444'};">
+            <strong>${ok ? '✅ Chính xác!' : '❌ Chưa đúng!'}</strong> ${qObj.exp}
+          </div>`;
+                }
+                const wrap = document.getElementById('lesson-quiz');
+                wrap.innerHTML = html;
+                wrap.querySelectorAll('[data-mq]').forEach(btn => {
+                    btn.onclick = () => { state.miniAnswers[id] = +btn.dataset.mq; renderMiniQuiz(id, qObj); };
+                });
+            }
+
+            function buildLessonSelector() {
+                const bar = document.getElementById('lesson-selector');
+                bar.innerHTML = Object.keys(LESSONS).map(k =>
+                    `<button class="lesson-chip" data-id="${k}">${LESSONS[k].short}</button>`
+                ).join('');
+                bar.querySelectorAll('.lesson-chip').forEach(btn => {
+                    btn.onclick = () => {
+                        if (state.l3.autoTimer) { clearInterval(state.l3.autoTimer); state.l3.autoTimer = null; }
+                        state.lessonId = +btn.dataset.id;
+                        refreshLesson(true);
+                    };
+                });
+            }
+
+            function renderExamTab() {
+                const list = document.getElementById('exam-list');
+                let score = 0;
+                list.innerHTML = EXAM_QUESTIONS.map((q, idx) => {
+                    const uAns = state.examAnswers[q.id];
+                    let body = '';
+                    let isCorrect = false;
+                    if (q.type === 'mcq') {
+                        isCorrect = (uAns === q.ans);
+                        body = q.opts.map((opt, oi) => {
+                            let cls = 'quiz-opt';
+                            if (!state.examGraded && uAns === oi) cls += ' selected';
+                            if (state.examGraded) {
+                                if (oi === q.ans) cls += ' correct';
+                                else if (uAns === oi) cls += ' wrong';
+                            }
+                            return `<button class="${cls}" data-exq="${q.id}" data-oi="${oi}">${String.fromCharCode(65 + oi)}. ${opt}</button>`;
+                        }).join('');
+                    } else {
+                        const txt = (uAns || '').toLowerCase();
+                        isCorrect = q.keywords.some(k => txt.includes(k.toLowerCase()));
+                        if (q.id === 'q9') isCorrect = q.keywords.every(k => txt.replace(/\s+/g, '').includes(k.toLowerCase()));
+                        body = `<input type="text" class="short-input" data-exshort="${q.id}" value="${(uAns || '').replace(/"/g, '&quot;')}" placeholder="Nhập câu trả lời thiết kế ngắn..." />`;
+                    }
+
+                    if (state.examGraded && isCorrect) score++;
+                    const fb = state.examGraded
+                        ? `<div class="quiz-feedback" style="border-color:${isCorrect ? '#22c55e' : '#ef4444'};">
+                <strong>${isCorrect ? '✅ Đúng (+1đ)' : '❌ Chưa đạt (0đ)'}</strong><br/>
+                ${q.modelAns ? `<strong>Đáp án chuẩn:</strong> ${q.modelAns}<br/>` : ''}
+                <strong>Giải thích:</strong> ${q.exp}
+              </div>`
+                        : '';
+
+                    return `<div class="card">
+            <div class="card-title"><span>Question ${idx + 1}</span><span class="badge-tag">${q.topic}</span></div>
+            <div class="quiz-q">${q.q}</div>
+            ${body}
+            ${fb}
+          </div>`;
+                }).join('');
+
+                document.getElementById('exam-score-badge').textContent = state.examGraded
+                    ? `Điểm: ${score} / ${EXAM_QUESTIONS.length}`
+                    : 'Chưa chấm';
+
+                list.querySelectorAll('[data-exq]').forEach(btn => {
+                    btn.onclick = () => {
+                        if (state.examGraded) return;
+                        state.examAnswers[btn.dataset.exq] = +btn.dataset.oi;
+                        renderExamTab();
+                    };
+                });
+                list.querySelectorAll('[data-exshort]').forEach(inp => {
+                    inp.oninput = () => { state.examAnswers[inp.dataset.exshort] = inp.value; };
+                });
+            }
+
+            function renderTrapsTab() {
+                document.getElementById('traps-list').innerHTML = EXAM_TRAPS.map(t => `
+          <div class="card" style="border-left:3px solid #f59e0b;">
+            <div class="card-title" style="color:#fde68a; margin-bottom:4px;">${t.title}</div>
+            <div class="theory-text">${t.desc}</div>
+          </div>
+        `).join('');
+            }
+
+            function renderDictTab(filter = '') {
+                const q = filter.trim().toLowerCase();
+                const items = GLOSSARY.filter(g => !q || g.term.toLowerCase().includes(q) || g.vi.toLowerCase().includes(q));
+                document.getElementById('dict-list').innerHTML = items.length
+                    ? items.map(g => `<div class="dict-item"><div class="dict-term">${g.term}</div><div class="dict-desc">${g.vi}</div></div>`).join('')
+                    : `<div class="card theory-text">Không tìm thấy thuật ngữ nào khớp với "${filter}".</div>`;
+            }
+
+            // Main Tab Switcher
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.onclick = () => {
+                    const tab = btn.dataset.tab;
+                    state.activeTab = tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+                    ['lessons', 'exam', 'traps', 'dict'].forEach(id => {
+                        document.getElementById('tab-' + id).classList.toggle('hidden', id !== tab);
+                    });
+                };
+            });
+
+            document.getElementById('btn-grade-exam').onclick = () => { state.examGraded = true; renderExamTab(); };
+            document.getElementById('btn-reset-exam').onclick = () => { state.examAnswers = {}; state.examGraded = false; renderExamTab(); };
+            document.getElementById('dict-search').oninput = e => renderDictTab(e.target.value);
+            document.getElementById('btn-reset-cam').onclick = () => {
+                const cam = LESSONS[state.lessonId].cam;
+                camera.position.set(cam[0], cam[1], cam[2]);
+                controls.target.set(0, 0.4, 0);
+                controls.update();
+            };
+
+            // =========================================================================
+            // 7. ANIMATION LOOP & RESPONSIVE RESIZE HANDLER
+            // =========================================================================
+            function resizeRenderer() {
+                const wrap = canvas.parentElement;
+                const w = wrap.clientWidth, h = wrap.clientHeight;
+                if (w > 0 && h > 0) {
+                    renderer.setSize(w, h, false);
+                    camera.aspect = w / h;
+                    camera.updateProjectionMatrix();
+                }
+            }
+            window.addEventListener('resize', resizeRenderer);
+
+            const clock3D = new THREE.Clock();
+
+            /**
+             * Main 60 FPS Three.js render loop animating signal pulses and bus contention alerts.
+             */
+            function animate() {
+                requestAnimationFrame(animate);
+                const dt = Math.min(clock3D.getDelta(), 0.05);
+                const elapsed = clock3D.elapsedTime;
+
+                // Animate glowing signal spheres along wire segments
+                for (let i = 0; i < activePulses.length; i++) {
+                    const p = activePulses[i];
+                    p.t = (p.t + dt * p.speed) % 1;
+                    const totalSegs = p.pts.length - 1;
+                    const segFloat = p.t * totalSegs;
+                    const idx = Math.min(Math.floor(segFloat), totalSegs - 1);
+                    const localT = segFloat - idx;
+                    p.mesh.position.lerpVectors(p.pts[idx], p.pts[idx + 1], localT);
+                }
+
+                // Flash red hazard elements during Bus Contention
+                if (activeBlinkers.length > 0) {
+                    const intensity = 0.4 + 0.6 * Math.abs(Math.sin(elapsed * 8));
+                    for (let i = 0; i < activeBlinkers.length; i++) {
+                        activeBlinkers[i].material.emissiveIntensity = intensity;
+                    }
+                }
+
+                controls.update();
+                renderer.render(scene, camera);
+            }
+
+            // Boot application
+            buildLessonSelector();
+            renderExamTab();
+            renderTrapsTab();
+            renderDictTab();
+            resizeRenderer();
+            refreshLesson(true);
+            animate();
+        })();
+    </script>
+</body>
+
+</html>
