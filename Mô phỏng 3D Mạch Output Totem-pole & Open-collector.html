@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Mô phỏng 3D Output Totem-pole & Open-collector</title>
+  <!-- Font Monospace & Sans dễ đọc cho sinh viên -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Thư viện Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --emerald: #10b981;
+      --crimson: #ef4444;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --radius: 12px;
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Giao diện Dark Mode mặc định (#0b1120) */
+    [data-theme="dark"] {
+      --bg-canvas: #0b1120;
+      --panel-bg: rgba(15, 23, 42, 0.88);
+      --panel-border: rgba(148, 163, 184, 0.18);
+      --card-inner: rgba(30, 41, 59, 0.65);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --btn-bg: rgba(30, 41, 59, 0.82);
+      --btn-border: rgba(148, 163, 184, 0.24);
+      --btn-hover: rgba(51, 65, 85, 0.95);
+      --label-bg: rgba(11, 17, 32, 0.9);
+      --label-border: rgba(248, 250, 252, 0.22);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Giao diện Light Mode */
+    [data-theme="light"] {
+      --bg-canvas: #eef2f6;
+      --panel-bg: rgba(255, 255, 255, 0.92);
+      --panel-border: rgba(15, 23, 42, 0.12);
+      --card-inner: rgba(241, 245, 249, 0.85);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --btn-bg: #f1f5f9;
+      --btn-border: rgba(15, 23, 42, 0.15);
+      --btn-hover: #e2e8f0;
+      --label-bg: rgba(255, 255, 255, 0.95);
+      --label-border: rgba(15, 23, 42, 0.22);
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Lớp nhãn 3D bám tọa độ */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .pin-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: var(--label-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--label-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      transition: opacity 0.18s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .pin-label::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0;
+      border-style: solid;
+      border-color: var(--label-border) transparent transparent transparent;
+    }
+
+    .pin-label.active-emerald { border-color: var(--emerald); color: var(--emerald); }
+    .pin-label.active-crimson { border-color: var(--crimson); color: var(--crimson); }
+    .pin-label.active-sky { border-color: var(--sky); color: var(--sky); }
+    .pin-label.active-amber { border-color: var(--amber); color: var(--amber); }
+
+    /* Thanh tiêu đề & tiện ích góc trên */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .brand-badge {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-badge h1 {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot-accent {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .brand-badge p {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .utility-group {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+      padding: 6px 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .xray-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0 6px;
+    }
+
+    .xray-control input[type="range"] {
+      width: 72px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Bảng điều khiển & Giải thích cho sinh viên năm nhất */
+    .hud-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: minmax(295px, 375px) minmax(340px, 1fr);
+      gap: 12px;
+      max-width: 1200px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .cam-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all var(--transition);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 36px;
+    }
+
+    button:hover {
+      background: var(--btn-hover);
+      border-color: var(--accent);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 4px 14px rgba(249, 115, 22, 0.35);
+    }
+
+    button.util-btn {
+      padding: 5px 9px;
+      min-height: 30px;
+      font-size: 11px;
+    }
+
+    /* Công tắc Pull-up R */
+    .pullup-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--card-inner);
+      border: 1px solid var(--btn-border);
+      transition: opacity 0.2s ease;
+    }
+
+    .pullup-box.disabled {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    .pullup-info {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pullup-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: rgba(100, 116, 139, 0.45);
+      transition: 0.2s;
+      border-radius: 22px;
+    }
+
+    .slider::before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider { background-color: var(--accent); }
+    input:checked + .slider::before { transform: translateX(20px); }
+
+    /* Đồng hồ đo đa năng & Chỉ số nhanh */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-card {
+      background: var(--card-inner);
+      border: 1px solid var(--btn-border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .metric-label {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .val-on { color: var(--emerald); }
+    .val-off { color: var(--text-secondary); }
+    .val-high { color: var(--crimson); }
+    .val-low { color: var(--sky); }
+    .val-float { color: var(--amber); }
+
+    /* Khung ví von đời thường & Diễn biến từng bước */
+    .analogy-banner {
+      background: rgba(249, 115, 22, 0.12);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .analogy-banner strong {
+      color: var(--accent);
+    }
+
+    .step-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      background: var(--card-inner);
+      border: 1px solid var(--btn-border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 11.5px;
+      line-height: 1.48;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .step-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 4px;
+      padding: 1px 5px;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    @media (max-width: 880px) {
+      .top-bar { flex-direction: column; align-items: stretch; }
+      .utility-group { justify-content: space-between; }
+      .hud-dock {
+        grid-template-columns: 1fr;
+        max-height: 50vh;
+        overflow-y: auto;
+      }
+      .step-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Thanh tiêu đề & Góc nhìn camera -->
+  <header class="top-bar">
+    <div class="brand-badge">
+      <h1><span class="dot-accent"></span> MÔ PHỎNG 3D: TOTEM-POLE vs OPEN-COLLECTOR</h1>
+      <p>Kéo chuột để xoay 360° • Cuộn để phóng to soi thanh công tắc bên trong T1 & T2</p>
+    </div>
+
+    <div class="utility-group">
+      <div class="xray-control">
+        <span>Vỏ chip trong suốt:</span>
+        <input type="range" id="rng-xray" min="0.1" max="0.95" step="0.05" value="0.22" oninput="updateXRayOpacity(this.value)">
+      </div>
+      <button class="util-btn" onclick="setCameraPreset('overview')">Toàn cảnh</button>
+      <button class="util-btn" onclick="setCameraPreset('switches')">Soi công tắc T1/T2</button>
+      <button class="util-btn" onclick="setCameraPreset('output')">Chân Y & Tải ngoài</button>
+      <button id="btn-theme" class="util-btn" onclick="cycleTheme()">Theme: Dark</button>
+    </div>
+  </header>
+
+  <!-- Bảng điều khiển & Giải thích siêu dễ hiểu -->
+  <main class="hud-dock">
+    <!-- Cột trái: Bảng bấm điều khiển -->
+    <section class="panel">
+      <div>
+        <div class="section-title">Bước 1: Chọn kiểu chân ngõ ra của IC</div>
+        <div class="btn-row">
+          <button id="btn-totem" class="active" onclick="setMode('totem')">Totem-pole (Có T1 & T2)</button>
+          <button id="btn-oc" onclick="setMode('oc')">Open-collector (Chỉ có T2)</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Bước 2: Bấm tín hiệu điều khiển bên trong chip</div>
+        <div class="btn-row">
+          <button id="btn-in1" class="active" onclick="setLogic(1)">Logic = 1 (Mức Cao)</button>
+          <button id="btn-in0" onclick="setLogic(0)">Logic = 0 (Mức Thấp)</button>
+        </div>
+      </div>
+
+      <div id="pullup-container" class="pullup-box disabled">
+        <div>
+          <div class="pullup-info">Điện trở kéo lên ngoài (Pull-up R)</div>
+          <div class="pullup-sub">Nối từ nguồn +24V bên ngoài vào chân Y</div>
+        </div>
+        <label class="switch" aria-label="Bật tắt điện trở kéo lên ngoài">
+          <input type="checkbox" id="chk-pullup" checked onchange="togglePullup()">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Cột phải: Đồng hồ đo + Ví von đời thường + 4 bước diễn biến -->
+    <section class="panel">
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-label">Que đo tại chân Y</div>
+          <div id="val-y" class="metric-value val-high">+5.00 V (HIGH)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Công tắc trên (T1)</div>
+          <div id="val-t1" class="metric-value val-on">ĐÓNG (Dẫn điện)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Công tắc dưới (T2)</div>
+          <div id="val-t2" class="metric-value val-off">MỞ (Hở mạch)</div>
+        </div>
+      </div>
+
+      <!-- Ví von đời thường siêu dễ hiểu -->
+      <div id="analogy-text" class="analogy-banner"></div>
+
+      <!-- 4 bước chuyện gì đang xảy ra -->
+      <div class="step-list" id="step-breakdown"></div>
+
+      <div class="legend-strip">
+        <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>Áp cao (+5V / +24V)</span>
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>Nối đất GND (0V)</span>
+        <span class="legend-item"><span class="swatch" style="background:#10b981"></span>Hạt dòng điện đang chạy</span>
+        <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>Thả nổi (Floating)</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. QUẢN LÝ TRẠNG THÁI & GIAO DIỆN SÁNG / TỐI
+    // =========================================================================
+    const state = {
+      mode: 'totem',     // 'totem' | 'oc'
+      logic: 1,          // 1 | 0
+      hasPullup: true,   // true | false
+      xrayOpacity: 0.22,
+      themePref: 'dark'
+    };
+
+    const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function applyTheme() {
+      const resolved = state.themePref === 'auto'
+        ? (systemDarkQuery.matches ? 'dark' : 'light')
+        : state.themePref;
+      document.documentElement.setAttribute('data-theme', resolved);
+
+      const labelMap = { dark: 'Dark', light: 'Light', auto: 'Auto' };
+      document.getElementById('btn-theme').textContent = 'Theme: ' + labelMap[state.themePref];
+
+      if (scene) {
+        const bgHex = resolved === 'dark' ? 0x0b1120 : 0xeef2f6;
+        scene.background = new THREE.Color(bgHex);
+        scene.fog = new THREE.FogExp2(bgHex, 0.018);
+      }
+    }
+
+    systemDarkQuery.addEventListener('change', () => {
+      if (state.themePref === 'auto') applyTheme();
+    });
+
+    function cycleTheme() {
+      const order = ['dark', 'light', 'auto'];
+      state.themePref = order[(order.indexOf(state.themePref) + 1) % order.length];
+      applyTheme();
+    }
+
+    // =========================================================================
+    // 2. CẢNH 3D THREE.JS, ÁNH SÁNG & CAMERA MƯỢT MÀ
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+    const camPresets = {
+      overview: { pos: new THREE.Vector3(0.8, 12.2, 14.5), target: new THREE.Vector3(0.5, 0.6, 0.0) },
+      switches: { pos: new THREE.Vector3(-1.8, 6.2, 6.5),  target: new THREE.Vector3(-1.6, 0.6, 0.0) },
+      output:   { pos: new THREE.Vector3(4.5, 6.8, 7.6),   target: new THREE.Vector3(4.2, 0.6, -0.5) }
+    };
+
+    let targetCamPos = camPresets.overview.pos.clone();
+    let targetLookAt = camPresets.overview.target.clone();
+    let isCameraLerping = false;
+
+    camera.position.copy(targetCamPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.copy(targetLookAt);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 32;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.addEventListener('start', () => { isCameraLerping = false; });
+
+    function setCameraPreset(key) {
+      if (!camPresets[key]) return;
+      targetCamPos.copy(camPresets[key].pos);
+      targetLookAt.copy(camPresets[key].target);
+      isCameraLerping = true;
+    }
+
+    // Ánh sáng studio
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(9, 17, 11);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const coolRim = new THREE.DirectionalLight(0x38bdf8, 0.4);
+    coolRim.position.set(-10, 8, -9);
+    scene.add(coolRim);
+
+    // =========================================================================
+    // 3. DỰNG BO MẠCH PCB, CƠ CẤU CÔNG TẮC CƠ HỌC BÊN TRONG T1 & T2, TẢI NGOÀI
+    // =========================================================================
+    const boardGroup = new THREE.Group();
+    scene.add(boardGroup);
+
+    // Vật liệu màu theo trạng thái điện áp
+    const matPCB = new THREE.MeshStandardMaterial({ color: 0x0f3d2e, roughness: 0.48, metalness: 0.1 });
+    const matGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.92 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.9 });
+
+    // Vật liệu đường dây đổi màu động theo điện áp thực tế
+    const matWireNeutral = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.6 });
+    const matWireHigh5V  = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.45, roughness: 0.3 });
+    const matWireHigh24V = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.55, roughness: 0.3 });
+    const matWireLow0V   = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.3 });
+    const matWireFloat   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.35, roughness: 0.35 });
+
+    // Đế PCB rộng chứa cả Chip IC (trái) và Mạch ngoài + Tải + Que đo (phải)
+    const pcbMesh = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.36, 10.2), matPCB);
+    pcbMesh.position.set(0.4, -0.18, 0);
+    pcbMesh.receiveShadow = true;
+    boardGroup.add(pcbMesh);
+
+    function createTrace(points, radius = 0.075, material = matWireNeutral) {
+      const group = new THREE.Group();
+      const meshes = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        const p1 = new THREE.Vector3(...points[i]);
+        const p2 = new THREE.Vector3(...points[i + 1]);
+        const dist = p1.distanceTo(p2);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(radius * 2, 0.036, dist + radius * 1.4), material);
+        seg.position.copy(p1).add(p2).multiplyScalar(0.5);
+        seg.lookAt(p2);
+        group.add(seg);
+        meshes.push(seg);
+      }
+      group.setMaterial = (mat) => meshes.forEach((m) => { m.material = mat; });
+      return group;
+    }
+
+    function createVia(x, z, outerR = 0.17) {
+      const g = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, 0.042, 20), matGold);
+      pad.position.set(x, 0.012, z);
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(outerR * 0.42, outerR * 0.42, 0.05, 16),
+        new THREE.MeshBasicMaterial({ color: 0x080c16 })
+      );
+      hole.position.set(x, 0.012, z);
+      g.add(pad, hole);
+      boardGroup.add(g);
+    }
+
+    function createHeaderPin(x, z, colorHex) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.52, 0.32, 0.52),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 })
+      );
+      base.position.set(x, 0.16, z);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.95, 12), matGold);
+      pin.position.set(x, 0.48, z);
+      createVia(x, z, 0.3);
+      g.add(base, pin);
+      boardGroup.add(g);
+    }
+
+    // Các cọc nguồn & tín hiệu trên bo mạch
+    createHeaderPin(-6.4, -3.0, 0xef4444); // VCC (+5V trong chip)
+    createHeaderPin(-6.4,  3.0, 0x3b82f6); // Logic Input (Tín hiệu điều khiển từ lõi chip)
+    createHeaderPin( 3.2, -3.6, 0xf97316); // +24V (Nguồn ngoài cho Open-collector)
+    createHeaderPin( 4.6,  0.0, 0xf97316); // Chân Y (Output của IC)
+    createHeaderPin( 2.0,  3.7, 0x1e293b); // GND (0V)
+
+    // Vỏ IC DIP bán trong suốt
+    const matICPackage = new THREE.MeshPhysicalMaterial({
+      color: 0x334155,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.15,
+      depthWrite: false
+    });
+    const icBody = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.0, 6.8), matICPackage);
+    icBody.position.set(-1.8, 1.0, 0.0);
+    boardGroup.add(icBody);
+
+    const icEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(8.2, 2.0, 6.8)),
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.7 })
+    );
+    icEdges.position.copy(icBody.position);
+    boardGroup.add(icEdges);
+
+    // Các chân kim loại DIP của IC
+    [-2.4, -0.8, 0.8, 2.4].forEach((zPos) => {
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.55, 0.18), matSilver);
+      legL.position.set(-5.95, 0.28, zPos);
+      const legR = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.55, 0.18), matSilver);
+      legR.position.set(2.35, 0.28, zPos);
+      boardGroup.add(legL, legR);
+    });
+
+    // -------------------------------------------------------------------------
+    // HÀM TẠO TRANSISTOR VỚI "CẦN GẠT CÔNG TẮC CƠ HỌC" BÊN TRONG ĐỂ DỄ HÌNH DUNG
+    // -------------------------------------------------------------------------
+    function createMechanicalTransistor(x, z) {
+      const tGroup = new THREE.Group();
+      tGroup.position.set(x, 0.02, z);
+
+      // Đế bán dẫn N-P-N nằm phía dưới làm nền
+      const subN = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.14, 1.75),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 })
+      );
+      subN.position.y = 0.07;
+      tGroup.add(subN);
+
+      const layerP = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.1, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
+      );
+      layerP.position.y = 0.18;
+      tGroup.add(layerP);
+
+      // Cực trên (Collector - trục bản lề công tắc tại z = -0.58)
+      const colContact = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.38, 16), matGold);
+      colContact.position.set(0, 0.38, -0.58);
+      tGroup.add(colContact);
+
+      // Cực dưới (Emitter - điểm tiếp xúc đóng mạch tại z = +0.58)
+      const emitContactMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0x000000,
+        roughness: 0.25,
+        metalness: 0.9
+      });
+      const emitContact = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.38, 16), emitContactMat);
+      emitContact.position.set(0, 0.38, 0.58);
+      tGroup.add(emitContact);
+
+      // Thanh cần gạt công tắc (Swing Blade) xoay quanh bản lề Collector (z = -0.58)
+      const pivotGroup = new THREE.Group();
+      pivotGroup.position.set(0, 0.52, -0.58);
+      tGroup.add(pivotGroup);
+
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        emissive: 0x000000,
+        roughness: 0.2,
+        metalness: 0.9
+      });
+      const bladeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 1.22), bladeMat);
+      bladeMesh.position.set(0, 0, 0.58); // Dài từ bản lề z=0 tới tiếp điểm z=1.16
+      pivotGroup.add(bladeMesh);
+
+      // Hào quang tiếp điểm phát sáng khi thanh công tắc đóng sập xuống
+      const sparkMat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.0
+      });
+      const sparkOrb = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 16), sparkMat);
+      sparkOrb.position.set(0, 0.52, 0.58);
+      tGroup.add(sparkOrb);
+
+      // Chân điều khiển Base bên trái nhận tín hiệu đẩy từ thanh bập bênh
+      const basePin = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.18), matSilver);
+      basePin.position.set(-1.1, 0.26, 0);
+      tGroup.add(basePin);
+
+      // Vỏ nhựa Transistor trong suốt
+      const shellMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.18,
+        depthWrite: false
+      });
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.1, 1.25, 24), shellMat);
+      shell.position.y = 0.62;
+      tGroup.add(shell);
+
+      return {
+        group: tGroup,
+        pivot: pivotGroup,
+        bladeMat,
+        emitContactMat,
+        sparkMat,
+        shellMat,
+        targetAngle: 0 // 0 rad = ĐÓNG (nằm ngang chạm tiếp điểm); -0.52 rad = MỞ (hếch lên tạo khe hở)
+      };
+    }
+
+    // Tạo T1 (trên, z = -1.75) và T2 (dưới, z = +1.75)
+    const switchT1 = createMechanicalTransistor(-1.4, -1.75);
+    const switchT2 = createMechanicalTransistor(-1.4,  1.75);
+    boardGroup.add(switchT1.group);
+    boardGroup.add(switchT2.group);
+
+    // -------------------------------------------------------------------------
+    // TẦNG ĐẢO PHA T0 (PHASE-SPLITTER) & THANH ĐÒN BẨY BẬP BÊNH TRỰC QUAN
+    // -------------------------------------------------------------------------
+    const splitterBox = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 0.5, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.35 })
+    );
+    splitterBox.position.set(-4.3, 0.28, 0.0);
+    boardGroup.add(splitterBox);
+
+    // Thanh bập bênh nối T0 tới cực Base của T1 và T2 (chỉ hiện đầy đủ khi ở chế độ Totem-pole)
+    const seesawPivot = new THREE.Group();
+    seesawPivot.position.set(-3.1, 0.55, 0.0);
+    boardGroup.add(seesawPivot);
+
+    const seesawBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.12, 3.6),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.8 })
+    );
+    seesawPivot.add(seesawBar);
+
+    const seesawFulcrum = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.24, 0.55, 16),
+      matSilver
+    );
+    seesawFulcrum.position.set(-3.1, 0.28, 0.0);
+    boardGroup.add(seesawFulcrum);
+
+    // Nhóm các chi tiết riêng của chế độ Totem-pole (T1 + Diode D1 + dây từ VCC)
+    const totemOnlyGroup = new THREE.Group();
+    boardGroup.add(totemOnlyGroup);
+    totemOnlyGroup.add(switchT1.group);
+
+    // Diode bảo vệ D1 nối từ Emitter của T1 xuống nút Y
+    const diodeMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.56, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 })
+    );
+    diodeMesh.rotation.x = Math.PI / 2;
+    diodeMesh.position.set(-1.4, 0.22, -0.45);
+    const diodeStripe = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.185, 0.185, 0.11, 16),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    diodeStripe.rotation.x = Math.PI / 2;
+    diodeStripe.position.set(-1.4, 0.22, -0.25);
+    totemOnlyGroup.add(diodeMesh, diodeStripe);
+
+    // Dây mạch nguồn VCC (+5V) -> T1 -> nút Y
+    const traceVCC = createTrace([[-6.4, 0.02, -3.0], [-1.4, 0.02, -3.0], [-1.4, 0.02, -2.5]], 0.08, matWireHigh5V);
+    const traceT1Out = createTrace([[-1.4, 0.02, -0.9], [-1.4, 0.02, 0.0], [0.5, 0.02, 0.0]]);
+    totemOnlyGroup.add(traceVCC, traceT1Out);
+    createVia(-1.4, -3.0);
+
+    // Các đường dây mạch chính
+    const traceInput = createTrace([[-6.4, 0.02, 3.0], [-4.3, 0.02, 3.0], [-4.3, 0.02, 0.0]]);
+    const traceT2Col = createTrace([[-1.4, 0.02, 0.9], [-1.4, 0.02, 0.0], [0.5, 0.02, 0.0]]);
+    const traceYBus  = createTrace([[0.5, 0.02, 0.0], [4.6, 0.02, 0.0]]);
+    const traceT2GND = createTrace([[-1.4, 0.02, 2.55], [-1.4, 0.02, 3.7], [2.0, 0.02, 3.7]], 0.08, matWireLow0V);
+    boardGroup.add(traceInput, traceT2Col, traceYBus, traceT2GND);
+    createVia(0.5, 0.0, 0.22);
+    createVia(-1.4, 3.7);
+
+    // -------------------------------------------------------------------------
+    // MẠCH NGOÀI CHIP: ĐIỆN TRỞ KÉO LÊN R (+24V) + ĐÈN LED TẢI NGOÀI + QUE ĐO
+    // -------------------------------------------------------------------------
+    const pullupGroup = new THREE.Group();
+    boardGroup.add(pullupGroup);
+
+    const trace24VTop = createTrace([[3.2, 0.02, -3.6], [3.2, 0.02, -2.6]], 0.08, matWireHigh24V);
+    const trace24VBot = createTrace([[3.2, 0.02, -0.8], [3.2, 0.02,  0.0]]);
+    pullupGroup.add(trace24VTop, trace24VBot);
+    createVia(3.2, 0.0, 0.2);
+
+    // Điện trở kéo lên R (vạch màu 10kΩ)
+    const resGroup = new THREE.Group();
+    resGroup.position.set(3.2, 0.38, -1.7);
+    const resCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.25, 0.25, 1.2, 24),
+      new THREE.MeshStandardMaterial({ color: 0xe7d3b0, roughness: 0.4 })
+    );
+    resCyl.rotation.x = Math.PI / 2;
+    resGroup.add(resCyl);
+
+    [0x78350f, 0x0f172a, 0xf97316, 0xfacc15].forEach((col, i) => {
+      const b = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.256, 0.256, 0.08, 24),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.3 })
+      );
+      b.rotation.x = Math.PI / 2;
+      b.position.z = -0.36 + i * 0.22;
+      resGroup.add(b);
+    });
+
+    const resWire = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.8, 10), matSilver);
+    resWire.rotation.x = Math.PI / 2;
+    const resLeg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 10), matSilver);
+    resLeg1.position.set(0, -0.19, -0.9);
+    const resLeg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 10), matSilver);
+    resLeg2.position.set(0, -0.19, 0.9);
+    resGroup.add(resWire, resLeg1, resLeg2);
+    pullupGroup.add(resGroup);
+
+    // Đèn LED tải ngoài nối từ chân Y (4.6, 0.0) -> qua điện trở hạn dòng -> xuống GND (7.4, 3.7)
+    const traceToLoad = createTrace([[4.6, 0.02, 0.0], [7.4, 0.02, 0.0], [7.4, 0.02, 1.1]]);
+    const traceLoadGND = createTrace([[7.4, 0.02, 2.3], [7.4, 0.02, 3.7], [2.0, 0.02, 3.7]], 0.075, matWireLow0V);
+    boardGroup.add(traceToLoad, traceLoadGND);
+
+    const ledDomeMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xef4444,
+      emissiveIntensity: 0.9,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.92
+    });
+    const ledDome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 20), ledDomeMat);
+    ledDome.position.set(7.4, 0.65, 1.7);
+    const ledBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.38, 0.42, 0.22, 20),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+    );
+    ledBase.position.set(7.4, 0.35, 1.7);
+    const ledHaloMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.28 });
+    const ledHalo = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 16), ledHaloMat);
+    ledHalo.position.copy(ledDome.position);
+    boardGroup.add(ledDome, ledBase, ledHalo);
+
+    // Que đo đồng hồ vạn năng màu đỏ chạm trực tiếp vào chân Y (4.6, 0.0)
+    const probeGroup = new THREE.Group();
+    probeGroup.position.set(4.6, 0.95, 0.0);
+    probeGroup.rotation.z = -0.38;
+    probeGroup.rotation.x = 0.25;
+
+    const probeTip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.06, 0.85, 12), matSilver);
+    probeTip.position.y = 0.42;
+    const probeHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.15, 2.1, 16),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 })
+    );
+    probeHandle.position.y = 1.85;
+    probeGroup.add(probeTip, probeHandle);
+    boardGroup.add(probeGroup);
+
+    // =========================================================================
+    // 4. HỆ THỐNG HẠT DÒNG ĐIỆN CHẠY TRÊN ĐƯỜNG MẠCH
+    // =========================================================================
+    const activePaths = [];
+    const particlePool = [];
+    const PARTICLE_COUNT = 42;
+    const particleGeo = new THREE.SphereGeometry(0.09, 12, 12);
+    const particleMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const m = new THREE.Mesh(particleGeo, particleMat);
+      m.visible = false;
+      boardGroup.add(m);
+      particlePool.push({ mesh: m, progress: i / PARTICLE_COUNT });
+    }
+
+    function rebuildCurrentPaths() {
+      activePaths.length = 0;
+
+      if (state.mode === 'totem') {
+        if (state.logic === 1) {
+          // Dòng từ VCC (+5V) -> qua công tắc T1 đang ĐÓNG -> qua diode -> ra chân Y -> thắp sáng LED tải ngoài -> xuống GND
+          activePaths.push([
+            new THREE.Vector3(-6.4, 0.16, -3.0),
+            new THREE.Vector3(-1.4, 0.16, -3.0),
+            new THREE.Vector3(-1.4, 0.52, -1.75),
+            new THREE.Vector3(-1.4, 0.16,  0.0),
+            new THREE.Vector3( 4.6, 0.16,  0.0),
+            new THREE.Vector3( 7.4, 0.16,  0.0),
+            new THREE.Vector3( 7.4, 0.55,  1.7),
+            new THREE.Vector3( 7.4, 0.16,  3.7),
+            new THREE.Vector3( 2.0, 0.16,  3.7)
+          ]);
+        } else {
+          // Công tắc T2 ĐÓNG: kéo chân Y xuống GND (0V)
+          activePaths.push([
+            new THREE.Vector3( 4.6, 0.16,  0.0),
+            new THREE.Vector3(-1.4, 0.16,  0.0),
+            new THREE.Vector3(-1.4, 0.52,  1.75),
+            new THREE.Vector3(-1.4, 0.16,  3.7),
+            new THREE.Vector3( 2.0, 0.16,  3.7)
+          ]);
+        }
+      } else {
+        // Chế độ Open-collector
+        if (state.logic === 1) {
+          if (state.hasPullup) {
+            // T2 MỞ: dòng từ nguồn +24V -> qua điện trở R -> ra chân Y -> thắp sáng LED tải ngoài
+            activePaths.push([
+              new THREE.Vector3(3.2, 0.16, -3.6),
+              new THREE.Vector3(3.2, 0.42, -1.7),
+              new THREE.Vector3(3.2, 0.16,  0.0),
+              new THREE.Vector3(7.4, 0.16,  0.0),
+              new THREE.Vector3(7.4, 0.55,  1.7),
+              new THREE.Vector3(7.4, 0.16,  3.7),
+              new THREE.Vector3(2.0, 0.16,  3.7)
+            ]);
+          }
+          // Nếu không có R -> Floating: không có hạt dòng điện nào chạy
+        } else {
+          if (state.hasPullup) {
+            // T2 ĐÓNG: Dòng từ +24V -> qua R -> bị T2 hút thẳng xuống GND (kéo Y = 0V, tắt LED ngoài)
+            activePaths.push([
+              new THREE.Vector3( 3.2, 0.16, -3.6),
+              new THREE.Vector3( 3.2, 0.42, -1.7),
+              new THREE.Vector3( 3.2, 0.16,  0.0),
+              new THREE.Vector3(-1.4, 0.16,  0.0),
+              new THREE.Vector3(-1.4, 0.52,  1.75),
+              new THREE.Vector3(-1.4, 0.16,  3.7),
+              new THREE.Vector3( 2.0, 0.16,  3.7)
+            ]);
+          } else {
+            // T2 ĐÓNG, không có R ngoài: nối chân Y xuống GND
+            activePaths.push([
+              new THREE.Vector3( 4.6, 0.16,  0.0),
+              new THREE.Vector3(-1.4, 0.16,  0.0),
+              new THREE.Vector3(-1.4, 0.52,  1.75),
+              new THREE.Vector3(-1.4, 0.16,  3.7),
+              new THREE.Vector3( 2.0, 0.16,  3.7)
+            ]);
+          }
+        }
+      }
+    }
+
+    function samplePolyline(pts, t) {
+      let total = 0;
+      const lens = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const d = pts[i].distanceTo(pts[i + 1]);
+        lens.push(d);
+        total += d;
+      }
+      let target = t * total;
+      for (let i = 0; i < lens.length; i++) {
+        if (target <= lens[i] || i === lens.length - 1) {
+          const lt = lens[i] > 0 ? target / lens[i] : 0;
+          return pts[i].clone().lerp(pts[i + 1], lt);
+        }
+        target -= lens[i];
+      }
+      return pts[0].clone();
+    }
+
+    // =========================================================================
+    // 5. NHÃN 3D TRỰC QUAN BÁM THEO LINH KIỆN
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelConfigs = [
+      { id: 'lbl-vcc',   text: 'VCC (+5V trong chip)',    pos: new THREE.Vector3(-6.4, 1.2, -3.0) },
+      { id: 'lbl-t0',    text: 'Bộ chia bập bênh (T0)',    pos: new THREE.Vector3(-4.3, 1.1,  0.0) },
+      { id: 'lbl-t1',    text: 'Công tắc T1 (Kéo lên)',    pos: new THREE.Vector3(-1.4, 1.55, -1.75) },
+      { id: 'lbl-empty', text: 'Khoảng trống (Không T1)',  pos: new THREE.Vector3(-1.4, 1.1, -1.75) },
+      { id: 'lbl-t2',    text: 'Công tắc T2 (Kéo xuống)',  pos: new THREE.Vector3(-1.4, 1.55,  1.75) },
+      { id: 'lbl-y',     text: 'Que đo Y = +5.00V',        pos: new THREE.Vector3( 4.6, 2.3,  0.0) },
+      { id: 'lbl-24v',   text: '+24V (Nguồn ngoài)',       pos: new THREE.Vector3( 3.2, 1.2, -3.6) },
+      { id: 'lbl-r',     text: 'Điện trở kéo lên R',       pos: new THREE.Vector3( 3.2, 1.0, -1.7) },
+      { id: 'lbl-led',   text: 'Đèn LED tải ngoài',        pos: new THREE.Vector3( 7.4, 1.35, 1.7) },
+      { id: 'lbl-gnd',   text: 'GND (0V Đất)',             pos: new THREE.Vector3( 2.0, 1.2,  3.7) }
+    ];
+
+    labelConfigs.forEach((cfg) => {
+      const el = document.createElement('div');
+      el.id = cfg.id;
+      el.className = 'pin-label';
+      el.textContent = cfg.text;
+      labelsLayer.appendChild(el);
+      cfg.el = el;
+    });
+
+    function updateProjectedLabels() {
+      const wHalf = window.innerWidth / 2;
+      const hHalf = window.innerHeight / 2;
+
+      labelConfigs.forEach((cfg) => {
+        if (cfg.id === 'lbl-vcc' || cfg.id === 'lbl-t1') {
+          cfg.el.style.display = state.mode === 'totem' ? 'block' : 'none';
+        } else if (cfg.id === 'lbl-empty') {
+          cfg.el.style.display = state.mode === 'oc' ? 'block' : 'none';
+        } else if (cfg.id === 'lbl-24v') {
+          cfg.el.style.display = state.mode === 'oc' ? 'block' : 'none';
+        } else if (cfg.id === 'lbl-r') {
+          cfg.el.style.display = (state.mode === 'oc' && state.hasPullup) ? 'block' : 'none';
+        }
+
+        if (cfg.el.style.display === 'none') return;
+
+        const p = cfg.pos.clone().project(camera);
+        if (p.z > 1) {
+          cfg.el.style.opacity = '0';
+          return;
+        }
+        cfg.el.style.opacity = '1';
+        cfg.el.style.left = `${(p.x * wHalf) + wHalf}px`;
+        cfg.el.style.top = `${-(p.y * hHalf) + hHalf}px`;
+      });
+    }
+
+    // =========================================================================
+    // 6. CẬP NHẬT TRẠNG THÁI ĐÓNG NGẮT & GIẢI THÍCH CHO SINH VIÊN NĂM NHẤT
+    // =========================================================================
+    function setMode(m) {
+      state.mode = m;
+      updateSimulation();
+    }
+
+    function setLogic(v) {
+      state.logic = v;
+      updateSimulation();
+    }
+
+    function togglePullup() {
+      state.hasPullup = document.getElementById('chk-pullup').checked;
+      updateSimulation();
+    }
+
+    function updateXRayOpacity(val) {
+      state.xrayOpacity = parseFloat(val);
+      matICPackage.opacity = state.xrayOpacity;
+      switchT1.shellMat.opacity = state.xrayOpacity;
+      switchT2.shellMat.opacity = state.xrayOpacity;
+    }
+
+    function applySwitchVisual(sw, isOn, activeWireMat) {
+      // Khi ON: góc thanh công tắc = 0 (đóng sập xuống chạm tiếp điểm); khi OFF: hếch lên -0.55 rad
+      sw.targetAngle = isOn ? 0.0 : -0.55;
+      sw.bladeMat.color.setHex(isOn ? 0x10b981 : 0x94a3b8);
+      sw.bladeMat.emissive.setHex(isOn ? 0x059669 : 0x000000);
+      sw.bladeMat.emissiveIntensity = isOn ? 0.65 : 0.0;
+      sw.emitContactMat.emissive.setHex(isOn ? 0x10b981 : 0x000000);
+      sw.emitContactMat.emissiveIntensity = isOn ? 0.7 : 0.0;
+      sw.sparkMat.opacity = isOn ? 0.36 : 0.0;
+    }
+
+    function updateSimulation() {
+      const isTotem = state.mode === 'totem';
+      const isHigh = state.logic === 1;
+
+      document.getElementById('btn-totem').classList.toggle('active', isTotem);
+      document.getElementById('btn-oc').classList.toggle('active', !isTotem);
+      document.getElementById('btn-in1').classList.toggle('active', isHigh);
+      document.getElementById('btn-in0').classList.toggle('active', !isHigh);
+      document.getElementById('pullup-container').classList.toggle('disabled', isTotem);
+
+      totemOnlyGroup.visible = isTotem;
+      pullupGroup.visible = !isTotem && state.hasPullup;
+
+      const t1On = isTotem && isHigh;
+      const t2On = !isHigh;
+
+      applySwitchVisual(switchT1, t1On);
+      applySwitchVisual(switchT2, t2On);
+
+      // Thanh bập bênh nghiêng về phía công tắc đang được nhấn đóng
+      seesawPivot.rotation.x = isHigh ? -0.18 : 0.18;
+
+      const elY = document.getElementById('val-y');
+      const elT1 = document.getElementById('val-t1');
+      const elT2 = document.getElementById('val-t2');
+      const elAnalogy = document.getElementById('analogy-text');
+      const elSteps = document.getElementById('step-breakdown');
+      const lblY = document.getElementById('lbl-y');
+      const lblT1 = document.getElementById('lbl-t1');
+      const lblT2 = document.getElementById('lbl-t2');
+
+      elT1.textContent = isTotem ? (t1On ? 'ĐÓNG (Dẫn điện)' : 'MỞ (Hở mạch)') : 'Không có trong chip';
+      elT1.className = 'metric-value ' + (t1On ? 'val-on' : 'val-off');
+
+      elT2.textContent = t2On ? 'ĐÓNG (Dẫn điện)' : 'MỞ (Hở mạch)';
+      elT2.className = 'metric-value ' + (t2On ? 'val-on' : 'val-off');
+
+      lblT1.className = 'pin-label ' + (t1On ? 'active-emerald' : '');
+      lblT2.className = 'pin-label ' + (t2On ? 'active-emerald' : '');
+
+      // Cập nhật màu đường dây, độ sáng đèn LED tải ngoài & lời giải thích dễ hiểu
+      if (isTotem) {
+        elAnalogy.innerHTML =
+          '💡 <strong>Hình dung dễ hiểu (Cầu dao bập bênh):</strong> Totem-pole giống như 2 người cùng giữ 1 sợi dây nối ra chân Y. Người trên (<strong>T1</strong>) kéo dây lên trần nhà <strong>+5V</strong>, người dưới (<strong>T2</strong>) kéo dây xuống sàn đất <strong>0V</strong>. Hai người này luôn làm ngược nhau: một người kéo thì người kia buông!';
+
+        if (isHigh) {
+          elY.textContent = '+5.00 V (HIGH)';
+          elY.className = 'metric-value val-high';
+          lblY.textContent = 'Que đo Y = +5.00V (HIGH)';
+          lblY.className = 'pin-label active-crimson';
+
+          traceT1Out.setMaterial(matWireHigh5V);
+          traceT2Col.setMaterial(matWireNeutral);
+          traceYBus.setMaterial(matWireHigh5V);
+          traceToLoad.setMaterial(matWireHigh5V);
+
+          ledDomeMat.emissiveIntensity = 1.2;
+          ledHaloMat.opacity = 0.35;
+
+          elSteps.innerHTML = `
+            <div class="step-item"><span class="step-badge">1</span><span>Bạn chọn <strong>Logic = 1</strong>: bộ chia T0 gạt cầu dao <strong>T1 ĐÓNG</strong> và nhấc <strong>T2 MỞ</strong>.</span></div>
+            <div class="step-item"><span class="step-badge">2</span><span>Nguồn <strong>+5V (VCC)</strong> thông thẳng qua T1, chạy ra chân Y như mở van nước.</span></div>
+            <div class="step-item"><span class="step-badge">3</span><span>Vì T2 đang MỞ nên dòng điện không bị rò xuống đất (GND).</span></div>
+            <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Que đo báo <strong>+5.00V</strong>, đèn LED tải ngoài <strong>SÁNG RỰC</strong>!</span></div>
+          `;
+        } else {
+          elY.textContent = '0.00 V (LOW)';
+          elY.className = 'metric-value val-low';
+          lblY.textContent = 'Que đo Y = 0.00V (LOW)';
+          lblY.className = 'pin-label active-sky';
+
+          traceT1Out.setMaterial(matWireNeutral);
+          traceT2Col.setMaterial(matWireLow0V);
+          traceYBus.setMaterial(matWireLow0V);
+          traceToLoad.setMaterial(matWireLow0V);
+
+          ledDomeMat.emissiveIntensity = 0.05;
+          ledHaloMat.opacity = 0.0;
+
+          elSteps.innerHTML = `
+            <div class="step-item"><span class="step-badge">1</span><span>Bạn chọn <strong>Logic = 0</strong>: bộ chia T0 nhấc <strong>T1 MỞ</strong> và gạt <strong>T2 ĐÓNG</strong>.</span></div>
+            <div class="step-item"><span class="step-badge">2</span><span>Đường lên nguồn +5V bị cắt đứt hoàn toàn tại T1.</span></div>
+            <div class="step-item"><span class="step-badge">3</span><span>Chân Y được T2 nối thẳng xuống <strong>sàn đất GND (0V)</strong>.</span></div>
+            <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Que đo báo <strong>0.00V</strong>, đèn LED tải ngoài <strong>TẮT</strong>.</span></div>
+          `;
+        }
+      } else {
+        elAnalogy.innerHTML =
+          '💡 <strong>Hình dung dễ hiểu (Chỉ có người kéo xuống đất):</strong> Bên trong chip Open-collector <strong>không có T1</strong>, chỉ có mỗi công tắc <strong>T2</strong> kéo chân Y xuống đất (0V). Muốn chân Y lên mức cao, bạn phải mắc thêm một <strong>dây thun kéo lên trần +24V</strong> ở bên ngoài chip (chính là điện trở kéo lên R)!';
+
+        traceT1Out.setMaterial(matWireNeutral);
+
+        if (isHigh) {
+          if (state.hasPullup) {
+            elY.textContent = '+24.00 V (HIGH)';
+            elY.className = 'metric-value val-high';
+            lblY.textContent = 'Que đo Y = +24.00V (HIGH)';
+            lblY.className = 'pin-label active-crimson';
+
+            trace24VBot.setMaterial(matWireHigh24V);
+            traceT2Col.setMaterial(matWireNeutral);
+            traceYBus.setMaterial(matWireHigh24V);
+            traceToLoad.setMaterial(matWireHigh24V);
+
+            ledDomeMat.emissiveIntensity = 1.5;
+            ledHaloMat.opacity = 0.45;
+
+            elSteps.innerHTML = `
+              <div class="step-item"><span class="step-badge">1</span><span>Bạn chọn <strong>Logic = 1</strong>: công tắc dưới <strong>T2 MỞ</strong> (ngắt đường xuống đất).</span></div>
+              <div class="step-item"><span class="step-badge">2</span><span>Nhờ có <strong>điện trở R</strong> bên ngoài kéo lên, điện áp nguồn <strong>+24V</strong> tràn vào chân Y.</span></div>
+              <div class="step-item"><span class="step-badge">3</span><span>Ưu điểm cực hay: chip 5V vẫn điều khiển được tải <strong>24V</strong> bên ngoài mà không cháy chip!</span></div>
+              <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Que đo báo <strong>+24.00V</strong>, đèn LED ngoài <strong>SÁNG MẠNH</strong>.</span></div>
+            `;
+          } else {
+            elY.textContent = '??? FLOATING';
+            elY.className = 'metric-value val-float';
+            lblY.textContent = 'Que đo Y = THẢ NỔI (Floating!)';
+            lblY.className = 'pin-label active-amber';
+
+            trace24VBot.setMaterial(matWireNeutral);
+            traceT2Col.setMaterial(matWireFloat);
+            traceYBus.setMaterial(matWireFloat);
+            traceToLoad.setMaterial(matWireFloat);
+
+            ledDomeMat.emissiveIntensity = 0.05;
+            ledHaloMat.opacity = 0.0;
+
+            elSteps.innerHTML = `
+              <div class="step-item"><span class="step-badge">1</span><span>Bạn chọn <strong>Logic = 1</strong> nhưng lại <strong>THÁO BỎ điện trở R</strong> bên ngoài.</span></div>
+              <div class="step-item"><span class="step-badge">2</span><span>Bên trên không có T1, bên dưới T2 cũng đang MỞ -> chân Y <strong>không nối với ai cả</strong>!</span></div>
+              <div class="step-item"><span class="step-badge">3</span><span>Chân Y giống như sợi dây điện đứt đầu lơ lửng giữa không trung (gọi là <strong>Floating</strong>).</span></div>
+              <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Không xác định được 0 hay 1, rất dễ bị nhiễu loạn mạch!</span></div>
+            `;
+          }
+        } else {
+          elY.textContent = '0.00 V (LOW)';
+          elY.className = 'metric-value val-low';
+          lblY.textContent = 'Que đo Y = 0.00V (LOW)';
+          lblY.className = 'pin-label active-sky';
+
+          trace24VBot.setMaterial(state.hasPullup ? matWireLow0V : matWireNeutral);
+          traceT2Col.setMaterial(matWireLow0V);
+          traceYBus.setMaterial(matWireLow0V);
+          traceToLoad.setMaterial(matWireLow0V);
+
+          ledDomeMat.emissiveIntensity = 0.05;
+          ledHaloMat.opacity = 0.0;
+
+          elSteps.innerHTML = state.hasPullup
+            ? `
+              <div class="step-item"><span class="step-badge">1</span><span>Bạn chọn <strong>Logic = 0</strong>: công tắc dưới <strong>T2 ĐÓNG SẬP</strong> nối thẳng xuống đất.</span></div>
+              <div class="step-item"><span class="step-badge">2</span><span>Dòng điện từ nguồn +24V chảy qua điện trở R rồi bị T2 <strong>hút hết xuống GND</strong>.</span></div>
+              <div class="step-item"><span class="step-badge">3</span><span>Điện trở R cản bớt dòng nên nguồn +24V không bị chập cháy khi T2 đóng.</span></div>
+              <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Chân Y bị kéo ghì xuống <strong>0.00V</strong>, đèn LED ngoài <strong>TẮT</strong>.</span></div>
+            `
+            : `
+              <div class="step-item"><span class="step-badge">1</span><span>Bạn chọn <strong>Logic = 0</strong>: công tắc dưới <strong>T2 ĐÓNG SẬP</strong> xuống đất.</span></div>
+              <div class="step-item"><span class="step-badge">2</span><span>Dù không có điện trở kéo lên R, chân Y vẫn được nối chắc chắn xuống <strong>GND (0V)</strong>.</span></div>
+              <div class="step-item"><span class="step-badge">3</span><span>T2 lúc này đóng vai trò như một công tắc nối mass cho thiết bị bên ngoài.</span></div>
+              <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Que đo báo <strong>0.00V (LOW)</strong>.</span></div>
+            `;
+        }
+      }
+
+      rebuildCurrentPaths();
+    }
+
+    // =========================================================================
+    // 7. VÒNG LẶP ANIMATION (CHUYỂN ĐỘNG THANH CÔNG TẮC, CAMERA & DÒNG ĐIỆN)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      // Nội suy mượt góc xoay thanh công tắc T1 & T2 khi đóng/ngắt
+      switchT1.pivot.rotation.x += (switchT1.targetAngle - switchT1.pivot.rotation.x) * Math.min(1, dt * 14);
+      switchT2.pivot.rotation.x += (switchT2.targetAngle - switchT2.pivot.rotation.x) * Math.min(1, dt * 14);
+
+      // Nội suy mượt góc nhìn camera khi bấm nút preset
+      if (isCameraLerping) {
+        camera.position.lerp(targetCamPos, Math.min(1, dt * 6));
+        controls.target.lerp(targetLookAt, Math.min(1, dt * 6));
+        if (camera.position.distanceTo(targetCamPos) < 0.05) {
+          isCameraLerping = false;
+        }
+      }
+
+      controls.update();
+
+      // Hiệu ứng nhấp nháy cảnh báo khi chân Y bị Floating
+      if (state.mode === 'oc' && state.logic === 1 && !state.hasPullup) {
+        matWireFloat.emissiveIntensity = 0.25 + 0.65 * Math.abs(Math.sin(elapsed * 5.0));
+      }
+
+      // Di chuyển các hạt dòng điện 3D
+      if (activePaths.length === 0) {
+        particlePool.forEach((p) => (p.mesh.visible = false));
+      } else {
+        const path = activePaths[0];
+        particlePool.forEach((p) => {
+          p.mesh.visible = true;
+          p.progress = (p.progress + dt * 0.38) % 1.0;
+          const pos = samplePolyline(path, p.progress);
+          p.mesh.position.copy(pos);
+        });
+      }
+
+      updateProjectedLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      applyTheme();
+      updateSimulation();
+      animate();
+    };
+  </script>
+</body>
+</html>

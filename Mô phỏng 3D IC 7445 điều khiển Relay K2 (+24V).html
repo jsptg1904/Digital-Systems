@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Mô phỏng 3D: IC 7445 & Relay K2 (+24V)</title>
+  <!-- Font Space Mono & Inter dễ đọc -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <!-- Thư viện Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'Space Mono', monospace;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --emerald: #10b981;
+      --crimson: #ef4444;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --radius: 12px;
+      --transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Giao diện Dark Mode (#0b1120) */
+    [data-theme="dark"] {
+      --bg-canvas: #0b1120;
+      --panel-bg: rgba(15, 23, 42, 0.88);
+      --panel-border: rgba(148, 163, 184, 0.2);
+      --card-inner: rgba(30, 41, 59, 0.68);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --btn-bg: rgba(30, 41, 59, 0.85);
+      --btn-border: rgba(148, 163, 184, 0.24);
+      --btn-hover: rgba(51, 65, 85, 0.95);
+      --label-bg: rgba(11, 17, 32, 0.92);
+      --label-border: rgba(248, 250, 252, 0.25);
+      --svg-stroke: #cbd5e1;
+      --svg-muted: #475569;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Giao diện Light Mode */
+    [data-theme="light"] {
+      --bg-canvas: #eef2f6;
+      --panel-bg: rgba(255, 255, 255, 0.92);
+      --panel-border: rgba(15, 23, 42, 0.14);
+      --card-inner: rgba(241, 245, 249, 0.9);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --btn-bg: #f1f5f9;
+      --btn-border: rgba(15, 23, 42, 0.16);
+      --btn-hover: #e2e8f0;
+      --label-bg: rgba(255, 255, 255, 0.95);
+      --label-border: rgba(15, 23, 42, 0.22);
+      --svg-stroke: #1e293b;
+      --svg-muted: #94a3b8;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Nhãn 3D bám theo linh kiện */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .pin-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: var(--label-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--label-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      transition: opacity 0.18s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+
+    .pin-label::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0;
+      border-style: solid;
+      border-color: var(--label-border) transparent transparent transparent;
+    }
+
+    .pin-label.active-emerald { border-color: var(--emerald); color: var(--emerald); }
+    .pin-label.active-crimson { border-color: var(--crimson); color: var(--crimson); }
+    .pin-label.active-sky     { border-color: var(--sky);     color: var(--sky); }
+    .pin-label.active-amber   { border-color: var(--amber);   color: var(--amber); }
+
+    /* Thanh trên cùng: Tiêu đề + Tiện ích + Sơ đồ 2D đối chiếu */
+    .top-bar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .brand-badge {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      max-width: 440px;
+    }
+
+    .brand-badge h1 {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot-accent {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-badge p {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      line-height: 1.4;
+    }
+
+    .right-top-stack {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .utility-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+      padding: 6px 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .xray-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0 6px;
+    }
+
+    .xray-control input[type="range"] {
+      width: 68px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Hộp sơ đồ 2D Picture-in-Picture đồng bộ góc phải */
+    .pip-schematic {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      box-shadow: var(--shadow);
+      width: 245px;
+    }
+
+    .pip-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .pip-schematic svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Bảng điều khiển phía dưới */
+    .hud-dock {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: minmax(320px, 410px) minmax(350px, 1fr);
+      gap: 12px;
+      max-width: 1240px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 14px;
+      padding: 13px 15px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Bộ chọn 4 bit BCD (D C B A) */
+    .bcd-bit-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .bit-btn {
+      flex-direction: column;
+      padding: 6px 4px;
+      min-height: 46px;
+      gap: 2px;
+    }
+
+    .bit-btn .bit-name {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      opacity: 0.8;
+    }
+
+    .bit-btn .bit-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* Hàng chọn nhanh số thập phân 0-9 */
+    .digit-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .digit-btn {
+      font-family: var(--font-mono);
+      padding: 5px 0;
+      min-height: 31px;
+      font-size: 12px;
+    }
+
+    .digit-btn.target-six {
+      border-color: rgba(249, 115, 22, 0.55);
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      transition: all var(--transition);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 34px;
+    }
+
+    button:hover {
+      background: var(--btn-hover);
+      border-color: var(--accent);
+    }
+
+    button.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 3px 12px rgba(249, 115, 22, 0.35);
+    }
+
+    button.util-btn {
+      padding: 5px 9px;
+      min-height: 29px;
+      font-size: 11px;
+    }
+
+    /* Bảng chỉ số trạng thái */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .metric-card {
+      background: var(--card-inner);
+      border: 1px solid var(--btn-border);
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+
+    .metric-label {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .val-on { color: var(--emerald); }
+    .val-off { color: var(--text-secondary); }
+    .val-high { color: var(--crimson); }
+    .val-low { color: var(--sky); }
+
+    /* Khung ví von đời thường & 4 bước diễn biến */
+    .analogy-banner {
+      background: rgba(249, 115, 22, 0.12);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      border-radius: 9px;
+      padding: 8px 11px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .analogy-banner strong { color: var(--accent); }
+
+    .step-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+      background: var(--card-inner);
+      border: 1px solid var(--btn-border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 11.5px;
+      line-height: 1.48;
+    }
+
+    .step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .step-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 4px;
+      padding: 1px 5px;
+      margin-top: 1px;
+      flex-shrink: 0;
+    }
+
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    @media (max-width: 920px) {
+      .top-bar { flex-direction: column; align-items: stretch; }
+      .right-top-stack { align-items: stretch; }
+      .pip-schematic { display: none; }
+      .hud-dock {
+        grid-template-columns: 1fr;
+        max-height: 52vh;
+        overflow-y: auto;
+      }
+      .step-list { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Thanh trên cùng -->
+  <header class="top-bar">
+    <div class="brand-badge">
+      <h1><span class="dot-accent"></span> IC 7445 & RELAY K2 (+24V) — MÔ PHỎNG 3D</h1>
+      <p>Kéo chuột xoay 360° • Cuộn phóng to soi công tắc T2 bên trong IC 7445 và cuộn dây Relay K2</p>
+    </div>
+
+    <div class="right-top-stack">
+      <div class="utility-group">
+        <div class="xray-control">
+          <span>X-Ray vỏ:</span>
+          <input type="range" id="rng-xray" min="0.1" max="0.95" step="0.05" value="0.22" oninput="updateXRayOpacity(this.value)">
+        </div>
+        <button class="util-btn" onclick="setCameraPreset('overview')">Tổng quan</button>
+        <button class="util-btn" onclick="setCameraPreset('ic7445')">Bên trong IC 7445</button>
+        <button class="util-btn" onclick="setCameraPreset('relay')">Cuộn dây Relay K2</button>
+        <button id="btn-theme" class="util-btn" onclick="cycleTheme()">Theme: Dark</button>
+      </div>
+
+      <!-- Sơ đồ 2D đối chiếu trực tiếp -->
+      <div class="pip-schematic">
+        <div class="pip-header">
+          <span>Sơ đồ mạch 2D đối chiếu</span>
+          <span id="pip-badge" style="color: var(--accent);">Số 6 (0110)</span>
+        </div>
+        <svg viewBox="0 0 240 148" role="img" aria-label="Sơ đồ 2D IC 7445 điều khiển Relay K2">
+          <!-- Nguồn +24V -->
+          <line x1="85" y1="14" x2="175" y2="14" stroke="#f97316" stroke-width="2"/>
+          <text x="130" y="10" text-anchor="middle" fill="#f97316" font-family="Space Mono" font-size="9.5" font-weight="700">+24V (Nguồn ngoài)</text>
+
+          <!-- Cuộn dây K2 -->
+          <line x1="110" y1="14" x2="110" y2="28" stroke="#f97316" stroke-width="1.8"/>
+          <rect x="97" y="28" width="26" height="34" rx="4" fill="none" stroke="#f97316" stroke-width="1.8"/>
+          <text x="89" y="48" text-anchor="end" fill="var(--text-primary)" font-family="Space Mono" font-size="9.5" font-weight="700">K2</text>
+
+          <!-- Diode dập xung ngược song song K2 -->
+          <line x1="110" y1="22" x2="148" y2="22" stroke="var(--svg-muted)" stroke-width="1.2"/>
+          <line x1="148" y1="22" x2="148" y2="68" stroke="var(--svg-muted)" stroke-width="1.2"/>
+          <polygon id="svg-diode" points="142,48 154,48 148,37" fill="#64748b"/>
+          <line x1="141" y1="37" x2="155" y2="37" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="110" y1="68" x2="148" y2="68" stroke="var(--svg-muted)" stroke-width="1.2"/>
+          <text x="158" y="47" fill="var(--text-secondary)" font-family="Inter" font-size="8">Diode dập xung</text>
+
+          <!-- Đường nối từ K2 xuống chân O6_bar -->
+          <line id="svg-wire-o6" x1="110" y1="62" x2="110" y2="88" stroke="#10b981" stroke-width="2.2"/>
+          <circle cx="110" cy="76" r="3" fill="#f97316"/>
+          <text x="118" y="79" fill="var(--text-primary)" font-family="Space Mono" font-size="9" font-weight="700">O6_bar</text>
+
+          <!-- Khối Transistor T2 bên trong IC 7445 -->
+          <rect x="64" y="88" width="74" height="40" rx="6" fill="rgba(56,189,248,0.1)" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 2"/>
+          <text x="68" y="99" fill="#38bdf8" font-family="Space Mono" font-size="8">IC 7445</text>
+          <!-- Công tắc T2 trong SVG -->
+          <circle cx="110" cy="98" r="2.5" fill="#facc15"/>
+          <circle cx="110" cy="118" r="2.5" fill="#facc15"/>
+          <line id="svg-t2-blade" x1="110" y1="98" x2="110" y2="118" stroke="#10b981" stroke-width="2.5"/>
+          <text x="98" y="112" text-anchor="end" fill="var(--text-primary)" font-family="Space Mono" font-size="9" font-weight="700">T2</text>
+
+          <!-- Dây từ ngõ vào BCD tới T2 -->
+          <line x1="28" y1="108" x2="64" y2="108" stroke="var(--svg-stroke)" stroke-width="1.5"/>
+          <text x="24" y="105" text-anchor="end" fill="var(--text-primary)" font-family="Space Mono" font-size="8.5">BCD</text>
+          <text id="svg-bcd-txt" x="24" y="116" text-anchor="end" fill="#f97316" font-family="Space Mono" font-size="8.5" font-weight="700">0110</text>
+
+          <!-- Xuống GND -->
+          <line x1="110" y1="128" x2="110" y2="139" stroke="#38bdf8" stroke-width="1.8"/>
+          <line x1="98" y1="139" x2="122" y2="139" stroke="#38bdf8" stroke-width="2"/>
+          <text x="128" y="142" fill="#38bdf8" font-family="Space Mono" font-size="8.5" font-weight="700">GND (0V)</text>
+
+          <!-- Tiếp điểm Relay K2 bên phải -->
+          <line x1="196" y1="24" x2="196" y2="44" stroke="#facc15" stroke-width="2"/>
+          <line id="svg-relay-arm" x1="196" y1="66" x2="196" y2="44" stroke="#10b981" stroke-width="2.5"/>
+          <line x1="196" y1="66" x2="196" y2="86" stroke="#facc15" stroke-width="2"/>
+          <circle id="svg-lamp" cx="196" cy="96" r="8" fill="#ef4444"/>
+          <text x="196" y="116" text-anchor="middle" fill="var(--text-secondary)" font-family="Inter" font-size="8.5">Đèn tải</text>
+        </svg>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bảng điều khiển phía dưới -->
+  <main class="hud-dock">
+    <!-- Cột trái: Bộ chọn 4-bit BCD đầu vào cho IC 7445 -->
+    <section class="panel">
+      <div>
+        <div class="section-title">
+          <span>1. Bấm đổi 4 chân đầu vào BCD (D C B A)</span>
+          <span id="bcd-readout" style="color: var(--accent);">Số 6 = 0110</span>
+        </div>
+        <div class="bcd-bit-grid">
+          <button id="bit-D" class="bit-btn" onclick="toggleBit('D')">
+            <span class="bit-name">D (8)</span>
+            <span class="bit-val">0</span>
+          </button>
+          <button id="bit-C" class="bit-btn active" onclick="toggleBit('C')">
+            <span class="bit-name">C (4)</span>
+            <span class="bit-val">1</span>
+          </button>
+          <button id="bit-B" class="bit-btn active" onclick="toggleBit('B')">
+            <span class="bit-name">B (2)</span>
+            <span class="bit-val">1</span>
+          </button>
+          <button id="bit-A" class="bit-btn" onclick="toggleBit('A')">
+            <span class="bit-name">A (1)</span>
+            <span class="bit-val">0</span>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">
+          <span>2. Hoặc chọn nhanh số muốn giải mã (0 – 9)</span>
+          <span style="color: var(--emerald);">Chân O6_bar theo dõi số 6</span>
+        </div>
+        <div class="digit-grid" id="digit-buttons"></div>
+      </div>
+    </section>
+
+    <!-- Cột phải: Chỉ số mạch + Ví von dễ hiểu + Diễn biến từng bước -->
+    <section class="panel">
+      <div class="telemetry-grid">
+        <div class="metric-card">
+          <div class="metric-label">Công tắc T2 (trong 7445)</div>
+          <div id="val-t2" class="metric-value val-on">ĐÓNG (Dẫn xuống GND)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Chân O6_bar & Dòng K2</div>
+          <div id="val-o6" class="metric-value val-low">0V (LOW) • Có dòng</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Trạng thái Relay K2</div>
+          <div id="val-relay" class="metric-value val-on">ĐÃ HÚT (Energized)</div>
+        </div>
+      </div>
+
+      <!-- Giải thích ví von đời thường -->
+      <div id="analogy-text" class="analogy-banner"></div>
+
+      <!-- 4 bước diễn biến rõ ràng -->
+      <div id="step-breakdown" class="step-list"></div>
+
+      <div class="legend-strip">
+        <span class="legend-item"><span class="swatch" style="background:#f97316"></span>Nguồn +24V & Dòng qua cuộn K2</span>
+        <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>Nối đất GND (0V)</span>
+        <span class="legend-item"><span class="swatch" style="background:#10b981"></span>Tiếp điểm đóng / Từ trường hút</span>
+        <span class="legend-item"><span class="swatch" style="background:#a855f7"></span>Diode xả xung ngược khi ngắt</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. TRẠNG THÁI MÔ PHỎNG & GIAO DIỆN SÁNG / TỐI
+    // =========================================================================
+    // Mặc định nạp sẵn số 6 (DCBA = 0110) để sinh viên thấy ngay mạch đang chạy
+    const state = {
+      bits: { D: 0, C: 1, B: 1, A: 0 },
+      xrayOpacity: 0.22,
+      themePref: 'dark',
+      flybackPulse: 0.0 // Hiệu ứng nháy sáng diode dập xung ngược khi T2 vừa ngắt
+    };
+
+    const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+    function applyTheme() {
+      const resolved = state.themePref === 'auto'
+        ? (systemDarkQuery.matches ? 'dark' : 'light')
+        : state.themePref;
+      document.documentElement.setAttribute('data-theme', resolved);
+
+      const names = { dark: 'Dark', light: 'Light', auto: 'Auto' };
+      document.getElementById('btn-theme').textContent = 'Theme: ' + names[state.themePref];
+
+      if (scene) {
+        const bgHex = resolved === 'dark' ? 0x0b1120 : 0xeef2f6;
+        scene.background = new THREE.Color(bgHex);
+        scene.fog = new THREE.FogExp2(bgHex, 0.017);
+      }
+    }
+
+    systemDarkQuery.addEventListener('change', () => {
+      if (state.themePref === 'auto') applyTheme();
+    });
+
+    function cycleTheme() {
+      const order = ['dark', 'light', 'auto'];
+      state.themePref = order[(order.indexOf(state.themePref) + 1) % order.length];
+      applyTheme();
+    }
+
+    // Tạo 10 nút chọn nhanh số thập phân 0..9
+    const digitContainer = document.getElementById('digit-buttons');
+    for (let d = 0; d <= 9; d++) {
+      const btn = document.createElement('button');
+      btn.id = 'digit-' + d;
+      btn.className = 'digit-btn' + (d === 6 ? ' target-six' : '');
+      btn.textContent = d === 6 ? '6 ★' : String(d);
+      btn.onclick = () => setDecimalDigit(d);
+      digitContainer.appendChild(btn);
+    }
+
+    function getDecimalValue() {
+      return (state.bits.D << 3) | (state.bits.C << 2) | (state.bits.B << 1) | state.bits.A;
+    }
+
+    // =========================================================================
+    // 2. CẢNH 3D THREE.JS, ÁNH SÁNG & CAMERA
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+    scene.fog = new THREE.FogExp2(0x0b1120, 0.017);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+    const camPresets = {
+      overview: { pos: new THREE.Vector3(0.4, 12.6, 15.0), target: new THREE.Vector3(0.4, 0.7, 0.0) },
+      ic7445:   { pos: new THREE.Vector3(-4.0, 6.8, 7.6),  target: new THREE.Vector3(-3.8, 0.7, 0.2) },
+      relay:    { pos: new THREE.Vector3(3.6, 7.2, 8.2),   target: new THREE.Vector3(3.4, 0.8, -0.3) }
+    };
+
+    let targetCamPos = camPresets.overview.pos.clone();
+    let targetLookAt = camPresets.overview.target.clone();
+    let isCameraLerping = false;
+    camera.position.copy(targetCamPos);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.copy(targetLookAt);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 32;
+    controls.maxPolarAngle = Math.PI * 0.48;
+    controls.addEventListener('start', () => { isCameraLerping = false; });
+
+    function setCameraPreset(key) {
+      if (!camPresets[key]) return;
+      targetCamPos.copy(camPresets[key].pos);
+      targetLookAt.copy(camPresets[key].target);
+      isCameraLerping = true;
+    }
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    dirLight.position.set(10, 18, 12);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.42);
+    rimLight.position.set(-10, 8, -10);
+    scene.add(rimLight);
+
+    // =========================================================================
+    // 3. DỰNG MÔ HÌNH 3D: IC 7445 (TRÁI) + RELAY K2 & MẠCH TẢI (PHẢI)
+    // =========================================================================
+    const boardGroup = new THREE.Group();
+    scene.add(boardGroup);
+
+    const matPCB = new THREE.MeshStandardMaterial({ color: 0x0f3d2e, roughness: 0.48, metalness: 0.1 });
+    const matGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.92 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.9 });
+
+    const matWire24V   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.48, roughness: 0.3 });
+    const matWireLow0V = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45, roughness: 0.3 });
+    const matWireOff   = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.6 });
+
+    // Đế bo mạch PCB rộng
+    const pcbMesh = new THREE.Mesh(new THREE.BoxGeometry(18.6, 0.36, 10.4), matPCB);
+    pcbMesh.position.set(0.2, -0.18, 0);
+    pcbMesh.receiveShadow = true;
+    boardGroup.add(pcbMesh);
+
+    function createTrace(points, radius = 0.08, material = matWireOff) {
+      const group = new THREE.Group();
+      const meshes = [];
+      for (let i = 0; i < points.length - 1; i++) {
+        const p1 = new THREE.Vector3(...points[i]);
+        const p2 = new THREE.Vector3(...points[i + 1]);
+        const dist = p1.distanceTo(p2);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(radius * 2, 0.036, dist + radius * 1.4), material);
+        seg.position.copy(p1).add(p2).multiplyScalar(0.5);
+        seg.lookAt(p2);
+        group.add(seg);
+        meshes.push(seg);
+      }
+      group.setMaterial = (mat) => meshes.forEach((m) => { m.material = mat; });
+      return group;
+    }
+
+    function createVia(x, z, outerR = 0.18) {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, 0.042, 20), matGold);
+      pad.position.set(x, 0.012, z);
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(outerR * 0.42, outerR * 0.42, 0.05, 16),
+        new THREE.MeshBasicMaterial({ color: 0x080c16 })
+      );
+      hole.position.set(x, 0.012, z);
+      boardGroup.add(pad, hole);
+    }
+
+    function createHeaderPin(x, z, colorHex) {
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.5, 0.3, 0.5),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.4 })
+      );
+      base.position.set(x, 0.15, z);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.9, 12), matGold);
+      pin.position.set(x, 0.45, z);
+      createVia(x, z, 0.28);
+      boardGroup.add(base, pin);
+    }
+
+    // -------------------------------------------------------------------------
+    // PHẦN A (BÊN TRÁI): IC 7445 & 4 CHÂN NGÕ VÀO BCD (D, C, B, A)
+    // -------------------------------------------------------------------------
+    const matICPackage = new THREE.MeshPhysicalMaterial({
+      color: 0x334155,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.15,
+      depthWrite: false
+    });
+    const icBody = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.0, 6.8), matICPackage);
+    icBody.position.set(-4.0, 1.0, 0.0);
+    boardGroup.add(icBody);
+
+    const icEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(7.6, 2.0, 6.8)),
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.72 })
+    );
+    icEdges.position.copy(icBody.position);
+    boardGroup.add(icEdges);
+
+    // 4 chân ngõ vào BCD (D, C, B, A) nằm cạnh trái IC 7445
+    const bcdPinMeshes = {};
+    const bcdZPositions = { D: -2.4, C: -0.8, B: 0.8, A: 2.4 };
+
+    Object.entries(bcdZPositions).forEach(([bitName, zPos]) => {
+      const padMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x000000, roughness: 0.35 });
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.28, 0.58), padMat);
+      pad.position.set(-8.3, 0.14, zPos);
+      boardGroup.add(pad);
+
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.2), matSilver);
+      leg.position.set(-7.9, 0.26, zPos);
+      boardGroup.add(leg);
+
+      const wireMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.3 });
+      const wire = createTrace([[-7.8, 0.02, zPos], [-5.8, 0.02, zPos]], 0.06, wireMat);
+      boardGroup.add(wire);
+
+      bcdPinMeshes[bitName] = { padMat, wire };
+    });
+
+    // Khối logic giải mã BCD -> Thập phân bên trong IC 7445
+    const decoderMat = new THREE.MeshStandardMaterial({
+      color: 0x0284c7,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.35,
+      roughness: 0.35
+    });
+    const decoderCore = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 4.8), decoderMat);
+    decoderCore.position.set(-5.0, 0.3, 0.0);
+    boardGroup.add(decoderCore);
+
+    // Dây kích từ bộ giải mã sang cực điều khiển Base của Transistor T2
+    const traceBaseDrive = createTrace([[-4.15, 0.02, 0.3], [-3.2, 0.02, 0.3]]);
+    boardGroup.add(traceBaseDrive);
+
+    // Transistor ngõ ra Open-Collector T2 bên trong IC 7445 (nằm tại x = -2.0, z = 0.3)
+    const t2Group = new THREE.Group();
+    t2Group.position.set(-2.0, 0.02, 0.3);
+    boardGroup.add(t2Group);
+
+    const subN = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.15, 2.2),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 })
+    );
+    subN.position.y = 0.075;
+    t2Group.add(subN);
+
+    const layerP = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 0.1, 1.5),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 })
+    );
+    layerP.position.y = 0.19;
+    t2Group.add(layerP);
+
+    // Cực Collector phía trên (nối với chân O6_bar)
+    const colContact = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 16), matGold);
+    colContact.position.set(0, 0.38, -0.72);
+    t2Group.add(colContact);
+
+    // Cực Emitter phía dưới (nối với GND)
+    const emitContactMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x000000, roughness: 0.25, metalness: 0.9 });
+    const emitContact = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 16), emitContactMat);
+    emitContact.position.set(0, 0.38, 0.72);
+    t2Group.add(emitContact);
+
+    // Thanh công tắc cơ học T2 xoay quanh Collector (-0.72) để chạm vào Emitter (+0.72)
+    const t2Pivot = new THREE.Group();
+    t2Pivot.position.set(0, 0.54, -0.72);
+    t2Group.add(t2Pivot);
+
+    const t2BladeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.65, roughness: 0.2, metalness: 0.9 });
+    const t2Blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 1.48), t2BladeMat);
+    t2Blade.position.set(0, 0, 0.72);
+    t2Pivot.add(t2Blade);
+
+    const t2SparkMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.38 });
+    const t2Spark = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 16), t2SparkMat);
+    t2Spark.position.set(0, 0.54, 0.72);
+    t2Group.add(t2Spark);
+
+    const t2ShellMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e293b,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.18,
+      depthWrite: false
+    });
+    const t2Shell = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.25, 1.3, 24), t2ShellMat);
+    t2Shell.position.y = 0.65;
+    t2Group.add(t2Shell);
+
+    // Chân IC O6_bar đi ra khỏi vỏ IC tại x = -0.2, z = -0.55
+    const o6PinLeg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.22), matSilver);
+    o6PinLeg.position.set(-0.2, 0.28, -0.55);
+    boardGroup.add(o6PinLeg);
+    createVia(-0.2, -0.55, 0.24);
+
+    // Dây nối Collector của T2 ra chân O6_bar và dây Emitter xuống GND
+    const traceColToO6 = createTrace([[-2.0, 0.02, -0.55], [-0.2, 0.02, -0.55]], 0.085, matWireLow0V);
+    const traceEmitToGND = createTrace([[-2.0, 0.02, 1.15], [-2.0, 0.02, 3.8], [1.6, 0.02, 3.8]], 0.085, matWireLow0V);
+    boardGroup.add(traceColToO6, traceEmitToGND);
+    createHeaderPin(1.6, 3.8, 0x1e293b); // Cọc GND (0V)
+
+    // -------------------------------------------------------------------------
+    // PHẦN B (BÊN PHẢI): NGUỒN +24V -> CUỘN DÂY RELAY K2 + DIODE -> CHÂN O6_BAR
+    // -------------------------------------------------------------------------
+    createHeaderPin(2.6, -3.9, 0xf97316); // Cọc nguồn +24V ngoài
+
+    // Dây từ +24V tới đầu trên cuộn dây Relay K2
+    const trace24VToCoil = createTrace([[2.6, 0.02, -3.9], [2.6, 0.02, -2.55]], 0.085, matWire24V);
+    // Dây từ đầu dưới cuộn dây Relay K2 nối thẳng vào chân O6_bar của IC 7445
+    const traceCoilToO6 = createTrace([[2.6, 0.02, -0.55], [-0.2, 0.02, -0.55]], 0.085, matWireLow0V);
+    boardGroup.add(trace24VToCoil, traceCoilToO6);
+
+    // Khối vỏ Relay K2 trong suốt
+    const relayHousingMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e293b,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.16,
+      depthWrite: false
+    });
+    const relayHousing = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 3.3), relayHousingMat);
+    relayHousing.position.set(4.1, 1.1, -1.55);
+    boardGroup.add(relayHousing);
+
+    const relayEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(4.4, 2.2, 3.3)),
+      new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.72 })
+    );
+    relayEdges.position.copy(relayHousing.position);
+    boardGroup.add(relayEdges);
+
+    // Lõi sắt từ & Cuộn dây đồng Relay K2 (tại x = 2.6, z = -1.55)
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+      metalness: 0.85
+    });
+    const ironCore = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.9, 20), coreMat);
+    ironCore.rotation.x = Math.PI / 2;
+    ironCore.position.set(2.6, 0.65, -1.55);
+    boardGroup.add(ironCore);
+
+    // Các vòng dây đồng quấn quanh lõi sắt
+    const coilCopperMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      emissive: 0xf97316,
+      emissiveIntensity: 0.45,
+      roughness: 0.28,
+      metalness: 0.85
+    });
+    for (let i = -5; i <= 5; i++) {
+      const turn = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.065, 10, 24), coilCopperMat);
+      turn.position.set(2.6, 0.65, -1.55 + i * 0.14);
+      boardGroup.add(turn);
+    }
+
+    // Hào quang từ trường bao quanh cuộn dây khi Relay K2 được cấp điện
+    const magFieldMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.24,
+      wireframe: true
+    });
+    const magFieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.85, 16, 4, true), magFieldMat);
+    magFieldMesh.rotation.x = Math.PI / 2;
+    magFieldMesh.position.set(2.6, 0.65, -1.55);
+    boardGroup.add(magFieldMesh);
+
+    // Diode dập xung ngược (Flyback Diode 1N4007) mắc song song với cuộn K2 (tại x = 1.15, z = -1.55)
+    const diodeBodyMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      emissive: 0xa855f7,
+      emissiveIntensity: 0.0,
+      roughness: 0.35
+    });
+    const flybackDiode = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.65, 16), diodeBodyMat);
+    flybackDiode.rotation.x = Math.PI / 2;
+    flybackDiode.position.set(1.15, 0.26, -1.55);
+    const flybackBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.165, 0.165, 0.12, 16),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+    );
+    flybackBand.rotation.x = Math.PI / 2;
+    flybackBand.position.set(1.15, 0.26, -1.8); // Vạch trắng hướng lên phía +24V (phân cực ngược bình thường)
+    const diodeWire = createTrace([[2.6, 0.02, -2.45], [1.15, 0.02, -2.45], [1.15, 0.02, -0.65], [2.6, 0.02, -0.65]], 0.045, matWireOff);
+    boardGroup.add(flybackDiode, flybackBand, diodeWire);
+
+    // Tiếp điểm cơ khí của Relay K2 (bên phải cuộn dây, tại x = 5.0)
+    const contactFixedTop = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 16), matGold);
+    contactFixedTop.position.set(5.0, 0.65, -2.35);
+    const contactFixedBot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.5, 16), matGold);
+    contactFixedBot.position.set(5.0, 0.65, -0.75);
+    boardGroup.add(contactFixedTop, contactFixedBot);
+
+    // Thanh tiếp điểm động (Armature) bị lực từ của cuộn K2 hút nghiêng sang trái để chạm tiếp điểm
+    const relayArmPivot = new THREE.Group();
+    relayArmPivot.position.set(5.0, 0.65, -0.75);
+    boardGroup.add(relayArmPivot);
+
+    const relayArmMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x059669,
+      emissiveIntensity: 0.6,
+      roughness: 0.25,
+      metalness: 0.9
+    });
+    const relayArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 1.65), relayArmMat);
+    relayArm.position.set(0, 0, -0.8);
+    relayArmPivot.add(relayArm);
+
+    // -------------------------------------------------------------------------
+    // PHẦN C (GÓC PHẢI DƯỚI): MẠCH TẢI ĐÈN BÁO DO TIẾP ĐIỂM RELAY K2 ĐÓNG CẮT
+    // -------------------------------------------------------------------------
+    const traceLoadSupply = createTrace([[2.6, 0.02, -3.9], [5.0, 0.02, -3.9], [5.0, 0.02, -2.35]], 0.075, matWire24V);
+    const traceLoadToLamp = createTrace([[5.0, 0.02, -0.75], [5.0, 0.02, 1.4], [7.2, 0.02, 1.4]], 0.075, matWire24V);
+    const traceLampToGND  = createTrace([[7.2, 0.02, 2.4], [7.2, 0.02, 3.8], [1.6, 0.02, 3.8]], 0.075, matWireLow0V);
+    boardGroup.add(traceLoadSupply, traceLoadToLamp, traceLampToGND);
+
+    const lampDomeMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0xef4444,
+      emissiveIntensity: 1.3,
+      roughness: 0.18,
+      transparent: true,
+      opacity: 0.94
+    });
+    const lampDome = new THREE.Mesh(new THREE.SphereGeometry(0.48, 24, 24), lampDomeMat);
+    lampDome.position.set(7.2, 0.85, 1.9);
+    const lampSocket = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.5, 0.35, 20),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4 })
+    );
+    lampSocket.position.set(7.2, 0.4, 1.9);
+    const lampHaloMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 });
+    const lampHalo = new THREE.Mesh(new THREE.SphereGeometry(0.88, 16, 16), lampHaloMat);
+    lampHalo.position.copy(lampDome.position);
+    boardGroup.add(lampDome, lampSocket, lampHalo);
+
+    // =========================================================================
+    // 4. HỆ THỐNG HẠT DÒNG ĐIỆN (VÒNG CUỘN K2 -> T2 -> GND & VÒNG ĐÈN TẢI)
+    // =========================================================================
+    const coilCurrentPath = [
+      new THREE.Vector3( 2.6, 0.25, -3.9),
+      new THREE.Vector3( 2.6, 0.65, -2.4),
+      new THREE.Vector3( 2.6, 0.65, -0.7),
+      new THREE.Vector3( 2.6, 0.18, -0.55),
+      new THREE.Vector3(-0.2, 0.18, -0.55),
+      new THREE.Vector3(-2.0, 0.18, -0.55),
+      new THREE.Vector3(-2.0, 0.54,  0.3),
+      new THREE.Vector3(-2.0, 0.18,  1.15),
+      new THREE.Vector3(-2.0, 0.18,  3.8),
+      new THREE.Vector3( 1.6, 0.18,  3.8)
+    ];
+
+    const loadCurrentPath = [
+      new THREE.Vector3(5.0, 0.18, -3.9),
+      new THREE.Vector3(5.0, 0.65, -2.35),
+      new THREE.Vector3(5.0, 0.65, -0.75),
+      new THREE.Vector3(5.0, 0.18,  1.4),
+      new THREE.Vector3(7.2, 0.18,  1.4),
+      new THREE.Vector3(7.2, 0.75,  1.9),
+      new THREE.Vector3(7.2, 0.18,  3.8),
+      new THREE.Vector3(1.6, 0.18,  3.8)
+    ];
+
+    const coilParticles = [];
+    const loadParticles = [];
+    const pGeo = new THREE.SphereGeometry(0.095, 12, 12);
+    const pMatCoil = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const pMatLoad = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+    for (let i = 0; i < 32; i++) {
+      const m = new THREE.Mesh(pGeo, pMatCoil);
+      boardGroup.add(m);
+      coilParticles.push({ mesh: m, progress: i / 32 });
+    }
+
+    for (let i = 0; i < 22; i++) {
+      const m = new THREE.Mesh(pGeo, pMatLoad);
+      boardGroup.add(m);
+      loadParticles.push({ mesh: m, progress: i / 22 });
+    }
+
+    function samplePolyline(pts, t) {
+      let total = 0;
+      const lens = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const d = pts[i].distanceTo(pts[i + 1]);
+        lens.push(d);
+        total += d;
+      }
+      let target = t * total;
+      for (let i = 0; i < lens.length; i++) {
+        if (target <= lens[i] || i === lens.length - 1) {
+          const lt = lens[i] > 0 ? target / lens[i] : 0;
+          return pts[i].clone().lerp(pts[i + 1], lt);
+        }
+        target -= lens[i];
+      }
+      return pts[0].clone();
+    }
+
+    // =========================================================================
+    // 5. NHÃN 3D BÁM LINH KIỆN
+    // =========================================================================
+    const labelsLayer = document.getElementById('labels-layer');
+    const labelConfigs = [
+      { id: 'lbl-bcd',   text: 'Ngõ vào BCD: 0110 (6)',     pos: new THREE.Vector3(-8.3, 1.05,  0.0) },
+      { id: 'lbl-7445',  text: 'Bộ giải mã IC 7445',        pos: new THREE.Vector3(-5.0, 1.25, -1.8) },
+      { id: 'lbl-t2',    text: 'Transistor T2 (ĐÓNG)',      pos: new THREE.Vector3(-2.0, 1.65,  0.3) },
+      { id: 'lbl-o6',    text: 'Chân O6_bar = 0V (LOW)',    pos: new THREE.Vector3(-0.2, 1.25, -0.55) },
+      { id: 'lbl-24v',   text: '+24V (Nguồn ngoài)',        pos: new THREE.Vector3( 2.6, 1.25, -3.9) },
+      { id: 'lbl-k2',    text: 'Cuộn dây Relay K2',         pos: new THREE.Vector3( 2.6, 1.75, -1.55) },
+      { id: 'lbl-diode', text: 'Diode dập xung ngược',      pos: new THREE.Vector3( 1.15, 0.95, -1.55) },
+      { id: 'lbl-arm',   text: 'Tiếp điểm Relay K2',        pos: new THREE.Vector3( 5.0, 1.55, -1.55) },
+      { id: 'lbl-lamp',  text: 'Đèn tải bên ngoài',         pos: new THREE.Vector3( 7.2, 1.65,  1.9) },
+      { id: 'lbl-gnd',   text: 'GND (0V Đất)',              pos: new THREE.Vector3( 1.6, 1.2,   3.8) }
+    ];
+
+    labelConfigs.forEach((cfg) => {
+      const el = document.createElement('div');
+      el.id = cfg.id;
+      el.className = 'pin-label';
+      el.textContent = cfg.text;
+      labelsLayer.appendChild(el);
+      cfg.el = el;
+    });
+
+    function updateProjectedLabels() {
+      const wHalf = window.innerWidth / 2;
+      const hHalf = window.innerHeight / 2;
+      labelConfigs.forEach((cfg) => {
+        const p = cfg.pos.clone().project(camera);
+        if (p.z > 1) {
+          cfg.el.style.opacity = '0';
+          return;
+        }
+        cfg.el.style.opacity = '1';
+        cfg.el.style.left = `${(p.x * wHalf) + wHalf}px`;
+        cfg.el.style.top = `${-(p.y * hHalf) + hHalf}px`;
+      });
+    }
+
+    // =========================================================================
+    // 6. LOGIC CẬP NHẬT MẠCH & BẢNG GIẢI THÍCH SINH VIÊN NĂM NHẤT
+    // =========================================================================
+    let t2TargetAngle = 0.0;
+    let relayArmTargetAngle = 0.0;
+    let wasActiveSix = true;
+
+    function toggleBit(bitKey) {
+      state.bits[bitKey] = state.bits[bitKey] ? 0 : 1;
+      updateCircuit();
+    }
+
+    function setDecimalDigit(num) {
+      state.bits.D = (num >> 3) & 1;
+      state.bits.C = (num >> 2) & 1;
+      state.bits.B = (num >> 1) & 1;
+      state.bits.A = num & 1;
+      updateCircuit();
+    }
+
+    function updateXRayOpacity(val) {
+      state.xrayOpacity = parseFloat(val);
+      matICPackage.opacity = state.xrayOpacity;
+      t2ShellMat.opacity = state.xrayOpacity;
+      relayHousingMat.opacity = state.xrayOpacity;
+    }
+
+    function updateCircuit() {
+      const decVal = getDecimalValue();
+      const binStr = `${state.bits.D}${state.bits.C}${state.bits.B}${state.bits.A}`;
+      const isSix = decVal === 6;
+
+      // Nếu vừa chuyển từ trạng thái K2 đang hút (số 6) sang ngắt (khác 6), kích hoạt tia xả xung ngược qua diode
+      if (wasActiveSix && !isSix) {
+        state.flybackPulse = 1.0;
+      }
+      wasActiveSix = isSix;
+
+      // Cập nhật giao diện các nút BCD & số 0-9
+      ['D', 'C', 'B', 'A'].forEach((k) => {
+        const v = state.bits[k];
+        const btn = document.getElementById('bit-' + k);
+        btn.classList.toggle('active', v === 1);
+        btn.querySelector('.bit-val').textContent = String(v);
+
+        bcdPinMeshes[k].padMat.color.setHex(v ? 0xf97316 : 0x3b82f6);
+        bcdPinMeshes[k].padMat.emissive.setHex(v ? 0xc2410c : 0x000000);
+        bcdPinMeshes[k].padMat.emissiveIntensity = v ? 0.5 : 0.0;
+      });
+
+      for (let d = 0; d <= 9; d++) {
+        document.getElementById('digit-' + d).classList.toggle('active', d === decVal);
+      }
+
+      document.getElementById('bcd-readout').textContent = `Số ${decVal} = ${binStr}`;
+      document.getElementById('pip-badge').textContent = `Số ${decVal} (${binStr})`;
+      document.getElementById('svg-bcd-txt').textContent = binStr;
+
+      // Cập nhật mô hình 3D & sơ đồ 2D
+      const elT2 = document.getElementById('val-t2');
+      const elO6 = document.getElementById('val-o6');
+      const elRelay = document.getElementById('val-relay');
+      const elAnalogy = document.getElementById('analogy-text');
+      const elSteps = document.getElementById('step-breakdown');
+
+      const lblBcd = document.getElementById('lbl-bcd');
+      const lblT2 = document.getElementById('lbl-t2');
+      const lblO6 = document.getElementById('lbl-o6');
+      const lblArm = document.getElementById('lbl-arm');
+
+      lblBcd.textContent = `Ngõ vào BCD: ${binStr} (Số ${decVal})`;
+
+      if (isSix) {
+        // TRẠNG THÁI 1: SỐ 6 -> O6_bar TÍCH CỰC LOW -> T2 ĐÓNG -> RELAY K2 HÚT
+        t2TargetAngle = 0.0;         // Thanh công tắc T2 đóng sập chạm Emitter
+        relayArmTargetAngle = 0.0;   // Thanh tiếp điểm relay bị từ trường hút thẳng đóng mạch
+
+        t2BladeMat.color.setHex(0x10b981);
+        t2BladeMat.emissive.setHex(0x059669);
+        t2BladeMat.emissiveIntensity = 0.65;
+        emitContactMat.emissive.setHex(0x10b981);
+        emitContactMat.emissiveIntensity = 0.7;
+        t2SparkMat.opacity = 0.38;
+
+        traceCoilToO6.setMaterial(matWireLow0V);
+        traceColToO6.setMaterial(matWireLow0V);
+        traceLoadToLamp.setMaterial(matWire24V);
+
+        coreMat.emissiveIntensity = 0.95;
+        coilCopperMat.emissiveIntensity = 0.55;
+        magFieldMat.opacity = 0.28;
+
+        relayArmMat.color.setHex(0x10b981);
+        relayArmMat.emissive.setHex(0x059669);
+        relayArmMat.emissiveIntensity = 0.65;
+
+        lampDomeMat.emissiveIntensity = 1.45;
+        lampHaloMat.opacity = 0.42;
+
+        // Cập nhật sơ đồ 2D góc phải
+        document.getElementById('svg-wire-o6').setAttribute('stroke', '#10b981');
+        document.getElementById('svg-t2-blade').setAttribute('x2', '110');
+        document.getElementById('svg-t2-blade').setAttribute('stroke', '#10b981');
+        document.getElementById('svg-relay-arm').setAttribute('x2', '196');
+        document.getElementById('svg-relay-arm').setAttribute('stroke', '#10b981');
+        document.getElementById('svg-lamp').setAttribute('fill', '#ef4444');
+
+        // Cập nhật nhãn & thông số
+        elT2.textContent = 'ĐÓNG (Dẫn xuống GND)';
+        elT2.className = 'metric-value val-on';
+        elO6.textContent = '0V (LOW) • Có dòng K2';
+        elO6.className = 'metric-value val-low';
+        elRelay.textContent = 'ĐÃ HÚT (Energized)';
+        elRelay.className = 'metric-value val-on';
+
+        lblT2.textContent = 'Transistor T2 (ĐÓNG)';
+        lblT2.className = 'pin-label active-emerald';
+        lblO6.textContent = 'Chân O6_bar = 0V (LOW)';
+        lblO6.className = 'pin-label active-sky';
+        lblArm.textContent = 'Tiếp điểm K2 (ĐÓNG)';
+        lblArm.className = 'pin-label active-emerald';
+
+        elAnalogy.innerHTML =
+          '💡 <strong>Hình dung siêu dễ hiểu:</strong> Bạn vừa nhập đúng <strong>Số 6 (0110)</strong> nên IC 7445 bật công tắc <strong>T2</strong> bên trong chân <strong>O6_bar</strong>. Lúc này T2 giống như nút xả đáy nối thông xuống đất (GND), làm <strong>dòng điện +24V chảy xuyên qua cuộn dây K2</strong>, biến K2 thành nam châm điện hút đóng công tắc bật đèn!';
+
+        elSteps.innerHTML = `
+          <div class="step-item"><span class="step-badge">1</span><span>Ngõ vào nhận mã <strong>0110 (Số 6)</strong> → Bộ giải mã bật công tắc <strong>T2 ĐÓNG</strong>.</span></div>
+          <div class="step-item"><span class="step-badge">2</span><span>Tạo thành vòng kín: <strong>+24V → Cuộn K2 → Chân O6_bar → T2 → GND</strong>.</span></div>
+          <div class="step-item"><span class="step-badge">3</span><span>Dòng điện chạy qua cuộn K2 sinh ra <strong>từ trường</strong> (vòng xanh) hút thanh tiếp điểm.</span></div>
+          <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Tiếp điểm Relay K2 đóng lại, <strong>đèn tải sáng rực</strong>!</span></div>
+        `;
+      } else {
+        // TRẠNG THÁI 2: SỐ KHÁC 6 -> O6_bar TẮT -> T2 MỞ -> RELAY K2 NHẢ
+        t2TargetAngle = -0.58;        // Thanh công tắc T2 hếch lên hở mạch
+        relayArmTargetAngle = -0.36;  // Lò xo kéo thanh tiếp điểm relay bật nhả sang phải
+
+        t2BladeMat.color.setHex(0x94a3b8);
+        t2BladeMat.emissive.setHex(0x000000);
+        t2BladeMat.emissiveIntensity = 0.0;
+        emitContactMat.emissive.setHex(0x000000);
+        emitContactMat.emissiveIntensity = 0.0;
+        t2SparkMat.opacity = 0.0;
+
+        traceCoilToO6.setMaterial(matWire24V); // Không có dòng nên áp tại O6_bar treo ở +24V
+        traceColToO6.setMaterial(matWire24V);
+        traceLoadToLamp.setMaterial(matWireOff);
+
+        coreMat.emissiveIntensity = 0.0;
+        coilCopperMat.emissiveIntensity = 0.05;
+        magFieldMat.opacity = 0.0;
+
+        relayArmMat.color.setHex(0x94a3b8);
+        relayArmMat.emissive.setHex(0x000000);
+        relayArmMat.emissiveIntensity = 0.0;
+
+        lampDomeMat.emissiveIntensity = 0.04;
+        lampHaloMat.opacity = 0.0;
+
+        // Cập nhật sơ đồ 2D góc phải
+        document.getElementById('svg-wire-o6').setAttribute('stroke', '#f97316');
+        document.getElementById('svg-t2-blade').setAttribute('x2', '121');
+        document.getElementById('svg-t2-blade').setAttribute('stroke', '#94a3b8');
+        document.getElementById('svg-relay-arm').setAttribute('x2', '207');
+        document.getElementById('svg-relay-arm').setAttribute('stroke', '#94a3b8');
+        document.getElementById('svg-lamp').setAttribute('fill', '#475569');
+
+        // Cập nhật nhãn & thông số
+        elT2.textContent = 'MỞ (Hở mạch xuống đất)';
+        elT2.className = 'metric-value val-off';
+        elO6.textContent = '+24V (OFF) • Dòng = 0';
+        elO6.className = 'metric-value val-high';
+        elRelay.textContent = 'NHẢ (Không kích)';
+        elRelay.className = 'metric-value val-off';
+
+        lblT2.textContent = 'Transistor T2 (MỞ)';
+        lblT2.className = 'pin-label';
+        lblO6.textContent = 'Chân O6_bar = +24V (OFF)';
+        lblO6.className = 'pin-label active-crimson';
+        lblArm.textContent = 'Tiếp điểm K2 (MỞ)';
+        lblArm.className = 'pin-label';
+
+        elAnalogy.innerHTML =
+          `💡 <strong>Hình dung siêu dễ hiểu:</strong> Bạn đang chọn <strong>Số ${decVal} (${binStr})</strong> (không phải số 6), nên công tắc <strong>T2 bên trong chân O6_bar đang MỞ</strong>. Đầu trên cuộn K2 nối +24V nhưng đầu dưới bị chặn hở mạch — giống như ống nước bị khóa van đầu ra nên <strong>dòng điện bằng 0</strong>, relay không hút!`;
+
+        elSteps.innerHTML = `
+          <div class="step-item"><span class="step-badge">1</span><span>Ngõ vào là <strong>${binStr} (Số ${decVal} ≠ 6)</strong> → Công tắc <strong>T2</strong> tại chân O6_bar <strong>MỞ</strong>.</span></div>
+          <div class="step-item"><span class="step-badge">2</span><span>Không có đường dẫn nào từ +24V xuống GND → <strong>Dòng qua cuộn K2 = 0</strong>.</span></div>
+          <div class="step-item"><span class="step-badge">3</span><span>Cuộn K2 mất từ trường (diode bên cạnh xả nốt xung điện dư), lò xo kéo tiếp điểm mở ra.</span></div>
+          <div class="step-item"><span class="step-badge">4</span><span><strong>Kết quả:</strong> Mạch tải bị ngắt, <strong>đèn tải bên ngoài TẮT</strong>.</span></div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 7. VÒNG LẶP ANIMATION 3D
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      // Chuyển động đóng/mở thanh công tắc T2 và thanh tiếp điểm Relay K2
+      t2Pivot.rotation.x += (t2TargetAngle - t2Pivot.rotation.x) * Math.min(1, dt * 15);
+      relayArmPivot.rotation.y += (relayArmTargetAngle - relayArmPivot.rotation.y) * Math.min(1, dt * 15);
+
+      // Hiệu ứng xoay nhẹ từ trường quanh cuộn dây K2 khi đang kích
+      if (getDecimalValue() === 6) {
+        magFieldMesh.rotation.y = elapsed * 1.4;
+      }
+
+      // Hiệu ứng nháy tím ở Diode dập xung ngược ngay khoảnh khắc T2 ngắt dòng cuộn cảm
+      if (state.flybackPulse > 0) {
+        state.flybackPulse = Math.max(0, state.flybackPulse - dt * 1.8);
+        diodeBodyMat.emissiveIntensity = state.flybackPulse * 1.6;
+      } else {
+        diodeBodyMat.emissiveIntensity = 0.0;
+      }
+
+      // Nội suy mượt camera khi chọn góc nhìn preset
+      if (isCameraLerping) {
+        camera.position.lerp(targetCamPos, Math.min(1, dt * 6));
+        controls.target.lerp(targetLookAt, Math.min(1, dt * 6));
+        if (camera.position.distanceTo(targetCamPos) < 0.05) {
+          isCameraLerping = false;
+        }
+      }
+
+      controls.update();
+
+      // Hạt dòng điện chạy khi Số 6 đang kích hoạt
+      const isSix = getDecimalValue() === 6;
+      coilParticles.forEach((p) => {
+        p.mesh.visible = isSix;
+        if (isSix) {
+          p.progress = (p.progress + dt * 0.36) % 1.0;
+          p.mesh.position.copy(samplePolyline(coilCurrentPath, p.progress));
+        }
+      });
+
+      loadParticles.forEach((p) => {
+        p.mesh.visible = isSix;
+        if (isSix) {
+          p.progress = (p.progress + dt * 0.42) % 1.0;
+          p.mesh.position.copy(samplePolyline(loadCurrentPath, p.progress));
+        }
+      });
+
+      updateProjectedLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      applyTheme();
+      updateCircuit();
+      animate();
+    };
+  </script>
+</body>
+</html>

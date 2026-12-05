@@ -1,0 +1,5480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mô Phỏng 3D Mạch BCD-to-7-Segment &amp; Hướng Dẫn K-Map | HCMUT Digital Systems</title>
+<!-- Three.js r128 & OrbitControls from cdnjs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/examples/js/controls/OrbitControls.js"></script>
+<style>
+:root {
+--bg-app: #0b1120;
+--bg-panel: #111827;
+--bg-card: #1e293b;
+--bg-card-hover: #263348;
+--border: #334155;
+--text-main: #f1f5f9;
+--text-muted: #94a3b8;
+--accent-blue: #38bdf8;
+--accent-indigo: #6366f1;
+--accent-red: #ef4444;
+--accent-amber: #f59e0b;
+--accent-green: #10b981;
+--led-on: #ff2e1f;
+--font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+--font-mono: 'JetBrains Mono', 'Fira Code', Consolas, Monaco, monospace;
+}
+
+
+* {
+box-sizing: border-box;
+margin: 0;
+padding: 0;
+}
+
+
+body {
+font-family: var(--font-sans);
+background-color: var(--bg-app);
+color: var(--text-main);
+line-height: 1.5;
+min-height: 100vh;
+display: flex;
+flex-direction: column;
+}
+
+
+/* Header */
+header {
+background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+border-bottom: 1px solid var(--border);
+padding: 12px 20px;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+z-index: 20;
+}
+
+
+.brand {
+display: flex;
+align-items: center;
+gap: 12px;
+}
+
+
+.brand-badge {
+background: linear-gradient(135deg, #0284c7, #2563eb);
+color: #fff;
+font-weight: 800;
+font-size: 0.85rem;
+padding: 6px 10px;
+border-radius: 8px;
+letter-spacing: 0.5px;
+box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+}
+
+
+.brand h1 {
+font-size: 1.08rem;
+font-weight: 700;
+color: #f8fafc;
+}
+
+
+.brand p {
+font-size: 0.78rem;
+color: var(--text-muted);
+}
+
+
+.header-controls {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 10px;
+}
+
+
+/* Mode Switcher */
+.mode-switch {
+display: flex;
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 3px;
+}
+
+
+.mode-btn {
+border: none;
+background: transparent;
+color: var(--text-muted);
+padding: 6px 12px;
+border-radius: 7px;
+font-size: 0.8rem;
+font-weight: 700;
+cursor: pointer;
+transition: all 0.2s ease;
+}
+
+
+.mode-btn.active-ca {
+background: #dc2626;
+color: #fff;
+box-shadow: 0 2px 8px rgba(220, 38, 38, 0.4);
+}
+
+
+.mode-btn.active-cc {
+background: #0284c7;
+color: #fff;
+box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+}
+
+
+.btn-ic-toggle {
+background: linear-gradient(135deg, #4f46e5, #6366f1);
+color: #fff;
+border: none;
+padding: 8px 14px;
+border-radius: 9px;
+font-size: 0.82rem;
+font-weight: 700;
+cursor: pointer;
+display: flex;
+align-items: center;
+gap: 6px;
+box-shadow: 0 2px 10px rgba(99, 102, 241, 0.35);
+transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+
+.btn-ic-toggle:hover {
+filter: brightness(1.1);
+transform: translateY(-1px);
+}
+
+
+/* Main 2-Column Workspace */
+.workspace {
+display: grid;
+grid-template-columns: 1.1fr 1fr;
+flex: 1;
+min-height: calc(100vh - 64px);
+}
+
+
+@media (max-width: 1120px) {
+.workspace {
+grid-template-columns: 1fr;
+}
+.left-pane {
+min-height: 520px;
+}
+}
+
+
+/* Left Pane: 3D Scene, IC 7447 Schematic & Zero Suppression */
+.left-pane {
+position: relative;
+background: radial-gradient(circle at center, #162033 0%, #090d16 100%);
+border-right: 1px solid var(--border);
+display: flex;
+flex-direction: column;
+overflow: hidden;
+}
+
+
+.view-tabs {
+display: flex;
+flex-wrap: wrap;
+background: rgba(15, 23, 42, 0.92);
+border-bottom: 1px solid var(--border);
+padding: 8px 14px;
+gap: 8px;
+z-index: 10;
+}
+
+
+.view-tab {
+background: var(--bg-card);
+color: var(--text-muted);
+border: 1px solid var(--border);
+padding: 6px 12px;
+border-radius: 8px;
+font-size: 0.8rem;
+font-weight: 600;
+cursor: pointer;
+transition: all 0.2s;
+}
+
+
+.view-tab.active {
+background: #1d4ed8;
+color: #fff;
+border-color: #3b82f6;
+}
+
+
+#three-container {
+position: relative;
+flex: 1;
+width: 100%;
+height: 100%;
+min-height: 480px;
+}
+
+
+#three-canvas {
+display: block;
+width: 100%;
+height: 100%;
+outline: none;
+}
+
+
+/* HUD Overlays on 3D Canvas */
+.hud-top-left {
+position: absolute;
+top: 14px;
+left: 14px;
+background: rgba(15, 23, 42, 0.85);
+backdrop-filter: blur(8px);
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 10px 14px;
+max-width: 340px;
+pointer-events: auto;
+font-size: 0.8rem;
+}
+
+
+.hud-title {
+font-weight: 700;
+color: var(--accent-blue);
+margin-bottom: 4px;
+display: flex;
+align-items: center;
+gap: 6px;
+}
+
+
+.hud-flow-text {
+color: #e2e8f0;
+font-size: 0.78rem;
+line-height: 1.4;
+}
+
+
+.cam-presets {
+display: flex;
+gap: 6px;
+margin-top: 8px;
+}
+
+
+.cam-btn {
+background: #1e293b;
+color: #cbd5e1;
+border: 1px solid #475569;
+border-radius: 6px;
+padding: 4px 8px;
+font-size: 0.72rem;
+cursor: pointer;
+}
+
+
+.cam-btn:hover {
+background: #334155;
+color: #fff;
+}
+
+
+.hud-bottom-left {
+position: absolute;
+bottom: 14px;
+left: 14px;
+right: 14px;
+display: flex;
+flex-wrap: wrap;
+justify-content: space-between;
+align-items: center;
+gap: 8px;
+background: rgba(15, 23, 42, 0.82);
+backdrop-filter: blur(6px);
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 8px 14px;
+font-size: 0.75rem;
+color: var(--text-muted);
+pointer-events: none;
+}
+
+
+.legend-items {
+display: flex;
+flex-wrap: wrap;
+gap: 12px;
+align-items: center;
+}
+
+
+.legend-dot {
+display: inline-block;
+width: 10px;
+height: 10px;
+border-radius: 50%;
+margin-right: 4px;
+}
+
+
+/* Inside 7447 Schematic Panel & Zero Suppression Panel */
+.left-subpanel {
+display: none;
+flex: 1;
+flex-direction: column;
+background: #0d1322;
+overflow-y: auto;
+padding: 16px;
+gap: 12px;
+}
+
+
+.left-subpanel.active {
+display: flex;
+}
+
+
+.ic-toolbar {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 10px;
+background: var(--bg-card);
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 10px 14px;
+}
+
+
+.ic-disclaimer {
+background: rgba(245, 158, 11, 0.12);
+border: 1px solid rgba(245, 158, 11, 0.4);
+color: #fcd34d;
+padding: 8px 12px;
+border-radius: 8px;
+font-size: 0.78rem;
+}
+
+
+.ic-warning-cc {
+background: rgba(239, 68, 68, 0.15);
+border: 1px solid #ef4444;
+color: #fecaca;
+padding: 10px 14px;
+border-radius: 8px;
+font-size: 0.82rem;
+display: none;
+align-items: center;
+justify-content: space-between;
+gap: 10px;
+flex-wrap: wrap;
+}
+
+
+.ic-warning-cc.visible {
+display: flex;
+}
+
+
+.svg-wrapper {
+background: #090e1a;
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 10px;
+overflow-x: auto;
+display: flex;
+justify-content: center;
+}
+
+
+/* Zero Suppression 4-Digit Cascade Grid */
+.zs-digits-grid {
+display: grid;
+grid-template-columns: repeat(4, 1fr);
+gap: 10px;
+}
+
+
+@media (max-width: 680px) {
+.zs-digits-grid {
+grid-template-columns: repeat(2, 1fr);
+}
+}
+
+
+.zs-stage-card {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 10px;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 8px;
+}
+
+
+.zs-stage-card.blanked {
+border-color: #64748b;
+opacity: 0.85;
+}
+
+
+.zs-digit-input {
+width: 68px;
+text-align: center;
+font-family: var(--font-mono);
+font-weight: 700;
+font-size: 0.92rem;
+padding: 4px 6px;
+background: #1e293b;
+color: #f8fafc;
+border: 1px solid #475569;
+border-radius: 6px;
+}
+
+
+.zs-pin-badges {
+display: flex;
+gap: 6px;
+font-family: var(--font-mono);
+font-size: 0.72rem;
+}
+
+
+.zs-badge {
+padding: 2px 6px;
+border-radius: 5px;
+background: #1e293b;
+border: 1px solid #334155;
+}
+
+
+.zs-badge.low {
+color: #38bdf8;
+border-color: #38bdf8;
+}
+
+
+.zs-badge.high {
+color: #ef4444;
+border-color: #ef4444;
+}
+
+
+/* Right Pane: Controls, K-Map, Explanation */
+.right-pane {
+background: var(--bg-panel);
+padding: 16px;
+overflow-y: auto;
+max-height: calc(100vh - 64px);
+display: flex;
+flex-direction: column;
+gap: 16px;
+}
+
+
+@media (max-width: 1120px) {
+.right-pane {
+max-height: none;
+}
+}
+
+
+.card {
+background: var(--bg-card);
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 16px;
+box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+
+.card-header {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+margin-bottom: 12px;
+padding-bottom: 8px;
+border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+
+.card-title {
+font-size: 0.95rem;
+font-weight: 700;
+color: #f8fafc;
+display: flex;
+align-items: center;
+gap: 8px;
+}
+
+
+/* Bit Toggle Switches */
+.switches-grid {
+display: grid;
+grid-template-columns: repeat(5, 1fr);
+gap: 8px;
+margin-bottom: 12px;
+}
+
+
+.bit-box {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 8px 6px;
+text-align: center;
+cursor: pointer;
+user-select: none;
+transition: all 0.15s ease;
+}
+
+
+.bit-box.on {
+border-color: var(--accent-red);
+background: rgba(239, 68, 68, 0.14);
+box-shadow: 0 0 12px rgba(239, 68, 68, 0.2);
+}
+
+
+.bit-label {
+font-size: 0.78rem;
+font-weight: 700;
+color: var(--text-muted);
+}
+
+
+.bit-weight {
+font-size: 0.68rem;
+color: #64748b;
+margin-bottom: 4px;
+}
+
+
+.bit-val {
+font-family: var(--font-mono);
+font-size: 1.25rem;
+font-weight: 800;
+color: #64748b;
+}
+
+
+.bit-box.on .bit-val {
+color: #ff4d4d;
+}
+
+
+.input-row {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 10px;
+margin-bottom: 10px;
+}
+
+
+.bin-input-group {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+
+
+.bin-input {
+font-family: var(--font-mono);
+font-size: 1rem;
+font-weight: 700;
+letter-spacing: 3px;
+width: 96px;
+padding: 6px 10px;
+border-radius: 8px;
+border: 1px solid var(--border);
+background: #0f172a;
+color: #f8fafc;
+text-align: center;
+}
+
+
+.bin-input:focus {
+outline: none;
+border-color: var(--accent-blue);
+}
+
+
+.bin-input.invalid {
+border-color: var(--accent-red);
+background: rgba(239, 68, 68, 0.15);
+}
+
+
+.readout-pills {
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin-left: auto;
+}
+
+
+.pill {
+background: #0f172a;
+border: 1px solid var(--border);
+padding: 5px 10px;
+border-radius: 8px;
+font-size: 0.82rem;
+font-weight: 600;
+}
+
+
+.pill span {
+font-family: var(--font-mono);
+color: var(--accent-blue);
+font-weight: 800;
+}
+
+
+.validation-msg {
+font-size: 0.76rem;
+color: var(--accent-red);
+min-height: 18px;
+margin-bottom: 6px;
+}
+
+
+/* Invalid BCD (10-15) Alert Box */
+.dontcare-alert {
+display: none;
+background: rgba(245, 158, 11, 0.14);
+border: 1px solid var(--accent-amber);
+border-radius: 10px;
+padding: 10px 12px;
+margin-top: 8px;
+font-size: 0.8rem;
+}
+
+
+.dontcare-alert.visible {
+display: block;
+}
+
+
+.dontcare-title {
+font-weight: 700;
+color: #fbbf24;
+margin-bottom: 6px;
+}
+
+
+.radio-options {
+display: flex;
+flex-direction: column;
+gap: 4px;
+color: #e2e8f0;
+}
+
+
+.radio-options label {
+display: flex;
+align-items: center;
+gap: 6px;
+cursor: pointer;
+font-size: 0.78rem;
+}
+
+
+/* 7447 Control Pins Bar */
+.ctrl-pins-bar {
+margin-top: 10px;
+padding-top: 10px;
+border-top: 1px dashed var(--border);
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+font-size: 0.78rem;
+}
+
+
+.pin-chip {
+background: #0f172a;
+border: 1px solid var(--border);
+color: #cbd5e1;
+padding: 4px 9px;
+border-radius: 6px;
+font-family: var(--font-mono);
+font-size: 0.75rem;
+cursor: pointer;
+}
+
+
+.pin-chip.active-low-triggered {
+background: rgba(239, 68, 68, 0.2);
+border-color: var(--accent-red);
+color: #fca5a5;
+font-weight: 700;
+}
+
+
+/* K-Map Section */
+.kmap-top-controls {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+margin-bottom: 12px;
+}
+
+
+.seg-selector {
+display: flex;
+flex-wrap: wrap;
+gap: 5px;
+}
+
+
+.seg-btn {
+width: 32px;
+height: 30px;
+border-radius: 7px;
+border: 1px solid var(--border);
+background: #0f172a;
+color: var(--text-muted);
+font-family: var(--font-mono);
+font-weight: 700;
+font-size: 0.86rem;
+cursor: pointer;
+transition: all 0.15s;
+}
+
+
+.seg-btn.active {
+background: #2563eb;
+color: #fff;
+border-color: #60a5fa;
+}
+
+
+.seg-btn.lit {
+box-shadow: inset 0 -3px 0 var(--accent-red);
+}
+
+
+.polarity-switch {
+display: flex;
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 8px;
+padding: 2px;
+}
+
+
+.pol-btn {
+border: none;
+background: transparent;
+color: var(--text-muted);
+padding: 4px 9px;
+border-radius: 6px;
+font-size: 0.74rem;
+font-weight: 700;
+cursor: pointer;
+}
+
+
+.pol-btn.active {
+background: #0284c7;
+color: #fff;
+}
+
+
+.kmap-actions {
+display: flex;
+flex-wrap: wrap;
+gap: 6px;
+}
+
+
+.btn-small {
+background: #0f172a;
+border: 1px solid var(--border);
+color: #cbd5e1;
+padding: 4px 10px;
+border-radius: 7px;
+font-size: 0.75rem;
+cursor: pointer;
+transition: all 0.15s;
+}
+
+
+.btn-small:hover {
+background: #334155;
+color: #fff;
+}
+
+
+.btn-small.active-guide {
+background: rgba(16, 185, 129, 0.2);
+border-color: #10b981;
+color: #6ee7b7;
+font-weight: 700;
+}
+
+
+.kmap-single-view {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 16px;
+}
+
+
+.kmap-grid-wrapper {
+position: relative;
+display: inline-block;
+background: #0f172a;
+padding: 12px;
+border-radius: 10px;
+border: 1px solid var(--border);
+}
+
+
+.kmap-table {
+border-collapse: collapse;
+font-family: var(--font-mono);
+position: relative;
+z-index: 2;
+}
+
+
+.kmap-table th, .kmap-table td {
+width: 44px;
+height: 40px;
+text-align: center;
+border: 1px solid #334155;
+position: relative;
+}
+
+
+.kmap-table th {
+font-size: 0.74rem;
+color: var(--accent-blue);
+background: rgba(30, 41, 59, 0.6);
+font-weight: 700;
+}
+
+
+.kmap-table th.corner {
+font-size: 0.68rem;
+color: var(--text-muted);
+}
+
+
+.kmap-cell {
+font-size: 0.95rem;
+font-weight: 700;
+color: #94a3b8;
+}
+
+
+.kmap-cell.val-1 {
+color: #f8fafc;
+}
+
+
+.kmap-cell.val-x {
+color: #fbbf24;
+}
+
+
+.kmap-cell.current-cell {
+background: rgba(56, 189, 248, 0.25);
+outline: 2px solid #38bdf8;
+outline-offset: -2px;
+}
+
+
+.minterm-idx {
+position: absolute;
+bottom: 2px;
+right: 3px;
+font-size: 0.56rem;
+color: #475569;
+font-weight: 400;
+}
+
+
+.kmap-svg-overlay {
+position: absolute;
+top: 12px;
+left: 12px;
+pointer-events: none;
+z-index: 3;
+}
+
+
+.boolean-box {
+flex: 1;
+min-width: 210px;
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 12px;
+}
+
+
+.bool-expr {
+font-family: var(--font-mono);
+font-size: 1rem;
+font-weight: 700;
+color: #38bdf8;
+margin: 6px 0;
+word-break: break-word;
+}
+
+
+.verified-badge {
+display: inline-flex;
+align-items: center;
+gap: 4px;
+font-size: 0.72rem;
+color: var(--accent-green);
+background: rgba(16, 185, 129, 0.12);
+border: 1px solid rgba(16, 185, 129, 0.35);
+padding: 2px 8px;
+border-radius: 999px;
+margin-bottom: 8px;
+}
+
+
+.implicant-tags {
+display: flex;
+flex-wrap: wrap;
+gap: 6px;
+margin-top: 6px;
+}
+
+
+.imp-tag {
+font-family: var(--font-mono);
+font-size: 0.76rem;
+font-weight: 700;
+padding: 2px 8px;
+border-radius: 6px;
+border: 1px solid;
+}
+
+
+/* Step-by-Step K-Map Derivation Drawer */
+.kmap-guide-box {
+margin-top: 14px;
+background: #0f172a;
+border: 1px solid #334155;
+border-radius: 10px;
+padding: 12px;
+display: block;
+}
+
+
+.guide-steps-nav {
+display: grid;
+grid-template-columns: repeat(4, 1fr);
+gap: 6px;
+margin-bottom: 12px;
+}
+
+
+@media (max-width: 600px) {
+.guide-steps-nav {
+grid-template-columns: repeat(2, 1fr);
+}
+}
+
+
+.guide-step-btn {
+background: #1e293b;
+border: 1px solid #334155;
+color: #94a3b8;
+padding: 6px 8px;
+border-radius: 7px;
+font-size: 0.74rem;
+font-weight: 700;
+cursor: pointer;
+text-align: center;
+transition: all 0.15s;
+}
+
+
+.guide-step-btn.active {
+background: #0284c7;
+border-color: #38bdf8;
+color: #fff;
+}
+
+
+.guide-content {
+font-size: 0.81rem;
+color: #cbd5e1;
+line-height: 1.5;
+}
+
+
+.mini-tt-wrapper {
+overflow-x: auto;
+margin-top: 8px;
+}
+
+
+.mini-tt {
+width: 100%;
+border-collapse: collapse;
+font-family: var(--font-mono);
+font-size: 0.74rem;
+text-align: center;
+}
+
+
+.mini-tt th, .mini-tt td {
+border: 1px solid #334155;
+padding: 3px 5px;
+}
+
+
+.mini-tt th {
+background: #1e293b;
+color: #94a3b8;
+}
+
+
+.mini-tt th.target-col {
+background: #1d4ed8;
+color: #fff;
+}
+
+
+.mini-tt td.target-col {
+background: rgba(37, 99, 235, 0.22);
+color: #f8fafc;
+font-weight: 800;
+}
+
+
+.mini-tt tr.active-row {
+outline: 2px solid #38bdf8;
+background: rgba(56, 189, 248, 0.12);
+}
+
+
+.shortcut-grid {
+display: grid;
+grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+gap: 6px;
+margin-top: 8px;
+}
+
+
+.shortcut-item {
+background: #1e293b;
+border: 1px solid #334155;
+border-radius: 7px;
+padding: 6px 8px;
+font-size: 0.76rem;
+}
+
+
+.shortcut-item.selected {
+border-color: #38bdf8;
+background: rgba(56, 189, 248, 0.12);
+}
+
+
+/* All 7 K-Maps Grid */
+.kmap-all-grid {
+display: none;
+grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+gap: 12px;
+}
+
+
+.kmap-all-grid.visible {
+display: grid;
+}
+
+
+.mini-kmap-card {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 9px;
+padding: 8px;
+cursor: pointer;
+}
+
+
+.mini-kmap-card:hover {
+border-color: var(--accent-blue);
+}
+
+
+/* Student Explanation Card */
+.explain-list {
+display: flex;
+flex-direction: column;
+gap: 10px;
+font-size: 0.84rem;
+}
+
+
+.explain-step {
+background: #0f172a;
+border-left: 3px solid var(--accent-blue);
+padding: 8px 12px;
+border-radius: 0 8px 8px 0;
+}
+
+
+.explain-step.trap {
+border-left-color: var(--accent-amber);
+background: rgba(245, 158, 11, 0.08);
+}
+
+
+.explain-step strong {
+color: #f8fafc;
+display: block;
+margin-bottom: 2px;
+font-size: 0.82rem;
+}
+
+
+.explain-step p {
+color: #cbd5e1;
+font-size: 0.81rem;
+}
+
+
+/* Quick Test Cases Section */
+.testcase-list {
+display: flex;
+flex-direction: column;
+gap: 6px;
+}
+
+
+.testcase-item {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 8px;
+padding: 7px 10px;
+font-size: 0.8rem;
+}
+
+
+.testcase-code {
+font-family: var(--font-mono);
+font-weight: 700;
+color: var(--accent-amber);
+}
+
+
+.btn-run-test {
+background: #1e293b;
+border: 1px solid #475569;
+color: #f8fafc;
+padding: 4px 10px;
+border-radius: 6px;
+font-size: 0.74rem;
+font-weight: 600;
+cursor: pointer;
+white-space: nowrap;
+}
+
+
+.btn-run-test:hover {
+background: #2563eb;
+border-color: #3b82f6;
+}
+</style>
+</head>
+<body>
+
+
+<!-- TOP HEADER -->
+<header>
+<div class="brand">
+<div class="brand-badge">HCMUT • CSE</div>
+<div>
+<h1>Mô Phỏng 3D Mạch Giải Mã BCD-to-7-Segment</h1>
+<p>Môn Digital Systems • Từ mã nhị phân 4-bit, K-map đến IC 7447 &amp; LED 7 đoạn</p>
+</div>
+</div>
+
+
+<div class="header-controls">
+<!-- Common Anode / Common Cathode Switch -->
+<div class="mode-switch" title="Chuyển đổi cấu hình chân chung của LED 7 đoạn">
+<button id="btn-mode-ca" class="mode-btn active-ca" onclick="setDisplayMode('CA')">
+COMMON ANODE (7447)
+</button>
+<button id="btn-mode-cc" class="mode-btn" onclick="setDisplayMode('CC')">
+COMMON CATHODE
+</button>
+</div>
+
+
+<!-- Button to inspect inside IC 7447 -->
+<button id="btn-open-ic" class="btn-ic-toggle" onclick="toggleLeftView()">
+<span>🔬</span>
+<span id="btn-open-ic-text">Xem bên trong 7447</span>
+</button>
+</div>
+</header>
+
+
+<!-- MAIN 2-COLUMN WORKSPACE -->
+<main class="workspace">
+
+
+<!-- LEFT PANE: 3D VIEWPORT, INSIDE IC 7447 SCHEMATIC & ZERO SUPPRESSION -->
+<section class="left-pane">
+<div class="view-tabs">
+<button id="tab-3d" class="view-tab active" onclick="switchLeftTab('3d')">
+🧊 Cảnh 3D Mạch &amp; LED 7 Đoạn
+</button>
+<button id="tab-ic" class="view-tab" onclick="switchLeftTab('ic')">
+🔌 Bên Trong IC 7447 / 7448
+</button>
+<button id="tab-zs" class="view-tab" onclick="switchLeftTab('zs')">
+🔗 Ghép Tầng 7447 (Zero Suppression)
+</button>
+</div>
+
+
+<!-- TAB 1: 3D CANVAS CONTAINER -->
+<div id="three-container">
+<canvas id="three-canvas"></canvas>
+
+
+<div class="hud-top-left">
+<div class="hud-title" id="hud-mode-title">⚡ Chế độ: COMMON ANODE (Active-LOW)</div>
+<div class="hud-flow-text" id="hud-flow-desc">
+Anode chung nối <b>+5V (VCC)</b>. IC 7447 kéo chân output xuống <b>LOW (0V)</b> để hút dòng (sink) làm LED sáng.
+</div>
+<div class="cam-presets">
+<button class="cam-btn" onclick="setCameraPreset('front')">Chính diện</button>
+<button class="cam-btn" onclick="setCameraPreset('iso')">Góc nghiêng 3D</button>
+<button class="cam-btn" onclick="setCameraPreset('circuit')">Góc mạch &amp; IC</button>
+</div>
+</div>
+
+
+<div class="hud-bottom-left">
+<div class="legend-items">
+<span><i class="legend-dot" style="background:#ef4444; box-shadow:0 0 6px #ef4444;"></i>HIGH (+5V / Logic 1)</span>
+<span><i class="legend-dot" style="background:#38bdf8; box-shadow:0 0 6px #38bdf8;"></i>LOW (0V / Logic 0)</span>
+<span><i class="legend-dot" style="background:#fbbf24; box-shadow:0 0 6px #fbbf24;"></i>Hạt dòng điện (I)</span>
+</div>
+<div>Chuột trái: Xoay • Cuộn: Zoom • Chuột phải: Kéo</div>
+</div>
+</div>
+
+
+<!-- TAB 2: INSIDE IC 7447 / 7448 PANEL -->
+<div id="ic-panel" class="left-subpanel">
+<div class="ic-toolbar">
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+<strong style="font-size:0.85rem; color:#f8fafc;">Chọn IC hiển thị:</strong>
+<button id="btn-ic-7447" class="btn-small" style="background:#2563eb; color:#fff; border-color:#60a5fa;" onclick="setIcType('7447')">
+IC 7447 (Active-LOW, Open-Collector)
+</button>
+<button id="btn-ic-7448" class="btn-small" onclick="setIcType('7448')">
+IC 7448 (Active-HIGH, Pull-up)
+</button>
+</div>
+<div style="font-size:0.78rem; color:var(--text-muted);">
+Đang soi mạch cổng logic của đoạn: <strong id="ic-selected-seg-label" style="color:#38bdf8; font-family:var(--font-mono);">a</strong>
+</div>
+</div>
+
+
+<div class="ic-disclaimer">
+<strong>Lưu ý học thuật:</strong> Đây là <b>sơ đồ logic tương đương minh họa</b> (Equivalent Gate-Level Diagram) giúp hiểu nguyên lý giải mã và tầng xuất tín hiệu, không phải layout bán dẫn thực tế bên trong chip.
+</div>
+
+
+<!-- Warning when Common Cathode is paired with 7447 -->
+<div id="ic-cc-warning" class="ic-warning-cc">
+<div>
+<strong>⚠️ CẢNH BÁO PHẦN CỨNG (COMMON CATHODE + IC 7447):</strong><br/>
+IC 7447 có ngõ ra <b>Active-LOW Open-Collector</b> (chỉ có thể kéo xuống GND hoặc thả nổi, không cấp nguồn +5V). Khi nối với LED <b>Common Cathode</b> (chân chung nối GND), cả 2 đầu LED đều không có áp dương → màn hình tối hoặc sáng sai hoàn toàn! Hãy dùng <b>IC 7448 (Active-HIGH)</b>.
+</div>
+<button class="btn-small" style="background:#dc2626; color:#fff; border:none; font-weight:700;" onclick="setIcType('7448')">
+Xem sơ đồ IC 7448 →
+</button>
+</div>
+
+
+<div class="svg-wrapper">
+<svg id="ic-schematic-svg" width="760" height="500" viewBox="0 0 760 500" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+</div>
+
+
+<!-- TAB 3: MULTI-DIGIT 7447 ZERO SUPPRESSION CASCADE (LEADING & TRAILING) -->
+<div id="zs-panel" class="left-subpanel">
+<div class="ic-toolbar">
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+<strong style="font-size:0.85rem; color:#f8fafc;">Chế độ xóa số 0 vô nghĩa:</strong>
+<button id="btn-zs-leading" class="btn-small" style="background:#2563eb; color:#fff; border-color:#60a5fa;" onclick="setZsMode('leading')">
+Leading Zero Suppression (VD: 0039 → 39)
+</button>
+<button id="btn-zs-trailing" class="btn-small" onclick="setZsMode('trailing')">
+Trailing Zero Suppression (VD: 57.00 → 57.)
+</button>
+</div>
+</div>
+
+
+<div class="ic-disclaimer" id="zs-desc-box">
+<strong>Nguyên lý Leading Zero Suppression:</strong> Nối chân <code>RBI' = 0</code> (GND) cho IC 7447 ngoài cùng bên trái (hàng nghìn), và nối dây <code>BI'/RBO'</code> của tầng trước sang <code>RBI'</code> của tầng kế tiếp từ trái sang phải. Khi một tầng nhận <code>ABCD = 0000</code> và <code>RBI' = 0</code>, nó sẽ <b>tắt (Blanked)</b> và xuất <code>RBO' = 0</code> để tiếp tục tắt số 0 kế tiếp cho tới khi gặp chữ số khác 0 đầu tiên!
+</div>
+
+
+<!-- 4 Cascaded 7447 Stages -->
+<div class="zs-digits-grid" id="zs-digits-grid"></div>
+
+
+<div class="svg-wrapper">
+<svg id="zs-cascade-svg" width="760" height="250" viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+</div>
+</section>
+
+
+<!-- RIGHT PANE: CONTROLS, K-MAP & FIRST-YEAR EXPLANATION -->
+<aside class="right-pane">
+
+
+<!-- 1. INPUT SECTION -->
+<div class="card">
+<div class="card-header">
+<div class="card-title">🎛️ 1. Ngõ Vào Nhị Phân 4-Bit (BCD Input)</div>
+<button class="btn-small" onclick="resetInputs()">Reset (0000)</button>
+</div>
+
+
+<!-- 4 Bit Switches + DP -->
+<div class="switches-grid">
+<div class="bit-box" id="sw-A" onclick="toggleBit('A')">
+<div class="bit-label">Bit A</div>
+<div class="bit-weight">MSB (2³=8)</div>
+<div class="bit-val" id="val-A">0</div>
+</div>
+<div class="bit-box" id="sw-B" onclick="toggleBit('B')">
+<div class="bit-label">Bit B</div>
+<div class="bit-weight">2² = 4</div>
+<div class="bit-val" id="val-B">0</div>
+</div>
+<div class="bit-box" id="sw-C" onclick="toggleBit('C')">
+<div class="bit-label">Bit C</div>
+<div class="bit-weight">2¹ = 2</div>
+<div class="bit-val" id="val-C">0</div>
+</div>
+<div class="bit-box" id="sw-D" onclick="toggleBit('D')">
+<div class="bit-label">Bit D</div>
+<div class="bit-weight">LSB (2⁰=1)</div>
+<div class="bit-val" id="val-D">0</div>
+</div>
+<div class="bit-box" id="sw-DP" onclick="toggleDP()">
+<div class="bit-label">DP</div>
+<div class="bit-weight">Decimal Pt</div>
+<div class="bit-val" id="val-DP">0</div>
+</div>
+</div>
+
+
+<!-- Direct 4-bit string input & Readouts -->
+<div class="input-row">
+<div class="bin-input-group">
+<label for="bin-text-input" style="font-size:0.8rem; color:var(--text-muted);">Nhập chuỗi 4 bit:</label>
+<input type="text" id="bin-text-input" class="bin-input" maxlength="4" value="0000" oninput="handleTextInput(this.value)" />
+</div>
+
+
+<div class="readout-pills">
+<div class="pill">BCD: <span id="readout-bcd">0000</span></div>
+<div class="pill">Decimal: <span id="readout-dec">0</span></div>
+</div>
+</div>
+<div class="validation-msg" id="input-error-msg"></div>
+
+
+<!-- Don't Care / Invalid BCD (10-15) Alert -->
+<div class="dontcare-alert" id="dontcare-alert">
+<div class="dontcare-title">⚠️ Don't care (X) / Không hợp lệ trong BCD (giá trị 10–15)</div>
+<div class="radio-options">
+<label>
+<input type="radio" name="invalidMode" value="blank" checked onchange="setInvalidMode('blank')" />
+(a) Tắt toàn bộ 7 đoạn (Blank — chuẩn thiết kế K-map Don't care)
+</label>
+<label>
+<input type="radio" name="invalidMode" value="7447" onchange="setInvalidMode('7447')" />
+(b) Hiển thị ký tự đặc biệt thực tế của IC 7447 (10–14 có ký hiệu riêng, 15 tắt)
+</label>
+</div>
+</div>
+
+
+<!-- 7447 Control Pins (Active-LOW) -->
+<div class="ctrl-pins-bar">
+<span style="color:var(--text-muted); font-weight:600;">Chân điều khiển 7447 (Active-LOW):</span>
+<div style="display:flex; gap:6px; flex-wrap:wrap;">
+<button id="pin-lt" class="pin-chip" onclick="toggleCtrlPin('LT')" title="Lamp Test (Active-LOW): Kéo xuống 0 để thử sáng toàn bộ LED">
+LT' = 1
+</button>
+<button id="pin-rbi" class="pin-chip" onclick="toggleCtrlPin('RBI')" title="Ripple Blanking Input (Active-LOW): Kéo xuống 0 để xóa số 0 vô nghĩa">
+RBI' = 1
+</button>
+<button id="pin-bi" class="pin-chip" onclick="toggleCtrlPin('BI')" title="Blanking Input (Active-LOW): Kéo xuống 0 để tắt toàn bộ màn hình">
+BI'/RBO' = 1
+</button>
+</div>
+</div>
+</div>
+
+
+<!-- 2. K-MAP & STEP-BY-STEP DERIVATION SECTION -->
+<div class="card">
+<div class="card-header">
+<div class="card-title">🗺️ 2. Bảng K-Map 4 Biến &amp; Cách Vẽ Từng Bước</div>
+<div class="kmap-actions">
+<button class="btn-small active-guide" id="btn-toggle-guide" onclick="toggleKmapGuide()">📖 Hướng dẫn vẽ</button>
+<button class="btn-small" id="btn-toggle-all-kmap" onclick="toggleAllKmaps()">Xem cả 7 K-map</button>
+<button class="btn-small" id="btn-toggle-kmap-vis" onclick="toggleKmapVisibility()">Ẩn K-map</button>
+</div>
+</div>
+
+
+<div id="kmap-body">
+<!-- Segment Selector Tabs + Active-HIGH / Active-LOW K-map Toggle -->
+<div class="kmap-top-controls">
+<div class="seg-selector" id="seg-selector"></div>
+
+
+<div class="polarity-switch" title="Chọn gom nhóm theo số 1 (Active-HIGH) hoặc gom theo số 0 (Active-LOW 7447)">
+<button id="pol-high" class="pol-btn active" onclick="setKmapPolarity('HIGH')">Gom 1 (Active-HIGH)</button>
+<button id="pol-low" class="pol-btn" onclick="setKmapPolarity('LOW')">Gom 0 (7447 LOW)</button>
+</div>
+</div>
+
+
+<!-- Single Segment Detailed K-Map + Boolean SOP -->
+<div class="kmap-single-view" id="kmap-single-view">
+<div class="kmap-grid-wrapper" id="kmap-grid-wrapper">
+<table class="kmap-table" id="kmap-table"></table>
+<svg class="kmap-svg-overlay" id="kmap-overlay-svg" width="220" height="200"></svg>
+</div>
+
+
+<div class="boolean-box">
+<div style="font-size:0.76rem; color:var(--text-muted);" id="bool-box-subtitle">Biểu thức rút gọn tối tiểu (SOP — Active-HIGH):</div>
+<div class="bool-expr" id="bool-expr-display">a = A + C + BD + B'D'</div>
+<div class="verified-badge" id="verified-badge">✓ Khớp 100% bảng sự thật (0–9)</div>
+<div style="font-size:0.75rem; color:var(--text-muted);">Các vòng nhóm (Prime Implicants):</div>
+<div class="implicant-tags" id="implicant-tags"></div>
+</div>
+</div>
+
+
+<!-- Interactive 4-Step Guide: How to draw K-map for each segment -->
+<div class="kmap-guide-box" id="kmap-guide-box">
+<div class="guide-steps-nav">
+<button class="guide-step-btn active" id="gstep-1" onclick="setGuideStep(1)">Bước 1: Bảng chân trị</button>
+<button class="guide-step-btn" id="gstep-2" onclick="setGuideStep(2)">Bước 2: Đổ lưới Gray</button>
+<button class="guide-step-btn" id="gstep-3" onclick="setGuideStep(3)">Bước 3: Khoanh nhóm</button>
+<button class="guide-step-btn" id="gstep-4" onclick="setGuideStep(4)">Bước 4: Mẹo thi HCMUT</button>
+</div>
+<div class="guide-content" id="guide-content"></div>
+</div>
+
+
+<!-- All 7 K-Maps Overview Grid -->
+<div class="kmap-all-grid" id="kmap-all-grid"></div>
+</div>
+</div>
+
+
+<!-- 3. FIRST-YEAR STUDENT EXPLANATION ("ĐANG XẢY RA GÌ?") -->
+<div class="card">
+<div class="card-header">
+<div class="card-title">💡 3. Đang xảy ra gì? (Giải thích cho SV Năm 1)</div>
+</div>
+<div class="explain-list" id="explain-container"></div>
+</div>
+
+
+<!-- 4. QUICK VERIFICATION TEST CASES -->
+<div class="card">
+<div class="card-header">
+<div class="card-title">✅ 4. Cách kiểm tra nhanh (5 Test Cases chuẩn)</div>
+</div>
+<div class="testcase-list">
+<div class="testcase-item">
+<div><span class="testcase-code">0101</span> → Số <b>5</b> (đoạn <code>a, c, d, f, g</code> sáng)</div>
+<button class="btn-run-test" onclick="applyTestCase('0101', 'CA', 'blank')">Chạy thử</button>
+</div>
+<div class="testcase-item">
+<div><span class="testcase-code">1000</span> → Số <b>8</b> (cả 7 đoạn <code>a–g</code> đều sáng)</div>
+<button class="btn-run-test" onclick="applyTestCase('1000', 'CA', 'blank')">Chạy thử</button>
+</div>
+<div class="testcase-item">
+<div><span class="testcase-code">0000</span> → Số <b>0</b> (<code>a–f</code> sáng, riêng <code>g</code> tắt)</div>
+<button class="btn-run-test" onclick="applyTestCase('0000', 'CA', 'blank')">Chạy thử</button>
+</div>
+<div class="testcase-item">
+<div><span class="testcase-code">1010</span> → Giá trị <b>10</b> (Không hợp lệ trong BCD / Don't care)</div>
+<button class="btn-run-test" onclick="applyTestCase('1010', 'CA', 'blank')">Chạy thử</button>
+</div>
+<div class="testcase-item">
+<div><span class="testcase-code">0010</span> → Số <b>2</b> (duy nhất từ 0–9 có đoạn <code>c</code> tắt)</div>
+<button class="btn-run-test" onclick="applyTestCase('0010', 'CA', 'blank')">Chạy thử</button>
+</div>
+</div>
+</div>
+
+
+</aside>
+</main>
+
+
+<script>
+/**
+* ============================================================================
+* 1. TRUTH TABLE & QUINE-MCCLUSKEY K-MAP SOLVER (ACTIVE-HIGH & ACTIVE-LOW)
+* ============================================================================
+* Standard Active-High (Common Cathode) Truth Table for digits 0..9:
+* 1 = Segment ON, 0 = Segment OFF. Minterms 10..15 are Don't Care ('X').
+*/
+const SEGMENTS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+const GRAY_CODES = ['00', '01', '11', '10'];
+const GRAY_VALS = [0, 1, 3, 2];
+
+
+const TRUTH_TABLE_0_TO_9 = {
+0: { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 0 },
+1: { a: 0, b: 1, c: 1, d: 0, e: 0, f: 0, g: 0 },
+2: { a: 1, b: 1, c: 0, d: 1, e: 1, f: 0, g: 1 },
+3: { a: 1, b: 1, c: 1, d: 1, e: 0, f: 0, g: 1 },
+4: { a: 0, b: 1, c: 1, d: 0, e: 0, f: 1, g: 1 },
+5: { a: 1, b: 0, c: 1, d: 1, e: 0, f: 1, g: 1 },
+6: { a: 1, b: 0, c: 1, d: 1, e: 1, f: 1, g: 1 },
+7: { a: 1, b: 1, c: 1, d: 0, e: 0, f: 0, g: 0 },
+8: { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1 },
+9: { a: 1, b: 1, c: 1, d: 1, e: 0, f: 1, g: 1 }
+};
+
+
+// Real SN7447A datasheet special patterns for invalid BCD 10..15 (1 = segment ON)
+const REAL_7447_INVALID_PATTERNS = {
+10: { a: 0, b: 0, c: 0, d: 1, e: 1, f: 0, g: 1 }, // lower 'c' hook
+11: { a: 0, b: 0, c: 1, d: 1, e: 0, f: 0, g: 1 }, // lower-right hook
+12: { a: 0, b: 1, c: 0, d: 0, e: 0, f: 1, g: 1 }, // upper 'u'
+13: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 1, g: 1 }, // 'a, d, f, g'
+14: { a: 0, b: 0, c: 0, d: 1, e: 1, f: 1, g: 1 }, // lowercase 't'
+15: { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0 } // Blank
+};
+
+
+const SEGMENT_DESCRIPTIONS = {
+a: 'Thanh ngang trên cùng (Top horizontal)',
+b: 'Thanh dọc trên bên phải (Top-right vertical)',
+c: 'Thanh dọc dưới bên phải (Bottom-right vertical)',
+d: 'Thanh ngang dưới cùng (Bottom horizontal)',
+e: 'Thanh dọc dưới bên trái (Bottom-left vertical)',
+f: 'Thanh dọc trên bên trái (Top-left vertical)',
+g: 'Thanh ngang chính giữa (Middle horizontal)'
+};
+
+
+const GROUP_COLORS = ['#ef4444', '#38bdf8', '#10b981', '#f59e0b', '#a855f7'];
+
+
+/**
+* Converts a 4-bit implicant pattern (e.g., ['1', '-', '0', '-']) into Boolean SOP term.
+*/
+function patternToTerm(pattern) {
+const vars = ['A', 'B', 'C', 'D'];
+let term = '';
+for (let i = 0; i < 4; i++) {
+if (pattern[i] === '1') term += vars[i];
+else if (pattern[i] === '0') term += vars[i] + "'";
+}
+return term || '1';
+}
+
+
+/**
+* Evaluates a single implicant pattern on a 4-bit minterm (0..15).
+*/
+function matchPattern(pattern, minterm) {
+const bits = [
+(minterm >> 3) & 1,
+(minterm >> 2) & 1,
+(minterm >> 1) & 1,
+minterm & 1
+];
+for (let i = 0; i < 4; i++) {
+if (pattern[i] !== '-' && Number(pattern[i]) !== bits[i]) return false;
+}
+return true;
+}
+
+
+/**
+* Quine-McCluskey + Exact Minimum Cover solver for 4-variable K-Map with Don't Cares (10..15).
+* targetVal = 1 for Active-HIGH (grouping 1s), targetVal = 0 for Active-LOW 7447 (grouping 0s).
+*/
+function solveKMapForSegment(seg, targetVal = 1) {
+const targets = [];
+const dontCares = [10, 11, 12, 13, 14, 15];
+for (let m = 0; m <= 9; m++) {
+if (TRUTH_TABLE_0_TO_9[m][seg] === targetVal) targets.push(m);
+}
+
+
+const allTerms = [...targets, ...dontCares];
+let groups = {};
+allTerms.forEach(m => {
+const bin = m.toString(2).padStart(4, '0');
+const onesCount = bin.split('').filter(b => b === '1').length;
+if (!groups[onesCount]) groups[onesCount] = [];
+groups[onesCount].push({ pattern: bin.split(''), minterms: [m], used: false });
+});
+
+
+const primeImplicants = [];
+while (Object.keys(groups).length > 0) {
+const nextGroups = {};
+const counts = Object.keys(groups).map(Number).sort((a, b) => a - b);
+
+
+for (let idx = 0; idx < counts.length - 1; idx++) {
+const c1 = counts[idx];
+const c2 = counts[idx + 1];
+if (c2 !== c1 + 1) continue;
+
+
+for (const item1 of groups[c1]) {
+for (const item2 of groups[c2]) {
+let diff = 0;
+let diffPos = -1;
+for (let k = 0; k < 4; k++) {
+if (item1.pattern[k] !== item2.pattern[k]) {
+diff++;
+diffPos = k;
+}
+}
+if (diff === 1) {
+item1.used = true;
+item2.used = true;
+const newPat = [...item1.pattern];
+newPat[diffPos] = '-';
+const patKey = newPat.join('');
+if (!nextGroups[c1]) nextGroups[c1] = [];
+if (!nextGroups[c1].some(x => x.pattern.join('') === patKey)) {
+nextGroups[c1].push({
+pattern: newPat,
+minterms: Array.from(new Set([...item1.minterms, ...item2.minterms])),
+used: false
+});
+}
+}
+}
+}
+}
+
+
+for (const c of counts) {
+for (const item of groups[c]) {
+if (!item.used) {
+const patKey = item.pattern.join('');
+if (!primeImplicants.some(p => p.pattern.join('') === patKey)) {
+primeImplicants.push(item);
+}
+}
+}
+}
+groups = nextGroups;
+}
+
+
+const usefulPIs = primeImplicants.filter(pi =>
+pi.minterms.some(m => targets.includes(m))
+);
+
+
+const essentialPIs = [];
+const covered = new Set();
+
+
+for (const m of targets) {
+const covering = usefulPIs.filter(pi => pi.minterms.includes(m));
+if (covering.length === 1) {
+const epi = covering[0];
+if (!essentialPIs.includes(epi)) {
+essentialPIs.push(epi);
+epi.minterms.forEach(x => { if (targets.includes(x)) covered.add(x); });
+}
+}
+}
+
+
+const remaining = targets.filter(m => !covered.has(m));
+const candidatePIs = usefulPIs.filter(pi => !essentialPIs.includes(pi));
+
+
+let bestExtra = null;
+const totalMasks = 1 << candidatePIs.length;
+for (let mask = 0; mask < totalMasks; mask++) {
+const subset = [];
+for (let i = 0; i < candidatePIs.length; i++) {
+if ((mask >> i) & 1) subset.push(candidatePIs[i]);
+}
+if (bestExtra && subset.length > bestExtra.length) continue;
+
+
+const ok = remaining.every(m => subset.some(pi => pi.minterms.includes(m)));
+if (ok) {
+const litCount = subset.reduce(
+(acc, pi) => acc + pi.pattern.filter(ch => ch !== '-').length, 0
+);
+const bestLitCount = bestExtra
+? bestExtra.reduce((acc, pi) => acc + pi.pattern.filter(ch => ch !== '-').length, 0)
+: Infinity;
+
+
+if (!bestExtra || subset.length < bestExtra.length || (subset.length === bestExtra.length && litCount < bestLitCount)) {
+bestExtra = subset;
+}
+}
+}
+
+
+const finalImplicants = [...essentialPIs, ...(bestExtra || [])];
+finalImplicants.sort((x, y) => {
+const lx = x.pattern.filter(c => c !== '-').length;
+const ly = y.pattern.filter(c => c !== '-').length;
+if (lx !== ly) return lx - ly;
+return patternToTerm(x.pattern).localeCompare(patternToTerm(y.pattern));
+});
+
+
+const formattedImplicants = finalImplicants.map((pi, index) => ({
+pattern: pi.pattern,
+term: patternToTerm(pi.pattern),
+minterms: pi.minterms,
+color: GROUP_COLORS[index % GROUP_COLORS.length]
+}));
+
+
+const verified = verifyBooleanCover(seg, formattedImplicants, targetVal);
+const lhs = targetVal === 1 ? seg : `${seg}'`;
+
+
+return {
+segment: seg,
+targetVal,
+implicants: formattedImplicants,
+expression: `${lhs} = ${formattedImplicants.map(i => i.term).join(' + ')}`,
+verified
+};
+}
+
+
+/**
+* Verifies that the computed SOP expression matches TRUTH_TABLE_0_TO_9 for all inputs 0..9.
+*/
+function verifyBooleanCover(seg, implicants, targetVal = 1) {
+for (let m = 0; m <= 9; m++) {
+const expected = TRUTH_TABLE_0_TO_9[m][seg] === targetVal ? 1 : 0;
+const actual = implicants.some(imp => matchPattern(imp.pattern, m)) ? 1 : 0;
+if (expected !== actual) return false;
+}
+return true;
+}
+
+
+// Precompute and verify both Active-HIGH and Active-LOW K-Maps for all 7 segments
+const KMAP_SOLUTIONS_HIGH = {};
+const KMAP_SOLUTIONS_LOW = {};
+SEGMENTS.forEach(seg => {
+KMAP_SOLUTIONS_HIGH[seg] = solveKMapForSegment(seg, 1);
+KMAP_SOLUTIONS_LOW[seg] = solveKMapForSegment(seg, 0);
+});
+
+
+/**
+* ============================================================================
+* 2. APPLICATION STATE & CIRCUIT EVALUATION ENGINE
+* ============================================================================
+*/
+const state = {
+A: 0, // MSB (8)
+B: 0, // 4
+C: 0, // 2
+D: 0, // LSB (1)
+DP: 0,
+mode: 'CA', // 'CA' = Common Anode, 'CC' = Common Cathode
+invalidMode: 'blank', // 'blank' (a) or '7447' (b)
+selectedSeg: 'a',
+kmapPolarity: 'HIGH', // 'HIGH' (group 1s) or 'LOW' (group 0s for 7447)
+kmapGuideOpen: true,
+guideStep: 1,
+showAllKmaps: false,
+kmapVisible: true,
+leftTab: '3d',
+icType: '7447', // '7447' (Active-LOW) or '7448' (Active-HIGH)
+ctrlPins: {
+LT: 1,
+RBI: 1,
+BI: 1
+},
+// State for Tab 3: Multi-digit 7447 Zero Suppression Cascade
+zsMode: 'leading', // 'leading' (0039 -> 39) or 'trailing' (57.00 -> 57.)
+zsDigits: ['0000', '0000', '0011', '1001'],
+zsRootRbi: 0 // RBI' = 0 tied to GND on leading/trailing end
+};
+
+
+function getCurrentKmapSolution(seg) {
+return state.kmapPolarity === 'HIGH'
+? KMAP_SOLUTIONS_HIGH[seg]
+: KMAP_SOLUTIONS_LOW[seg];
+}
+
+
+/**
+* Computes complete electrical & logical state of the decoder and 7-segment display.
+*/
+function computeCircuitState() {
+const dec = (state.A << 3) | (state.B << 2) | (state.C << 1) | state.D;
+const binStr = `
+s
+t
+a
+t
+e
+.
+A
+state.A
+{state.B}
+s
+t
+a
+t
+e
+.
+C
+state.C
+{state.D}`;
+const isValidBCD = dec <= 9;
+
+
+let logicalSegs = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0 };
+let rboOut = 1;
+let statusNote = 'Normal BCD Decode';
+
+
+if (state.ctrlPins.BI === 0) {
+statusNote = "Blanked (BI' = 0)";
+rboOut = 0;
+} else if (state.ctrlPins.LT === 0) {
+SEGMENTS.forEach(s => logicalSegs[s] = 1);
+statusNote = "Lamp Test (LT' = 0)";
+} else if (state.ctrlPins.RBI === 0 && dec === 0) {
+statusNote = "Zero Suppressed (RBI' = 0, ABCD = 0000)";
+rboOut = 0;
+} else if (isValidBCD) {
+logicalSegs = { ...TRUTH_TABLE_0_TO_9[dec] };
+} else {
+if (state.invalidMode === '7447') {
+logicalSegs = { ...REAL_7447_INVALID_PATTERNS[dec] };
+statusNote = "Invalid BCD (10–15) • 7447 Special Symbol";
+} else {
+statusNote = "Invalid BCD (10–15) • Blanked (Don't care)";
+}
+}
+
+
+const icOutputs = {};
+SEGMENTS.forEach(s => {
+icOutputs[s] = (state.icType === '7447') ? (logicalSegs[s] ? 0 : 1) : logicalSegs[s];
+});
+
+
+const physicalLit = {};
+SEGMENTS.forEach(s => {
+physicalLit[s] = state.mode === 'CA' ? (icOutputs[s] === 0) : (icOutputs[s] === 1);
+});
+
+
+return {
+dec,
+binStr,
+isValidBCD,
+logicalSegs,
+icOutputs,
+physicalLit,
+rboOut,
+statusNote
+};
+}
+
+
+/**
+* ============================================================================
+* 3. THREE.JS 3D SCENE (7-SEGMENT LED + IC + RESISTORS + CURRENT PARTICLES)
+* ============================================================================
+*/
+let scene, camera, renderer, controls;
+let isDraggingFallback = false, prevMouse = { x: 0, y: 0 };
+const segmentMeshes = {};
+const segmentGlows = {};
+const wireMeshes = {};
+const currentParticles = [];
+let commonRailMesh, commonLabelSprite, icLabelSprite;
+let displayPointLight;
+
+
+function createTextSprite(text, options = {}) {
+const {
+fontSize = 36,
+color = '#f8fafc',
+bgColor = 'rgba(15, 23, 42, 0.85)',
+borderColor = '#475569',
+width = 280,
+height = 72
+} = options;
+
+
+const canvas = document.createElement('canvas');
+canvas.width = width;
+canvas.height = height;
+const ctx = canvas.getContext('2d');
+
+
+ctx.fillStyle = bgColor;
+ctx.beginPath();
+ctx.roundRect(4, 4, width - 8, height - 8, 14);
+ctx.fill();
+
+
+if (borderColor) {
+ctx.strokeStyle = borderColor;
+ctx.lineWidth = 3;
+ctx.stroke();
+}
+
+
+ctx.fillStyle = color;
+ctx.font = `bold ${fontSize}px Consolas, monospace`;
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(text, width / 2, height / 2 + 2);
+
+
+const texture = new THREE.CanvasTexture(canvas);
+texture.needsUpdate = true;
+const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+const sprite = new THREE.Sprite(material);
+sprite.scale.set(width / 95, height / 95, 1);
+return sprite;
+}
+
+
+function createGlowTexture() {
+const canvas = document.createElement('canvas');
+canvas.width = 128;
+canvas.height = 128;
+const ctx = canvas.getContext('2d');
+const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+grad.addColorStop(0, 'rgba(255, 70, 40, 0.95)');
+grad.addColorStop(0.4, 'rgba(255, 35, 15, 0.45)');
+grad.addColorStop(1, 'rgba(255, 0, 0, 0)');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, 128, 128);
+return new THREE.CanvasTexture(canvas);
+}
+
+
+function initThreeScene() {
+const container = document.getElementById('three-container');
+const canvas = document.getElementById('three-canvas');
+
+
+scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x090d16, 0.022);
+
+
+camera = new THREE.PerspectiveCamera(
+42,
+container.clientWidth / container.clientHeight,
+0.1,
+100
+);
+camera.position.set(1.2, 2.2, 11.8);
+
+
+renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+
+if (typeof THREE.OrbitControls !== 'undefined') {
+controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(0.4, 0, 0);
+controls.minDistance = 5;
+controls.maxDistance = 24;
+} else {
+canvas.addEventListener('mousedown', e => {
+isDraggingFallback = true;
+prevMouse = { x: e.clientX, y: e.clientY };
+});
+window.addEventListener('mouseup', () => { isDraggingFallback = false; });
+window.addEventListener('mousemove', e => {
+if (!isDraggingFallback) return;
+const dx = (e.clientX - prevMouse.x) * 0.008;
+const dy = (e.clientY - prevMouse.y) * 0.008;
+scene.rotation.y += dx;
+scene.rotation.x = Math.max(-0.6, Math.min(0.6, scene.rotation.x + dy));
+prevMouse = { x: e.clientX, y: e.clientY };
+});
+}
+
+
+const ambient = new THREE.AmbientLight(0x94a3b8, 0.75);
+scene.add(ambient);
+
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+dirLight.position.set(6, 10, 8);
+scene.add(dirLight);
+
+
+const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+rimLight.position.set(-8, -4, 5);
+scene.add(rimLight);
+
+
+displayPointLight = new THREE.PointLight(0xff2e1f, 0, 8);
+displayPointLight.position.set(2.8, 0, 2.2);
+scene.add(displayPointLight);
+
+
+const gridHelper = new THREE.GridHelper(24, 24, 0x1e293b, 0x111827);
+gridHelper.rotation.x = Math.PI / 2;
+gridHelper.position.z = -1.2;
+scene.add(gridHelper);
+
+
+build3DCircuitModels();
+window.addEventListener('resize', onWindowResize);
+animate3D();
+}
+
+
+function build3DCircuitModels() {
+const glowTex = createGlowTexture();
+const dispX = 2.8;
+
+
+const housingGeo = new THREE.BoxGeometry(3.4, 5.2, 0.65);
+const housingMat = new THREE.MeshStandardMaterial({
+color: 0x181c24,
+roughness: 0.45,
+metalness: 0.2
+});
+const housing = new THREE.Mesh(housingGeo, housingMat);
+housing.position.set(dispX, 0, 0);
+scene.add(housing);
+
+
+const bezelGeo = new THREE.BoxGeometry(3.55, 5.35, 0.5);
+const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+const bezel = new THREE.Mesh(bezelGeo, bezelMat);
+bezel.position.set(dispX, 0, -0.1);
+scene.add(bezel);
+
+
+const segDefs = {
+a: { x: 0, y: 1.75, horiz: true, labelPos: [0, 2.22] },
+b: { x: 0.88, y: 0.88, horiz: false, labelPos: [1.35, 0.88] },
+c: { x: 0.88, y: -0.88, horiz: false, labelPos: [1.35, -0.88] },
+d: { x: 0, y: -1.75, horiz: true, labelPos: [0, -2.22] },
+e: { x: -0.88, y: -0.88, horiz: false, labelPos: [-1.35, -0.88] },
+f: { x: -0.88, y: 0.88, horiz: false, labelPos: [-1.35, 0.88] },
+g: { x: 0, y: 0, horiz: true, labelPos: [0, 0.36] }
+};
+
+
+SEGMENTS.forEach(seg => {
+const def = segDefs[seg];
+const geo = def.horiz
+? new THREE.BoxGeometry(1.42, 0.28, 0.16)
+: new THREE.BoxGeometry(0.28, 1.42, 0.16);
+
+
+const mat = new THREE.MeshStandardMaterial({
+color: 0x262b34,
+emissive: 0xff261b,
+emissiveIntensity: 0,
+roughness: 0.3
+});
+
+
+const mesh = new THREE.Mesh(geo, mat);
+mesh.position.set(dispX + def.x, def.y, 0.33);
+scene.add(mesh);
+segmentMeshes[seg] = mesh;
+
+
+const glowMat = new THREE.SpriteMaterial({
+map: glowTex,
+color: 0xff3b1f,
+transparent: true,
+opacity: 0,
+blending: THREE.AdditiveBlending
+});
+const glowSprite = new THREE.Sprite(glowMat);
+glowSprite.scale.set(def.horiz ? 2.4 : 1.1, def.horiz ? 1.1 : 2.4, 1);
+glowSprite.position.set(dispX + def.x, def.y, 0.42);
+scene.add(glowSprite);
+segmentGlows[seg] = glowSprite;
+
+
+const lbl = createTextSprite(seg, {
+fontSize: 38,
+color: '#94a3b8',
+bgColor: 'rgba(15,23,42,0.0)',
+borderColor: null,
+width: 64,
+height: 64
+});
+lbl.scale.set(0.45, 0.45, 1);
+lbl.position.set(dispX + def.labelPos[0], def.labelPos[1], 0.36);
+scene.add(lbl);
+});
+
+
+// Decimal Point (DP) LED
+const dpGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.16, 20);
+dpGeo.rotateX(Math.PI / 2);
+const dpMat = new THREE.MeshStandardMaterial({
+color: 0x262b34,
+emissive: 0xff261b,
+emissiveIntensity: 0
+});
+const dpMesh = new THREE.Mesh(dpGeo, dpMat);
+dpMesh.position.set(dispX + 1.25, -1.85, 0.33);
+scene.add(dpMesh);
+segmentMeshes['DP'] = dpMesh;
+
+
+const dpGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+map: glowTex,
+color: 0xff3b1f,
+transparent: true,
+opacity: 0,
+blending: THREE.AdditiveBlending
+}));
+dpGlow.scale.set(0.9, 0.9, 1);
+dpGlow.position.set(dispX + 1.25, -1.85, 0.42);
+scene.add(dpGlow);
+segmentGlows['DP'] = dpGlow;
+
+
+// Decoder IC Package
+const icX = -3.4;
+const icGeo = new THREE.BoxGeometry(1.7, 4.4, 0.45);
+const icMat = new THREE.MeshStandardMaterial({
+color: 0x1e293b,
+roughness: 0.35,
+metalness: 0.4
+});
+const icMesh = new THREE.Mesh(icGeo, icMat);
+icMesh.position.set(icX, 0, 0);
+scene.add(icMesh);
+
+
+icLabelSprite = createTextSprite('IC 7447', {
+fontSize: 34,
+color: '#38bdf8',
+bgColor: 'rgba(15, 23, 42, 0.9)',
+borderColor: '#38bdf8',
+width: 220,
+height: 64
+});
+icLabelSprite.position.set(icX, 2.65, 0.2);
+scene.add(icLabelSprite);
+
+
+// 7 Series Current-Limiting Resistors
+const resX = -0.55;
+const ySlots = [1.8, 1.2, 0.6, 0.0, -0.6, -1.2, -1.8];
+const resBodyMat = new THREE.MeshStandardMaterial({ color: 0xd9b382, roughness: 0.5 });
+const bandOrange = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+const bandBrown = new THREE.MeshBasicMaterial({ color: 0x78350f });
+
+
+SEGMENTS.forEach((seg, idx) => {
+const y = ySlots[idx];
+
+
+const pinLbl = createTextSprite(seg, {
+fontSize: 32,
+color: '#e2e8f0',
+bgColor: 'rgba(30,41,59,0.8)',
+borderColor: null,
+width: 60,
+height: 54
+});
+pinLbl.scale.set(0.38, 0.34, 1);
+pinLbl.position.set(icX + 0.55, y, 0.26);
+scene.add(pinLbl);
+
+
+const w1Geo = new THREE.CylinderGeometry(0.035, 0.035, 1.6, 8);
+w1Geo.rotateZ(Math.PI / 2);
+const w1 = new THREE.Mesh(w1Geo, new THREE.MeshBasicMaterial({ color: 0x475569 }));
+w1.position.set(-1.75, y, 0);
+scene.add(w1);
+
+
+const rGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.72, 14);
+rGeo.rotateZ(Math.PI / 2);
+const rMesh = new THREE.Mesh(rGeo, resBodyMat);
+rMesh.position.set(resX, y, 0);
+scene.add(rMesh);
+
+
+[-0.18, -0.04, 0.1].forEach((bx, bIdx) => {
+const bGeo = new THREE.CylinderGeometry(0.116, 0.116, 0.05, 14);
+bGeo.rotateZ(Math.PI / 2);
+const bMesh = new THREE.Mesh(bGeo, bIdx < 2 ? bandOrange : bandBrown);
+bMesh.position.set(resX + bx, y, 0);
+scene.add(bMesh);
+});
+
+
+const w2Geo = new THREE.CylinderGeometry(0.035, 0.035, 1.35, 8);
+w2Geo.rotateZ(Math.PI / 2);
+const w2 = new THREE.Mesh(w2Geo, new THREE.MeshBasicMaterial({ color: 0x475569 }));
+w2.position.set(0.48, y, 0);
+scene.add(w2);
+
+
+wireMeshes[seg] = { w1, w2 };
+
+
+const pGeo = new THREE.SphereGeometry(0.085, 12, 12);
+const pMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+const pMesh = new THREE.Mesh(pGeo, pMat);
+pMesh.visible = false;
+scene.add(pMesh);
+
+
+currentParticles.push({
+seg,
+mesh: pMesh,
+y,
+phase: (idx * 0.14) % 1
+});
+});
+
+
+const resLabel = createTextSprite('7x 330Ω Resistors', {
+fontSize: 28,
+color: '#fcd34d',
+bgColor: 'rgba(15, 23, 42, 0.85)',
+borderColor: '#f59e0b',
+width: 280,
+height: 58
+});
+resLabel.position.set(resX, 2.65, 0.2);
+scene.add(resLabel);
+
+
+const railGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.2, 12);
+commonRailMesh = new THREE.Mesh(railGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+commonRailMesh.position.set(dispX, 3.2, 0);
+scene.add(commonRailMesh);
+
+
+commonLabelSprite = createTextSprite('COM: +5V (VCC)', {
+fontSize: 30,
+color: '#fca5a5',
+bgColor: 'rgba(127, 29, 29, 0.9)',
+borderColor: '#ef4444',
+width: 280,
+height: 62
+});
+commonLabelSprite.position.set(dispX, 4.35, 0.1);
+scene.add(commonLabelSprite);
+}
+
+
+function update3DScene(circuit) {
+if (!scene) return;
+
+
+let litCount = 0;
+SEGMENTS.forEach(seg => {
+const isLit = circuit.physicalLit[seg];
+if (isLit) litCount++;
+
+
+const mesh = segmentMeshes[seg];
+const glow = segmentGlows[seg];
+mesh.material.emissiveIntensity = isLit ? 1.85 : 0.0;
+mesh.material.color.setHex(isLit ? 0xff4538 : 0x262b34);
+glow.material.opacity = isLit ? 0.85 : 0.0;
+
+
+const outHigh = circuit.icOutputs[seg] === 1;
+const wireColor = outHigh ? 0xef4444 : 0x38bdf8;
+wireMeshes[seg].w1.material.color.setHex(wireColor);
+wireMeshes[seg].w2.material.color.setHex(wireColor);
+});
+
+
+const dpLit = state.DP === 1;
+segmentMeshes['DP'].material.emissiveIntensity = dpLit ? 1.85 : 0.0;
+segmentMeshes['DP'].material.color.setHex(dpLit ? 0xff4538 : 0x262b34);
+segmentGlows['DP'].material.opacity = dpLit ? 0.85 : 0.0;
+
+
+displayPointLight.intensity = litCount > 0 ? 0.6 + litCount * 0.18 : 0;
+
+
+scene.remove(commonLabelSprite);
+if (state.mode === 'CA') {
+commonRailMesh.material.color.setHex(0xef4444);
+commonLabelSprite = createTextSprite('COM ANODE: +5V VCC', {
+fontSize: 28,
+color: '#fecaca',
+bgColor: 'rgba(153, 27, 27, 0.9)',
+borderColor: '#ef4444',
+width: 310,
+height: 60
+});
+} else {
+commonRailMesh.material.color.setHex(0x38bdf8);
+commonLabelSprite = createTextSprite('COM CATHODE: GND 0V', {
+fontSize: 28,
+color: '#bae6fd',
+bgColor: 'rgba(7, 89, 133, 0.9)',
+borderColor: '#38bdf8',
+width: 310,
+height: 60
+});
+}
+commonLabelSprite.position.set(2.8, 4.35, 0.1);
+scene.add(commonLabelSprite);
+
+
+scene.remove(icLabelSprite);
+icLabelSprite = createTextSprite(`IC ${state.icType}`, {
+fontSize: 34,
+color: state.icType === '7447' ? '#38bdf8' : '#34d399',
+bgColor: 'rgba(15, 23, 42, 0.92)',
+borderColor: state.icType === '7447' ? '#38bdf8' : '#34d399',
+width: 220,
+height: 64
+});
+icLabelSprite.position.set(-3.4, 2.65, 0.2);
+scene.add(icLabelSprite);
+}
+
+
+function animate3D() {
+requestAnimationFrame(animate3D);
+
+
+const circuit = computeCircuitState();
+const speed = 0.008;
+
+
+currentParticles.forEach(p => {
+const active = circuit.physicalLit[p.seg];
+p.mesh.visible = active;
+if (active) {
+p.phase = (p.phase + speed) % 1;
+const startX = state.mode === 'CA' ? 1.2 : -2.5;
+const endX = state.mode === 'CA' ? -2.5 : 1.2;
+p.mesh.position.set(
+startX + (endX - startX) * p.phase,
+p.y,
+0.14
+);
+}
+});
+
+
+if (controls) controls.update();
+renderer.render(scene, camera);
+}
+
+
+function setCameraPreset(preset) {
+if (!camera) return;
+if (preset === 'front') {
+camera.position.set(0.2, 0.3, 12.2);
+if (controls) controls.target.set(0.2, 0.2, 0);
+} else if (preset === 'iso') {
+camera.position.set(2.4, 2.8, 11.4);
+if (controls) controls.target.set(0.4, 0.2, 0);
+} else if (preset === 'circuit') {
+camera.position.set(-2.2, 1.5, 9.8);
+if (controls) controls.target.set(-1.2, 0, 0);
+}
+}
+
+
+function onWindowResize() {
+const container = document.getElementById('three-container');
+if (!container || !renderer || !camera) return;
+camera.aspect = container.clientWidth / container.clientHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+
+/**
+* ============================================================================
+* 4. K-MAP RENDERER + 4-STEP INTERACTIVE DERIVATION GUIDE
+* ============================================================================
+*/
+function renderKMapSection(circuit) {
+const segSel = document.getElementById('seg-selector');
+segSel.innerHTML = SEGMENTS.map(seg => {
+const isActive = state.selectedSeg === seg ? 'active' : '';
+const isLit = circuit.physicalLit[seg] ? 'lit' : '';
+return `<button class="seg-btn ${isActive} 
+i
+s
+L
+i
+t
+"
+o
+n
+c
+l
+i
+c
+k
+=
+"
+s
+e
+l
+e
+c
+t
+S
+e
+g
+m
+e
+n
+t
+(
+′
+isLit"onclick="selectSegment( 
+′
+ 
+{seg}')">${seg}</button>`;
+}).join('');
+
+
+document.getElementById('pol-high').classList.toggle('active', state.kmapPolarity === 'HIGH');
+document.getElementById('pol-low').classList.toggle('active', state.kmapPolarity === 'LOW');
+
+
+const sol = getCurrentKmapSolution(state.selectedSeg);
+document.getElementById('bool-box-subtitle').textContent =
+state.kmapPolarity === 'HIGH'
+? 'Biểu thức rút gọn tối tiểu (SOP — Active-HIGH / 7448):'
+: 'Biểu thức rút gọn mức thấp (Active-LOW — IC 7447):';
+
+
+document.getElementById('bool-expr-display').textContent = sol.expression;
+document.getElementById('verified-badge').textContent = sol.verified
+? '✓ Đã kiểm chứng khớp bảng sự thật (0–9)'
+: '⚠ Lỗi kiểm chứng';
+
+
+const tagsEl = document.getElementById('implicant-tags');
+tagsEl.innerHTML = sol.implicants.map(imp => {
+const activeNow = matchPattern(imp.pattern, circuit.dec);
+return `<span class="imp-tag" style="color:
+i
+m
+p
+.
+c
+o
+l
+o
+r
+;
+b
+o
+r
+d
+e
+r
+−
+c
+o
+l
+o
+r
+:
+imp.color;border−color:
+{imp.color}; background:${activeNow ? imp.color + '28' : 'transparent'};">
+${imp.term} ${activeNow ? '(=1)' : ''}
+</span>`;
+}).join('');
+
+
+renderSingleKMapTable(state.selectedSeg, circuit.dec);
+renderKMapStepGuide(state.selectedSeg, circuit.dec);
+
+
+const allGrid = document.getElementById('kmap-all-grid');
+if (state.showAllKmaps) {
+allGrid.classList.add('visible');
+document.getElementById('kmap-single-view').style.display = 'none';
+allGrid.innerHTML = SEGMENTS.map(seg => {
+const sSol = getCurrentKmapSolution(seg);
+let rowsHtml = `<tr><th class="corner">AB\\CD</th>
+⚠ {GRAY_CODES.map(c => `<th>
+{c}</th>`).join('')}</tr>`;
+for (let r = 0; r < 4; r++) {
+rowsHtml += `<tr><th>${GRAY_CODES[r]}</th>`;
+for (let c = 0; c < 4; c++) {
+const m = (GRAY_VALS[r] << 2) | GRAY_VALS[c];
+const val = m <= 9 ? TRUTH_TABLE_0_TO_9[m][seg] : 'X';
+const cur = m === circuit.dec ? 'current-cell' : '';
+const cls = val === 1 ? 'val-1' : (val === 'X' ? 'val-x' : '');
+rowsHtml += `<td class="kmap-cell ${cls} 
+c
+u
+r
+"
+s
+t
+y
+l
+e
+=
+"
+w
+i
+d
+t
+h
+:
+28
+p
+x
+;
+h
+e
+i
+g
+h
+t
+:
+24
+p
+x
+;
+f
+o
+n
+t
+−
+s
+i
+z
+e
+:
+0.75
+r
+e
+m
+;
+"
+>
+cur"style="width:28px;height:24px;font−size:0.75rem;">
+{val}</td>`;
+}
+rowsHtml += '</tr>';
+}
+return `
+<div class="mini-kmap-card" onclick="selectSegment('${seg}'); toggleAllKmaps();">
+<div style="font-family:var(--font-mono); font-size:0.78rem; font-weight:700; color:#38bdf8; margin-bottom:4px;">
+${sSol.expression}
+</div>
+<table class="kmap-table" style="width:100%;">${rowsHtml}</table>
+</div>
+`;
+}).join('');
+} else {
+allGrid.classList.remove('visible');
+document.getElementById('kmap-single-view').style.display = 'flex';
+}
+}
+
+
+function renderSingleKMapTable(seg, currentDec) {
+const table = document.getElementById('kmap-table');
+let html = `<thead><tr><th class="corner">AB \\ CD</th>
+⚠ {GRAY_CODES.map(c => `<th>
+{c}</th>`).join('')}</tr></thead><tbody>`;
+
+
+for (let r = 0; r < 4; r++) {
+html += `<tr><th>${GRAY_CODES[r]}</th>`;
+for (let c = 0; c < 4; c++) {
+const m = (GRAY_VALS[r] << 2) | GRAY_VALS[c];
+const val = m <= 9 ? TRUTH_TABLE_0_TO_9[m][seg] : 'X';
+const isCur = m === currentDec ? 'current-cell' : '';
+const valCls = val === 1 ? 'val-1' : (val === 'X' ? 'val-x' : '');
+html += `<td class="kmap-cell ${valCls} 
+i
+s
+C
+u
+r
+"
+>
+isCur">
+{val}<span class="minterm-idx">${m}</span></td>`;
+}
+html += '</tr>';
+}
+html += '</tbody>';
+table.innerHTML = html;
+
+
+const svg = document.getElementById('kmap-overlay-svg');
+const cellW = 44;
+const cellH = 40;
+const offsetX = 44;
+const offsetY = 40;
+svg.setAttribute('width', offsetX + 4 * cellW + 4);
+svg.setAttribute('height', offsetY + 4 * cellH + 4);
+
+
+const sol = getCurrentKmapSolution(seg);
+let svgContent = '';
+
+
+sol.implicants.forEach((imp, idx) => {
+const [pA, pB, pC, pD] = imp.pattern;
+const rowSpans = getAxisSpans(pA, pB);
+const colSpans = getAxisSpans(pC, pD);
+const pad = 3 + idx * 2.2;
+
+
+rowSpans.forEach(rs => {
+colSpans.forEach(cs => {
+const x = offsetX + cs.start * cellW + pad;
+const y = offsetY + rs.start * cellH + pad;
+const w = cs.len * cellW - pad * 2;
+const h = rs.len * cellH - pad * 2;
+
+
+svgContent += `
+<rect x="
+x
+"
+y
+=
+"
+x"y="
+{y}" width="
+w
+"
+h
+e
+i
+g
+h
+t
+=
+"
+w"height="
+{h}" rx="8" ry="8"
+fill="
+i
+m
+p
+.
+c
+o
+l
+o
+r
+18
+"
+s
+t
+r
+o
+k
+e
+=
+"
+imp.color18"stroke="
+{imp.color}" stroke-width="2.2"
+${(rs.wrap || cs.wrap) ? 'stroke-dasharray="5,3"' : ''} />
+`;
+});
+});
+});
+
+
+svg.innerHTML = svgContent;
+}
+
+
+function getAxisSpans(b1, b2) {
+const pat = `
+b
+1
+b1
+{b2}`;
+if (pat === '--') return [{ start: 0, len: 4, wrap: false }];
+if (pat === '0-') return [{ start: 0, len: 2, wrap: false }];
+if (pat === '-1') return [{ start: 1, len: 2, wrap: false }];
+if (pat === '1-') return [{ start: 2, len: 2, wrap: false }];
+if (pat === '-0') return [
+{ start: 0, len: 1, wrap: true },
+{ start: 3, len: 1, wrap: true }
+];
+const idx = GRAY_CODES.indexOf(pat);
+return [{ start: idx, len: 1, wrap: false }];
+}
+
+
+/**
+* Renders the 4-Step Interactive K-Map Derivation Guide for the selected segment.
+*/
+function renderKMapStepGuide(seg, currentDec) {
+const box = document.getElementById('kmap-guide-box');
+box.style.display = state.kmapGuideOpen ? 'block' : 'none';
+document.getElementById('btn-toggle-guide').classList.toggle('active-guide', state.kmapGuideOpen);
+
+
+for (let i = 1; i <= 4; i++) {
+document.getElementById(`gstep-${i}`).classList.toggle('active', state.guideStep === i);
+}
+
+
+const contentEl = document.getElementById('guide-content');
+const offDigits = [];
+const onDigits = [];
+for (let d = 0; d <= 9; d++) {
+if (TRUTH_TABLE_0_TO_9[d][seg] === 0) offDigits.push(d);
+else onDigits.push(d);
+}
+
+
+if (state.guideStep === 1) {
+// Step 1: Truth Table & Active-HIGH vs Active-LOW convention
+let ttRows = '';
+for (let m = 0; m <= 15; m++) {
+const bin = m.toString(2).padStart(4, '0');
+const rowCls = m === currentDec ? 'active-row' : '';
+let cols = '';
+SEGMENTS.forEach(s => {
+const v = m <= 9 ? TRUTH_TABLE_0_TO_9[m][s] : 'X';
+const cls = s === seg ? 'target-col' : '';
+cols += `<td class="
+c
+l
+s
+"
+>
+cls">
+{v}</td>`;
+});
+ttRows += `<tr class="
+r
+o
+w
+C
+l
+s
+"
+>
+<
+t
+d
+>
+rowCls"><td>
+{m}</td><td>
+b
+i
+n
+<
+/
+t
+d
+>
+bin</td>
+{cols}</tr>`;
+}
+
+
+contentEl.innerHTML = `
+<p>
+Coi thanh đoạn <b style="color:#38bdf8;">
+s
+e
+g
+<
+/
+b
+>
+(
+seg</b>(
+{SEGMENT_DESCRIPTIONS[seg]}) là một hàm logic 4 biến <code>f(A, B, C, D)</code>.
+Từ 0–9, thanh <b>
+s
+e
+g
+<
+/
+b
+>
+t
+a
+˘
+ˊ
+t
+(
+<
+c
+o
+d
+e
+>
+0
+<
+/
+c
+o
+d
+e
+>
+)
+ở
+<
+b
+>
+seg</b>t 
+a
+˘
+ 
+ˊ
+ t(<code>0</code>)ở<b>
+{offDigits.length} số: [
+o
+f
+f
+D
+i
+g
+i
+t
+s
+.
+j
+o
+i
+n
+(
+′
+,
+′
+)
+]
+<
+/
+b
+>
+v
+a
+ˋ
+s
+a
+ˊ
+n
+g
+(
+<
+c
+o
+d
+e
+>
+1
+<
+/
+c
+o
+d
+e
+>
+)
+ở
+<
+b
+>
+offDigits.join( 
+′
+ , 
+′
+ )]</b>v 
+a
+ˋ
+ s 
+a
+ˊ
+ ng(<code>1</code>)ở<b>
+{onDigits.length} số: [${onDigits.join(', ')}]</b>. Các tổ hợp <b>10–15</b> không có trong BCD nên điền <b><code>X</code> (Don't care)</b>.
+</p>
+<div class="mini-tt-wrapper">
+<table class="mini-tt">
+<thead>
+<tr>
+<th>Dec</th><th>ABCD</th>
+⚠ {SEGMENTS.map(s => `<th class="
+{s===seg ? 'target-col' : ''}">${s}</th>`).join('')}
+</tr>
+</thead>
+<tbody>${ttRows}</tbody>
+</table>
+</div>
+`;
+} else if (state.guideStep === 2) {
+// Step 2: Gray Code Mapping from Truth Table to 4x4 Grid
+const binStr = currentDec.toString(2).padStart(4, '0');
+const ab = binStr.slice(0, 2);
+const cd = binStr.slice(2, 4);
+const cellVal = currentDec <= 9 ? TRUTH_TABLE_0_TO_9[currentDec][seg] : 'X';
+
+
+contentEl.innerHTML = `
+<p>
+<b>Quy tắc đổ dữ liệu vào lưới 4×4:</b><br/>
+• 2 bit cao <b>AB</b> làm chỉ số <b>Hàng</b>, 2 bit thấp <b>CD</b> làm chỉ số <b>Cột</b>.<br/>
+• Thứ tự hàng và cột bắt buộc xếp theo <b>mã Gray: <code>00 → 01 → 11 → 10</code></b> (hoán đổi vị trí hàng/cột thứ 3 và thứ 4 so với đếm nhị phân thường để 2 ô kề nhau chỉ khác đúng 1 bit).<br/>
+• Ví dụ với ngõ vào hiện tại <code>ABCD = 
+b
+i
+n
+S
+t
+r
+<
+/
+c
+o
+d
+e
+>
+(
+s
+o
+^
+ˊ
+<
+b
+>
+binStr</code>(s 
+o
+^
+ 
+ˊ
+ <b>
+{currentDec}</b>): ta tra hàng <b>AB = <code>
+a
+b
+<
+/
+c
+o
+d
+e
+>
+<
+/
+b
+>
+,
+c
+ộ
+t
+<
+b
+>
+C
+D
+=
+<
+c
+o
+d
+e
+>
+ab</code></b>,cột<b>CD=<code>
+{cd}</code></b> (ô góc dưới ghi chỉ số <code>
+c
+u
+r
+r
+e
+n
+t
+D
+e
+c
+<
+/
+c
+o
+d
+e
+>
+)
+v
+a
+ˋ
+đ
+i
+e
+^
+ˋ
+n
+g
+i
+a
+ˊ
+t
+r
+ị
+<
+b
+>
+<
+c
+o
+d
+e
+>
+currentDec</code>)v 
+a
+ˋ
+ đi 
+e
+^
+ 
+ˋ
+ ngi 
+a
+ˊ
+ trị<b><code>
+{cellVal}</code></b>.
+</p>
+`;
+} else if (state.guideStep === 3) {
+// Step 3: Explaining each Prime Implicant loop
+const sol = getCurrentKmapSolution(seg);
+const targetDigit = state.kmapPolarity === 'HIGH' ? '1' : '0';
+const loopsHtml = sol.implicants.map(imp => {
+const vars = ['A', 'B', 'C', 'D'];
+const fixedDesc = [];
+for (let i = 0; i < 4; i++) {
+if (imp.pattern[i] !== '-') fixedDesc.push(`
+v
+a
+r
+s
+[
+i
+]
+=
+vars[i]=
+{imp.pattern[i]}`);
+}
+return `
+<li style="margin-bottom:4px;">
+<span style="color:
+i
+m
+p
+.
+c
+o
+l
+o
+r
+;
+f
+o
+n
+t
+−
+f
+a
+m
+i
+l
+y
+:
+v
+a
+r
+(
+−
+−
+f
+o
+n
+t
+−
+m
+o
+n
+o
+)
+;
+f
+o
+n
+t
+−
+w
+e
+i
+g
+h
+t
+:
+700
+;
+"
+>
+N
+h
+o
+ˊ
+m
+[
+imp.color;font−family:var(−−font−mono);font−weight:700;">Nh 
+o
+ˊ
+ m[
+{imp.term}]</span>
+(phủ 
+i
+m
+p
+.
+m
+i
+n
+t
+e
+r
+m
+s
+.
+l
+e
+n
+g
+t
+h
+o
+^
+:
+<
+c
+o
+d
+e
+>
+m
+(
+imp.minterms.length 
+o
+^
+ :<code>m(
+{imp.minterms.join(',')})</code>):
+⚠ {fixedDesc.length ? `chỉ giữ nguyên <b>
+{fixedDesc.join(', ')}</b>` : 'phủ toàn bảng'}.
+</li>
+`;
+}).join('');
+
+
+contentEl.innerHTML = `
+<p style="margin-bottom:6px;">
+Đang ở chế độ <b>${state.kmapPolarity === 'HIGH' ? 'Active-HIGH (gom các ô số 1)' : 'Active-LOW 7447 (gom các ô số 0)'}</b>.
+Ta khoanh các hình chữ nhật kích thước <code>1, 2, 4, 8</code> ô chứa toàn số <b><code>${targetDigit}</code></b> (được phép mượn thêm ô <b><code>X</code></b> để vòng lớn hơn):
+</p>
+<ul style="padding-left:18px; margin-bottom:6px;">${loopsHtml}</ul>
+<p>Cộng (OR) các nhóm lại được: <code style="color:#38bdf8; font-weight:700;">${sol.expression}</code>.</p>
+`;
+} else {
+// Step 4: HCMUT Exam Fast-Recall Cheat Sheet
+const offShortcuts = [
+{ s: 'a', off: '1, 4' },
+{ s: 'b', off: '5, 6' },
+{ s: 'c', off: '2 (duy nhất!)' },
+{ s: 'd', off: '1, 4, 7' },
+{ s: 'e', off: '1, 3, 4, 5, 7, 9 (sáng: 0,2,6,8)' },
+{ s: 'f', off: '1, 2, 3, 7' },
+{ s: 'g', off: '0, 1, 7' }
+];
+
+
+contentEl.innerHTML = `
+<p>
+<b>Mẹo điền K-map siêu tốc trong phòng thi HCMUT:</b> Thay vì đếm từng số SÁNG (tới 7–8 số dễ sót), hãy nhớ các số làm thanh đó <b>TẮT (<code>0</code>)</b>, điền <code>0</code> trước rồi điền <code>1</code> vào toàn bộ ô còn lại từ 0–9:
+</p>
+<div class="shortcut-grid">
+${offShortcuts.map(item => `
+<div class="shortcut-item 
+i
+t
+e
+m
+.
+s
+=
+=
+=
+s
+e
+g
+?
+′
+s
+e
+l
+e
+c
+t
+e
+d
+′
+:
+′
+′
+"
+o
+n
+c
+l
+i
+c
+k
+=
+"
+s
+e
+l
+e
+c
+t
+S
+e
+g
+m
+e
+n
+t
+(
+′
+item.s===seg? 
+′
+ selected 
+′
+ : 
+′′
+ "onclick="selectSegment( 
+′
+ 
+{item.s}')">
+<b style="color:#38bdf8; font-family:var(--font-mono);">Thanh 
+i
+t
+e
+m
+.
+s
+:
+<
+/
+b
+>
+t
+a
+˘
+ˊ
+t
+ở
+<
+b
+>
+item.s:</b>t 
+a
+˘
+ 
+ˊ
+ tở<b>
+{item.off}</b>
+</div>
+`).join('')}
+</div>
+<p style="margin-top:8px; color:#fbbf24; font-size:0.78rem;">
+⚠️ <b>Bẫy thi kinh điển:</b> Đề hay đổi thứ tự chân sang <code>D C B A</code> hoặc <code>8 4 2 1</code>. Luôn kiểm tra bit nào là <b>MSB (trọng số 8)</b> trước khi xếp hàng và cột cho K-map!
+</p>
+`;
+}
+}
+
+
+/**
+* ============================================================================
+* 5. INSIDE IC 7447 / 7448 EQUIVALENT LOGIC SCHEMATIC (SVG)
+* ============================================================================
+*/
+function renderIcSchematic(circuit) {
+document.getElementById('ic-selected-seg-label').textContent = state.selectedSeg;
+document.getElementById('btn-ic-7447').style.background = state.icType === '7447' ? '#2563eb' : '#0f172a';
+document.getElementById('btn-ic-7448').style.background = state.icType === '7448' ? '#059669' : '#0f172a';
+
+
+const warnBox = document.getElementById('ic-cc-warning');
+warnBox.classList.toggle('visible', state.mode === 'CC' && state.icType === '7447');
+
+
+const svg = document.getElementById('ic-schematic-svg');
+const seg = state.selectedSeg;
+// Internal decoder gate network always uses Active-HIGH product terms before output buffer/inverter
+const sol = KMAP_SOLUTIONS_HIGH[seg];
+const invA = state.A ^ 1, invB = state.B ^ 1, invC = state.C ^ 1, invD = state.D ^ 1;
+
+
+const cHigh = '#ef4444';
+const cLow = '#38bdf8';
+const wireCol = bit => (bit ? cHigh : cLow);
+
+
+let s = `
+<defs>
+<marker id="arrow-red" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444"/>
+</marker>
+<marker id="arrow-amber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+<path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24"/>
+</marker>
+</defs>
+`;
+
+
+s += `
+<rect x="75" y="25" width="445" height="445" rx="14" fill="#0f172a" stroke="#6366f1" stroke-width="2" stroke-dasharray="7,4"/>
+<text x="295" y="47" fill="#a5b4fc" font-family="Consolas, monospace" font-size="13" font-weight="bold" text-anchor="middle">
+IC ${state.icType} PACKAGE BOUNDARY (Internal Equivalent Logic)
+</text>
+`;
+
+
+const rails = [
+{ name: 'A', val: state.A, x: 105 },
+{ name: "A'", val: invA, x: 127 },
+{ name: 'B', val: state.B, x: 155 },
+{ name: "B'", val: invB, x: 177 },
+{ name: 'C', val: state.C, x: 205 },
+{ name: "C'", val: invC, x: 227 },
+{ name: 'D', val: state.D, x: 255 },
+{ name: "D'", val: invD, x: 277 }
+];
+
+
+const baseInputs = [
+{ label: 'A', val: state.A, x: 105, invX: 127 },
+{ label: 'B', val: state.B, x: 155, invX: 177 },
+{ label: 'C', val: state.C, x: 205, invX: 227 },
+{ label: 'D', val: state.D, x: 255, invX: 277 }
+];
+
+
+baseInputs.forEach(inp => {
+s += `<text x="
+i
+n
+p
+.
+x
+"
+y
+=
+"
+68
+"
+f
+i
+l
+l
+=
+"
+inp.x"y="68"fill="
+{wireCol(inp.val)}" font-family="Consolas" font-size="12" font-weight="bold" text-anchor="middle">
+i
+n
+p
+.
+l
+a
+b
+e
+l
+=
+inp.label=
+{inp.val}</text>`;
+s += `<line x1="
+i
+n
+p
+.
+x
+"
+y
+1
+=
+"
+74
+"
+x
+2
+=
+"
+inp.x"y1="74"x2="
+{inp.x}" y2="375" stroke="${wireCol(inp.val)}" stroke-width="2"/>`;
+s += `<polygon points="${inp.invX-7},84 ${inp.invX+7},84 
+⚠ {inp.invX},98" fill="#1e293b" stroke="
+{wireCol(inp.val^1)}" stroke-width="1.5"/>`;
+s += `<circle cx="
+⚠ {inp.invX}" cy="101" r="3" fill="#0f172a" stroke="
+{wireCol(inp.val^1)}" stroke-width="1.5"/>`;
+s += `<line x1="
+i
+n
+p
+.
+x
+"
+y
+1
+=
+"
+79
+"
+x
+2
+=
+"
+inp.x"y1="79"x2="
+{inp.invX}" y2="84" stroke="${wireCol(inp.val)}" stroke-width="1.5"/>`;
+s += `<line x1="
+i
+n
+p
+.
+i
+n
+v
+X
+"
+y
+1
+=
+"
+104
+"
+x
+2
+=
+"
+inp.invX"y1="104"x2="
+{inp.invX}" y2="375" stroke="${wireCol(inp.val^1)}" stroke-width="1.5" stroke-dasharray="3,2"/>`;
+});
+
+
+const implicants = sol.implicants;
+const startY = 135;
+const gapY = 55;
+const orY = 230;
+
+
+implicants.forEach((imp, idx) => {
+const gy = startY + idx * gapY;
+const termActive = matchPattern(imp.pattern, circuit.dec) ? 1 : 0;
+const col = wireCol(termActive);
+
+
+const varNames = ['A', 'B', 'C', 'D'];
+let tapIdx = 0;
+for (let k = 0; k < 4; k++) {
+if (imp.pattern[k] === '-') continue;
+const targetName = imp.pattern[k] === '1' ? varNames[k] : varNames[k] + "'";
+const railObj = rails.find(r => r.name === targetName);
+const tapY = gy - 8 + tapIdx * 7;
+s += `<circle cx="
+r
+a
+i
+l
+O
+b
+j
+.
+x
+"
+c
+y
+=
+"
+railObj.x"cy="
+{tapY}" r="3" fill="${wireCol(railObj.val)}"/>`;
+s += `<line x1="
+r
+a
+i
+l
+O
+b
+j
+.
+x
+"
+y
+1
+=
+"
+railObj.x"y1="
+{tapY}" x2="310" y2="
+t
+a
+p
+Y
+"
+s
+t
+r
+o
+k
+e
+=
+"
+tapY"stroke="
+{wireCol(railObj.val)}" stroke-width="1.6"/>`;
+tapIdx++;
+}
+
+
+s += `<path d="M 310 ${gy-14} L 326 ${gy-14} A 14 14 0 0 1 326 ${gy+14} L 310 
+⚠ {gy+14} Z" fill="#1e293b" stroke="
+{col}" stroke-width="2"/>`;
+s += `<text x="323" y="${gy+4}" fill="#e2e8f0" font-family="Consolas" font-size="9" font-weight="bold" text-anchor="middle">&amp;</text>`;
+s += `<text x="324" y="
+g
+y
+−
+17
+"
+f
+i
+l
+l
+=
+"
+gy−17"fill="
+{imp.color}" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">${imp.term}</text>`;
+s += `<polyline points="340,
+g
+y
+365
+,
+gy365,
+{gy} 365,
+o
+r
+Y
+−
+12
++
+i
+d
+x
+∗
+6
+382
+,
+orY−12+idx∗6382,
+{orY - 12 + idx * 6}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+});
+
+
+const segLogic = circuit.logicalSegs[seg];
+const orCol = wireCol(segLogic);
+s += `
+<path d="M 380 ${orY-20} Q 392 ${orY} 380 ${orY+20} Q 405 ${orY+18} 418 ${orY} Q 405 ${orY-18} 380 ${orY-20} Z"
+fill="#1e293b" stroke="${orCol}" stroke-width="2.2"/>
+<text x="397" y="${orY+4}" fill="#f8fafc" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">OR</text>
+`;
+
+
+const { LT, RBI, BI } = state.ctrlPins;
+s += `
+<rect x="95" y="395" width="315" height="60" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+<text x="252" y="413" fill="#94a3b8" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">
+Control Override Logic (Active-LOW Pins)
+</text>
+<text x="150" y="437" fill="
+⚠ {LT===0 ? cHigh : '#cbd5e1'}" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">LT'=
+{LT}</text>
+<text x="250" y="437" fill="
+⚠ {RBI===0 ? cHigh : '#cbd5e1'}" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">RBI'=
+{RBI}</text>
+<text x="352" y="437" fill="
+⚠ {BI===0 ? cHigh : '#cbd5e1'}" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">BI'/RBO'=
+{BI}/${circuit.rboOut}</text>
+<line x1="398" y1="395" x2="398" y2="250" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3"/>
+`;
+
+
+const outPinBit = circuit.icOutputs[seg];
+const outPinCol = wireCol(outPinBit);
+
+
+if (state.icType === '7447') {
+const baseDrive = segLogic;
+s += `
+<line x1="418" y1="
+o
+r
+Y
+"
+x
+2
+=
+"
+448
+"
+y
+2
+=
+"
+orY"x2="448"y2="
+{orY}" stroke="${orCol}" stroke-width="2"/>
+<text x="468" y="175" fill="#fbbf24" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">Open-Collector</text>
+<text x="468" y="188" fill="#94a3b8" font-family="Consolas" font-size="9" text-anchor="middle">Sink max 40mA</text>
+<circle cx="468" cy="
+⚠ {orY}" r="18" fill="#090e1a" stroke="
+{baseDrive ? cHigh : '#64748b'}" stroke-width="1.8"/>
+<line x1="460" y1="
+o
+r
+Y
+−
+9
+"
+x
+2
+=
+"
+460
+"
+y
+2
+=
+"
+orY−9"x2="460"y2="
+{orY+9}" stroke="#f8fafc" stroke-width="2.5"/>
+<line x1="448" y1="
+o
+r
+Y
+"
+x
+2
+=
+"
+460
+"
+y
+2
+=
+"
+orY"x2="460"y2="
+{orY}" stroke="${orCol}" stroke-width="2"/>
+<polyline points="460,
+o
+r
+Y
+−
+5
+474
+,
+orY−5474,
+{orY-14} 474,
+o
+r
+Y
+−
+35
+520
+,
+orY−35520,
+{orY-35}" fill="none" stroke="${outPinCol}" stroke-width="2.2"/>
+<polyline points="460,
+o
+r
+Y
++
+5
+474
+,
+orY+5474,
+{orY+14} 474,295" fill="none" stroke="${cLow}" stroke-width="2"/>
+<line x1="462" y1="295" x2="486" y2="295" stroke="${cLow}" stroke-width="2"/>
+<line x1="466" y1="300" x2="482" y2="300" stroke="${cLow}" stroke-width="2"/>
+<line x1="470" y1="305" x2="478" y2="305" stroke="${cLow}" stroke-width="2"/>
+<text x="474" y="318" fill="#38bdf8" font-family="Consolas" font-size="10" text-anchor="middle">GND</text>
+`;
+} else {
+s += `
+<line x1="418" y1="
+o
+r
+Y
+"
+x
+2
+=
+"
+448
+"
+y
+2
+=
+"
+orY"x2="448"y2="
+{orY}" stroke="${orCol}" stroke-width="2"/>
+<rect x="448" y="
+⚠ {orY-18}" width="44" height="36" rx="6" fill="#1e293b" stroke="
+{outPinCol}" stroke-width="2"/>
+<text x="470" y="${orY+4}" fill="#34d399" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">BUF</text>
+<line x1="492" y1="
+o
+r
+Y
+−
+35
+"
+x
+2
+=
+"
+520
+"
+y
+2
+=
+"
+orY−35"x2="520"y2="
+{orY-35}" stroke="${outPinCol}" stroke-width="2.2"/>
+<line x1="492" y1="
+o
+r
+Y
+"
+x
+2
+=
+"
+505
+"
+y
+2
+=
+"
+orY"x2="505"y2="
+{orY}" stroke="${outPinCol}" stroke-width="2"/>
+<line x1="505" y1="
+o
+r
+Y
+"
+x
+2
+=
+"
+505
+"
+y
+2
+=
+"
+orY"x2="505"y2="
+{orY-35}" stroke="${outPinCol}" stroke-width="2"/>
+`;
+}
+
+
+const pinY = orY - 35;
+s += `
+<circle cx="520" cy="
+p
+i
+n
+Y
+"
+r
+=
+"
+5
+"
+f
+i
+l
+l
+=
+"
+pinY"r="5"fill="
+{outPinCol}" stroke="#fff" stroke-width="1.5"/>
+<text x="520" y="
+p
+i
+n
+Y
+−
+12
+"
+f
+i
+l
+l
+=
+"
+pinY−12"fill="
+{outPinCol}" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">
+Pin 
+s
+t
+a
+t
+e
+.
+i
+c
+T
+y
+p
+e
+=
+=
+=
+′
+744
+7
+′
+?
+s
+e
+g
++
+"
+′
+"
+:
+s
+e
+g
+=
+state.icType=== 
+′
+ 7447 
+′
+ ?seg+" 
+′
+ ":seg=
+{outPinBit}
+</text>
+`;
+
+
+const isConducting = circuit.physicalLit[seg];
+s += `
+<line x1="525" y1="
+p
+i
+n
+Y
+"
+x
+2
+=
+"
+555
+"
+y
+2
+=
+"
+pinY"x2="555"y2="
+{pinY}" stroke="${outPinCol}" stroke-width="2.2"/>
+<polyline points="555,
+p
+i
+n
+Y
+560
+,
+pinY560,
+{pinY-7} 568,
+p
+i
+n
+Y
++
+7
+576
+,
+pinY+7576,
+{pinY-7} 584,
+p
+i
+n
+Y
++
+7
+592
+,
+pinY+7592,
+{pinY-7} 597,${pinY}"
+fill="none" stroke="#fbbf24" stroke-width="2.2"/>
+<text x="576" y="${pinY-14}" fill="#fcd34d" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">R = 330Ω</text>
+<rect x="536" y="${pinY+18}" width="195" height="46" rx="6" fill="rgba(245,158,11,0.1)" stroke="rgba(245,158,11,0.4)"/>
+<text x="633" y="${pinY+34}" fill="#fde68a" font-family="Segoe UI, sans-serif" font-size="10" font-weight="bold" text-anchor="middle">
+Điện trở hạn dòng ngoài IC
+</text>
+<text x="633" y="${pinY+49}" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="9.5" text-anchor="middle">
+Không thuộc decoder/driver (~10mA)
+</text>
+<line x1="597" y1="
+p
+i
+n
+Y
+"
+x
+2
+=
+"
+625
+"
+y
+2
+=
+"
+pinY"x2="625"y2="
+{pinY}" stroke="${isConducting ? '#fbbf24' : '#64748b'}" stroke-width="2.2"/>
+`;
+
+
+const ledColor = isConducting ? '#ff2e1f' : '#475569';
+if (state.mode === 'CA') {
+s += `
+<line x1="625" y1="
+p
+i
+n
+Y
+−
+12
+"
+x
+2
+=
+"
+625
+"
+y
+2
+=
+"
+pinY−12"x2="625"y2="
+{pinY+12}" stroke="${ledColor}" stroke-width="3"/>
+<polygon points="652,
+p
+i
+n
+Y
+−
+12
+652
+,
+pinY−12652,
+{pinY+12} 625,
+p
+i
+n
+Y
+"
+f
+i
+l
+l
+=
+"
+pinY"fill="
+{isConducting ? 'rgba(255,46,31,0.35)' : '#1e293b'}" stroke="${ledColor}" stroke-width="2.2"/>
+<line x1="652" y1="
+p
+i
+n
+Y
+"
+x
+2
+=
+"
+695
+"
+y
+2
+=
+"
+pinY"x2="695"y2="
+{pinY}" stroke="${cHigh}" stroke-width="2.5"/>
+<line x1="695" y1="120" x2="695" y2="270" stroke="${cHigh}" stroke-width="3.5"/>
+<text x="695" y="108" fill="${cHigh}" font-family="Consolas" font-size="12" font-weight="bold" text-anchor="middle">+5V (VCC)</text>
+<text x="695" y="286" fill="#fca5a5" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">Common Anode</text>
+`;
+if (isConducting) {
+s += `
+<line x1="685" y1="
+p
+i
+n
+Y
+−
+22
+"
+x
+2
+=
+"
+540
+"
+y
+2
+=
+"
+pinY−22"x2="540"y2="
+{pinY-22}" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-amber)"/>
+<text x="612" y="${pinY-27}" fill="#fbbf24" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">I (Sink to 7447)</text>
+`;
+}
+} else {
+s += `
+<polygon points="625,
+p
+i
+n
+Y
+−
+12
+625
+,
+pinY−12625,
+{pinY+12} 652,
+p
+i
+n
+Y
+"
+f
+i
+l
+l
+=
+"
+pinY"fill="
+{isConducting ? 'rgba(255,46,31,0.35)' : '#1e293b'}" stroke="${ledColor}" stroke-width="2.2"/>
+<line x1="652" y1="
+p
+i
+n
+Y
+−
+12
+"
+x
+2
+=
+"
+652
+"
+y
+2
+=
+"
+pinY−12"x2="652"y2="
+{pinY+12}" stroke="${ledColor}" stroke-width="3"/>
+<line x1="652" y1="
+p
+i
+n
+Y
+"
+x
+2
+=
+"
+695
+"
+y
+2
+=
+"
+pinY"x2="695"y2="
+{pinY}" stroke="${cLow}" stroke-width="2.5"/>
+<line x1="695" y1="130" x2="695" y2="265" stroke="${cLow}" stroke-width="3"/>
+<line x1="683" y1="265" x2="707" y2="265" stroke="${cLow}" stroke-width="2.5"/>
+<line x1="687" y1="271" x2="703" y2="271" stroke="${cLow}" stroke-width="2"/>
+<line x1="691" y1="277" x2="699" y2="277" stroke="${cLow}" stroke-width="1.5"/>
+<text x="695" y="118" fill="${cLow}" font-family="Consolas" font-size="12" font-weight="bold" text-anchor="middle">GND (0V)</text>
+<text x="695" y="294" fill="#bae6fd" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">Common Cathode</text>
+`;
+if (isConducting) {
+s += `
+<line x1="540" y1="
+p
+i
+n
+Y
+−
+22
+"
+x
+2
+=
+"
+685
+"
+y
+2
+=
+"
+pinY−22"x2="685"y2="
+{pinY-22}" stroke="#fbbf24" stroke-width="2" marker-end="url(#arrow-amber)"/>
+<text x="612" y="${pinY-27}" fill="#fbbf24" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">I (Source from IC)</text>
+`;
+}
+}
+
+
+if (isConducting) {
+s += `
+<line x1="636" y1="
+p
+i
+n
+Y
+−
+16
+"
+x
+2
+=
+"
+644
+"
+y
+2
+=
+"
+pinY−16"x2="644"y2="
+{pinY-26}" stroke="#ff4538" stroke-width="1.8" marker-end="url(#arrow-red)"/>
+<line x1="644" y1="
+p
+i
+n
+Y
+−
+13
+"
+x
+2
+=
+"
+652
+"
+y
+2
+=
+"
+pinY−13"x2="652"y2="
+{pinY-23}" stroke="#ff4538" stroke-width="1.8" marker-end="url(#arrow-red)"/>
+`;
+}
+
+
+svg.innerHTML = s;
+}
+
+
+/**
+* ============================================================================
+* 6. MULTI-DIGIT 7447 ZERO SUPPRESSION CASCADE (LEADING & TRAILING)
+* ============================================================================
+*/
+function setZsMode(mode) {
+state.zsMode = mode;
+if (mode === 'leading') {
+state.zsDigits = ['0000', '0000', '0011', '1001']; // 0039 -> __39
+document.getElementById('zs-desc-box').innerHTML =
+`<strong>Nguyên lý Leading Zero Suppression (Xóa số 0 đứng đầu — VD: 0039 → 39):</strong> Nối chân <code>RBI' = 0</code> (GND) ở IC 7447 ngoài cùng bên trái, và nối dây <code>BI'/RBO'</code> sang <code>RBI'</code> từ <b>trái sang phải</b>. Các tầng có <code>ABCD = 0000</code> và <code>RBI' = 0</code> sẽ tự <b>Blanked</b> và truyền <code>RBO' = 0</code> tiếp cho tới khi gặp số khác 0 đầu tiên.`;
+} else {
+state.zsDigits = ['0101', '0111', '0000', '0000']; // 57.00 -> 57.__
+document.getElementById('zs-desc-box').innerHTML =
+`<strong>Nguyên lý Trailing Zero Suppression (Xóa số 0 thập phân đứng cuối — VD: 57.00 → 57.):</strong> Nối chân <code>RBI' = 0</code> (GND) ở IC 7447 ngoài cùng bên phải (hàng phần trăm), và nối dây <code>BI'/RBO'</code> sang <code>RBI'</code> ngược từ <b>phải sang trái</b>. Các số 0 vô nghĩa sau dấu phẩy tự tắt cho tới khi gặp chữ số khác 0.`;
+}
+renderZeroSuppression();
+}
+
+
+function updateZsDigit(idx, val) {
+const cleaned = val.trim();
+if (/^[01]{4}$/.test(cleaned)) {
+state.zsDigits[idx] = cleaned;
+renderZeroSuppression();
+}
+}
+
+
+function renderZeroSuppression() {
+document.getElementById('btn-zs-leading').style.background = state.zsMode === 'leading' ? '#2563eb' : '#0f172a';
+document.getElementById('btn-zs-trailing').style.background = state.zsMode === 'trailing' ? '#2563eb' : '#0f172a';
+
+
+const stages = state.zsDigits.map((bits, idx) => ({
+idx,
+bits,
+dec: parseInt(bits, 2),
+rbi: 1,
+rbo: 1,
+blanked: false
+}));
+
+
+// Ripple calculation: Left-to-Right for Leading, Right-to-Left for Trailing
+const order = state.zsMode === 'leading' ? [0, 1, 2, 3] : [3, 2, 1, 0];
+let ripple = 0; // Root RBI' tied to GND (0)
+order.forEach(idx => {
+const st = stages[idx];
+st.rbi = ripple;
+if (st.rbi === 0 && st.dec === 0) {
+st.blanked = true;
+st.rbo = 0;
+} else {
+st.blanked = false;
+st.rbo = 1;
+}
+ripple = st.rbo;
+});
+
+
+// Render 4 digit cards with mini 7-segment SVG
+const grid = document.getElementById('zs-digits-grid');
+grid.innerHTML = stages.map(st => {
+const pattern = st.blanked
+? { a:0,b:0,c:0,d:0,e:0,f:0,g:0 }
+: (st.dec <= 9 ? TRUTH_TABLE_0_TO_9[st.dec] : REAL_7447_INVALID_PATTERNS[st.dec]);
+const showDp = (state.zsMode === 'leading' && st.idx === 3) || (state.zsMode === 'trailing' && st.idx === 1);
+
+
+return `
+<div class="zs-stage-card ${st.blanked ? 'blanked' : ''}">
+<div style="font-size:0.74rem; color:#94a3b8; font-weight:700;">IC 7447 #${st.idx + 1}</div>
+<input type="text" class="zs-digit-input" maxlength="4" value="
+s
+t
+.
+b
+i
+t
+s
+"
+o
+n
+c
+h
+a
+n
+g
+e
+=
+"
+u
+p
+d
+a
+t
+e
+Z
+s
+D
+i
+g
+i
+t
+(
+st.bits"onchange="updateZsDigit(
+{st.idx}, this.value)" />
+<div class="zs-pin-badges">
+<span class="zs-badge 
+s
+t
+.
+r
+b
+i
+=
+=
+=
+0
+?
+′
+l
+o
+w
+′
+:
+′
+h
+i
+g
+h
+′
+"
+>
+R
+B
+I
+′
+=
+st.rbi===0? 
+′
+ low 
+′
+ : 
+′
+ high 
+′
+ ">RBI 
+′
+ =
+{st.rbi}</span>
+<span class="zs-badge 
+s
+t
+.
+r
+b
+o
+=
+=
+=
+0
+?
+′
+l
+o
+w
+′
+:
+′
+h
+i
+g
+h
+′
+"
+>
+R
+B
+O
+′
+=
+st.rbo===0? 
+′
+ low 
+′
+ : 
+′
+ high 
+′
+ ">RBO 
+′
+ =
+{st.rbo}</span>
+</div>
+${buildMini7SegSvg(pattern, showDp)}
+<div style="font-size:0.75rem; font-weight:700; color:${st.blanked ? '#94a3b8' : '#38bdf8'};">
+${st.blanked ? 'BLANKED (Tắt)' : `Hiển thị: ${st.dec}`}
+</div>
+</div>
+`;
+}).join('');
+
+
+// Render Wiring Cascade Diagram SVG
+const svg = document.getElementById('zs-cascade-svg');
+let s = '';
+stages.forEach((st, i) => {
+const x = 60 + i * 175;
+const y = 75;
+s += `
+<rect x="
+x
+"
+y
+=
+"
+x"y="
+{y}" width="115" height="72" rx="8" fill="#1e293b" stroke="${st.blanked ? '#64748b' : '#38bdf8'}" stroke-width="2"/>
+<text x="
+x
++
+57
+"
+y
+=
+"
+x+57"y="
+{y+26}" fill="#f8fafc" font-family="Consolas" font-size="14" font-weight="bold" text-anchor="middle">7447</text>
+<text x="
+x
++
+57
+"
+y
+=
+"
+x+57"y="
+{y+44}" fill="#94a3b8" font-family="Consolas" font-size="10" text-anchor="middle">ABCD=${st.bits}</text>
+<text x="
+x
++
+16
+"
+y
+=
+"
+x+16"y="
+{y+15}" fill="${st.rbi===0?'#38bdf8':'#ef4444'}" font-family="Consolas" font-size="9" font-weight="bold">RBI</text>
+<text x="
+x
++
+95
+"
+y
+=
+"
+x+95"y="
+{y+15}" fill="${st.rbo===0?'#38bdf8':'#ef4444'}" font-family="Consolas" font-size="9" font-weight="bold" text-anchor="end">RBO</text>
+<text x="
+x
++
+57
+"
+y
+=
+"
+x+57"y="
+{y+95}" fill="${st.blanked?'#94a3b8':'#ff4538'}" font-family="Consolas" font-size="12" font-weight="bold" text-anchor="middle">
+${st.blanked ? '[Blanked]' : `[Digit ${st.dec}]`}
+</text>
+`;
+});
+
+
+if (state.zsMode === 'leading') {
+// GND -> IC0 RBI, then RBO(i) -> RBI(i+1)
+s += `
+<polyline points="25,115 25,52 72,52 72,75" fill="none" stroke="#38bdf8" stroke-width="2"/>
+<line x1="15" y1="115" x2="35" y2="115" stroke="#38bdf8" stroke-width="2.5"/>
+<line x1="19" y1="120" x2="31" y2="120" stroke="#38bdf8" stroke-width="2"/>
+<text x="25" y="134" fill="#38bdf8" font-family="Consolas" font-size="10" text-anchor="middle">GND(0)</text>
+`;
+for (let i = 0; i < 3; i++) {
+const x1 = 60 + i * 175 + 102;
+const x2 = 60 + (i + 1) * 175 + 14;
+const col = stages[i].rbo === 0 ? '#38bdf8' : '#ef4444';
+s += `
+<polyline points="${x1},75 ${x1},48 ${x2},48 
+x
+2
+,
+75
+"
+f
+i
+l
+l
+=
+"
+n
+o
+n
+e
+"
+s
+t
+r
+o
+k
+e
+=
+"
+x2,75"fill="none"stroke="
+{col}" stroke-width="2"/>
+<text x="
+(
+x
+1
++
+x
+2
+)
+/
+2
+"
+y
+=
+"
+42
+"
+f
+i
+l
+l
+=
+"
+(x1+x2)/2"y="42"fill="
+{col}" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">${stages[i].rbo}</text>
+`;
+}
+} else {
+// GND -> IC3 RBI, then RBO(i) -> RBI(i-1)
+const lastX = 60 + 3 * 175 + 14;
+s += `
+<polyline points="725,115 725,52 ${lastX},52 ${lastX},75" fill="none" stroke="#38bdf8" stroke-width="2"/>
+<line x1="715" y1="115" x2="735" y2="115" stroke="#38bdf8" stroke-width="2.5"/>
+<line x1="719" y1="120" x2="731" y2="120" stroke="#38bdf8" stroke-width="2"/>
+<text x="725" y="134" fill="#38bdf8" font-family="Consolas" font-size="10" text-anchor="middle">GND(0)</text>
+`;
+for (let i = 3; i > 0; i--) {
+const xFrom = 60 + i * 175 + 102;
+const xTo = 60 + (i - 1) * 175 + 14;
+const yLoop = 48 - (3 - i) * 11;
+const col = stages[i].rbo === 0 ? '#38bdf8' : '#ef4444';
+s += `
+<polyline points="${xFrom},75 
+x
+F
+r
+o
+m
+,
+xFrom,
+{yLoop} 
+x
+T
+o
+,
+xTo,
+{yLoop} 
+x
+T
+o
+,
+75
+"
+f
+i
+l
+l
+=
+"
+n
+o
+n
+e
+"
+s
+t
+r
+o
+k
+e
+=
+"
+xTo,75"fill="none"stroke="
+{col}" stroke-width="1.8"/>
+<text x="
+(
+x
+F
+r
+o
+m
++
+x
+T
+o
+)
+/
+2
+"
+y
+=
+"
+(xFrom+xTo)/2"y="
+{yLoop-3}" fill="
+c
+o
+l
+"
+f
+o
+n
+t
+−
+f
+a
+m
+i
+l
+y
+=
+"
+C
+o
+n
+s
+o
+l
+a
+s
+"
+f
+o
+n
+t
+−
+s
+i
+z
+e
+=
+"
+10
+"
+f
+o
+n
+t
+−
+w
+e
+i
+g
+h
+t
+=
+"
+b
+o
+l
+d
+"
+t
+e
+x
+t
+−
+a
+n
+c
+h
+o
+r
+=
+"
+m
+i
+d
+d
+l
+e
+"
+>
+col"font−family="Consolas"font−size="10"font−weight="bold"text−anchor="middle">
+{stages[i].rbo}</text>
+`;
+}
+}
+
+
+svg.innerHTML = s;
+}
+
+
+function buildMini7SegSvg(pat, dpOn) {
+const c = on => (on ? '#ff2e1f' : '#1e293b');
+return `
+<svg width="54" height="84" viewBox="0 0 54 84">
+<rect x="2" y="2" width="50" height="80" rx="6" fill="#090d16" stroke="#334155"/>
+<rect x="14" y="8" width="22" height="5" rx="2" fill="${c(pat.a)}"/>
+<rect x="36" y="13" width="5" height="24" rx="2" fill="${c(pat.b)}"/>
+<rect x="36" y="43" width="5" height="24" rx="2" fill="${c(pat.c)}"/>
+<rect x="14" y="67" width="22" height="5" rx="2" fill="${c(pat.d)}"/>
+<rect x="9" y="43" width="5" height="24" rx="2" fill="${c(pat.e)}"/>
+<rect x="9" y="13" width="5" height="24" rx="2" fill="${c(pat.f)}"/>
+<rect x="14" y="38" width="22" height="5" rx="2" fill="${c(pat.g)}"/>
+<circle cx="45" cy="70" r="2.8" fill="${c(dpOn)}"/>
+</svg>
+`;
+}
+
+
+/**
+* ============================================================================
+* 7. FIRST-YEAR STUDENT DYNAMIC EXPLANATION ("ĐANG XẢY RA GÌ?")
+* ============================================================================
+*/
+function renderExplanation(circuit) {
+const litSegs = SEGMENTS.filter(s => circuit.physicalLit[s]);
+const offSegs = SEGMENTS.filter(s => !circuit.physicalLit[s]);
+const seg = state.selectedSeg;
+const sol = getCurrentKmapSolution(seg);
+const activeImps = sol.implicants.filter(imp => matchPattern(imp.pattern, circuit.dec));
+
+
+const step1 = circuit.isValidBCD
+? `Ngõ vào 4-bit <b>ABCD = 
+c
+i
+r
+c
+u
+i
+t
+.
+b
+i
+n
+S
+t
+r
+<
+/
+b
+>
+(
+A
+l
+a
+ˋ
+M
+S
+B
+t
+r
+ọ
+n
+g
+s
+o
+^
+ˊ
+8
+,
+D
+l
+a
+ˋ
+L
+S
+B
+t
+r
+ọ
+n
+g
+s
+o
+^
+ˊ
+1
+)
+t
+ươ
+n
+g
+ứ
+n
+g
+v
+ớ
+i
+g
+i
+a
+ˊ
+t
+r
+ị
+t
+h
+ậ
+p
+p
+h
+a
+^
+n
+<
+b
+>
+circuit.binStr</b>(Al 
+a
+ˋ
+ MSBtrọngs 
+o
+^
+ 
+ˊ
+ 8,Dl 
+a
+ˋ
+ LSBtrọngs 
+o
+^
+ 
+ˊ
+ 1)tươngứngvớigi 
+a
+ˊ
+ trịthậpph 
+a
+^
+ n<b>
+{circuit.dec}</b> (mã BCD hợp lệ 0–9).`
+: `Ngõ vào <b>ABCD = 
+c
+i
+r
+c
+u
+i
+t
+.
+b
+i
+n
+S
+t
+r
+<
+/
+b
+>
+c
+o
+ˊ
+g
+i
+a
+ˊ
+t
+r
+ị
+t
+h
+ậ
+p
+p
+h
+a
+^
+n
+l
+a
+ˋ
+<
+b
+>
+circuit.binStr</b>c 
+o
+ˊ
+ gi 
+a
+ˊ
+ trịthậpph 
+a
+^
+ nl 
+a
+ˋ
+ <b>
+{circuit.dec}</b> (nằm ngoài phạm vi 0–9 của mã BCD chuẩn, được xem là <b>Don't care X</b> khi thiết kế mạch).`;
+
+
+const step2 = litSegs.length === 0
+? `<b>Không có đoạn LED nào sáng</b> (${circuit.statusNote}).`
+: `Các đoạn đang bật sáng: <b>
+l
+i
+t
+S
+e
+g
+s
+.
+j
+o
+i
+n
+(
+′
+,
+′
+)
+<
+/
+b
+>
+(
+c
+a
+ˊ
+c
+đ
+o
+ạ
+n
+t
+a
+˘
+ˊ
+t
+:
+<
+b
+>
+litSegs.join( 
+′
+ , 
+′
+ )</b>(c 
+a
+ˊ
+ cđoạnt 
+a
+˘
+ 
+ˊ
+ t:<b>
+{offSegs.length ? offSegs.join(', ') : 'không có'}</b>) để tạo thành hình chữ số <b>${circuit.isValidBCD ? circuit.dec : 'ký tự đặc biệt 7447'}</b> theo bảng sự thật.`;
+
+
+const step3 = `Với đoạn <b>
+s
+e
+g
+<
+/
+b
+>
+đ
+a
+n
+g
+c
+h
+ọ
+n
+(
+seg</b>đangchọn(
+{state.kmapPolarity === 'HIGH' ? 'Active-HIGH gom số 1' : 'Active-LOW gom số 0'}), từ K-map 4 biến ta rút gọn được: <code>
+s
+o
+l
+.
+e
+x
+p
+r
+e
+s
+s
+i
+o
+n
+<
+/
+c
+o
+d
+e
+>
+.
+T
+ạ
+i
+i
+n
+p
+u
+t
+<
+b
+>
+sol.expression</code>.Tạiinput<b>
+{circuit.binStr}</b>, ${
+activeImps.length > 0
+? `các nhóm <b>${activeImps.map(i => i.term).join(', ')}</b> cho giá trị <b>1</b>.`
+: `không có nhóm nào bằng <b>1</b>.`
+}`;
+
+
+const outLevel = circuit.icOutputs[seg] === 1 ? 'HIGH (+5V)' : 'LOW (0V)';
+let step4 = '';
+if (state.mode === 'CA') {
+step4 = `Chế độ <b>Common Anode</b>: Chân chung nối <b>+5V (VCC)</b>. Với đoạn <b>${seg}</b>, ngõ ra IC 
+s
+t
+a
+t
+e
+.
+i
+c
+T
+y
+p
+e
+đ
+a
+n
+g
+ở
+m
+ứ
+c
+<
+b
+>
+state.icTypeđangởmức<b>
+{outLevel}</b>. ${
+circuit.physicalLit[seg]
+? `Vì ngõ ra IC kéo xuống <b>LOW (0V)</b>, dòng điện chảy từ <b>+5V VCC → Common Anode → LED ${seg} → Điện trở 330Ω → Chân IC (hút dòng xuống GND)</b> làm LED sáng.`
+: `Vì ngõ ra IC ở mức <b>HIGH (+5V)</b>, hai đầu LED đẳng thế (5V - 5V = 0V) nên LED tắt.`
+}`;
+} else {
+step4 = `Chế độ <b>Common Cathode</b>: Chân chung nối <b>GND (0V)</b>. Với đoạn <b>${seg}</b>, ngõ ra IC 
+s
+t
+a
+t
+e
+.
+i
+c
+T
+y
+p
+e
+đ
+a
+n
+g
+ở
+m
+ứ
+c
+<
+b
+>
+state.icTypeđangởmức<b>
+{outLevel}</b>. ${
+circuit.physicalLit[seg]
+? `Dòng điện chảy từ <b>Chân IC (mức HIGH +5V) → Điện trở 330Ω → LED ${seg} → Common Cathode → GND (0V)</b>.`
+: (state.icType === '7447'
+? `Lưu ý: IC 7447 có ngõ ra Active-LOW Open-Collector nên không cấp nguồn dương được cho Common Cathode!`
+: `Ngõ ra IC đang ở mức LOW (0V) bằng với GND nên LED tắt.`)
+}`;
+}
+
+
+let trapText = '';
+if (state.mode === 'CC' && state.icType === '7447') {
+trapText = `<b>Bẫy thi kinh điển HCMUT:</b> Dùng IC <b>7447</b> cho LED <b>Common Cathode</b>! Nhớ quy tắc vàng: <b>7447</b> (Active-LOW) đi với <b>Common Anode</b>; <b>7448</b> (Active-HIGH) đi với <b>Common Cathode</b>.`;
+} else if (!circuit.isValidBCD) {
+trapText = `<b>Bẫy thi K-map BCD:</b> Các tổ hợp <code>1010–1111</code> (10–15) phải điền là <b>Don't care (X)</b> chứ <b>không phải 0</b>. Nếu điền 0, bạn sẽ không gom được nhóm lớn trên K-map!`;
+} else if (circuit.dec === 0) {
+trapText = `<b>Bẫy thi Leading/Trailing Zero Suppression:</b> Khi ghép nhiều LED 7 đoạn (như <code>0039</code> hoặc <code>57.00</code>), nếu chân <code>RBI' = 0</code> và <code>ABCD = 0000</code>, IC 7447 sẽ tự tắt số 0 vô nghĩa và xuất <code>RBO' = 0</code> sang tầng kế tiếp (thử mở tab <b>Ghép Tầng 7447</b> ở bên trái!).`;
+} else {
+trapText = `<b>Bẫy thi thứ tự bit (MSB vs LSB):</b> Đề thi Bách Khoa hay đổi ký hiệu chân từ <code>A B C D</code> sang <code>8 4 2 1</code> hoặc <code>D C B A</code>. Luôn kiểm tra bit nào là <b>MSB (trọng số 8)</b> trước khi tra hàng/cột K-map!`;
+}
+
+
+document.getElementById('explain-container').innerHTML = `
+<div class="explain-step"><strong>1. Mã BCD &amp; Giá trị thập phân</strong><p>${step1}</p></div>
+<div class="explain-step"><strong>2. Các đoạn LED sáng &amp; Lý do</strong><p>${step2}</p></div>
+<div class="explain-step"><strong>3. Biểu thức Boolean &amp; K-map (đoạn 
+s
+e
+g
+)
+<
+/
+s
+t
+r
+o
+n
+g
+>
+<
+p
+>
+seg)</strong><p>
+{step3}</p></div>
+<div class="explain-step"><strong>4. Mức logic ngõ ra IC &amp; Chiều dòng điện</strong><p>${step4}</p></div>
+<div class="explain-step trap"><strong>5. Bẫy thi Digital Systems (HCMUT)</strong><p>${trapText}</p></div>
+`;
+}
+
+
+/**
+* ============================================================================
+* 8. UI EVENT HANDLERS & MASTER RENDER ORCHESTRATOR
+* ============================================================================
+*/
+function updateAll() {
+const circuit = computeCircuitState();
+
+
+['A', 'B', 'C', 'D'].forEach(bit => {
+const box = document.getElementById(`sw-${bit}`);
+const valEl = document.getElementById(`val-${bit}`);
+valEl.textContent = state[bit];
+box.classList.toggle('on', state[bit] === 1);
+});
+
+
+const dpBox = document.getElementById('sw-DP');
+document.getElementById('val-DP').textContent = state.DP;
+dpBox.classList.toggle('on', state.DP === 1);
+
+
+const textInput = document.getElementById('bin-text-input');
+if (document.activeElement !== textInput) {
+textInput.value = circuit.binStr;
+textInput.classList.remove('invalid');
+document.getElementById('input-error-msg').textContent = '';
+}
+
+
+document.getElementById('readout-bcd').textContent = circuit.binStr;
+document.getElementById('readout-dec').textContent = circuit.isValidBCD
+? `${circuit.dec}`
+: `${circuit.dec} (Invalid BCD)`;
+
+
+document.getElementById('dontcare-alert').classList.toggle('visible', !circuit.isValidBCD);
+
+
+['LT', 'RBI', 'BI'].forEach(p => {
+const el = document.getElementById(`pin-${p.toLowerCase()}`);
+const label = p === 'BI' ? `BI'/RBO' = 
+s
+t
+a
+t
+e
+.
+c
+t
+r
+l
+P
+i
+n
+s
+.
+B
+I
+/
+state.ctrlPins.BI/
+{circuit.rboOut}` : `${p}' = ${state.ctrlPins[p]}`;
+el.textContent = label;
+el.classList.toggle('active-low-triggered', state.ctrlPins[p] === 0);
+});
+
+
+document.getElementById('btn-mode-ca').className = state.mode === 'CA' ? 'mode-btn active-ca' : 'mode-btn';
+document.getElementById('btn-mode-cc').className = state.mode === 'CC' ? 'mode-btn active-cc' : 'mode-btn';
+
+
+if (state.mode === 'CA') {
+document.getElementById('hud-mode-title').textContent = '⚡ Chế độ: COMMON ANODE (Active-LOW)';
+document.getElementById('hud-flow-desc').innerHTML =
+'Anode chung nối <b>+5V (VCC)</b>. IC kéo chân output xuống <b>LOW (0V)</b> để hút dòng (sink) làm LED sáng.';
+} else {
+document.getElementById('hud-mode-title').textContent = '⚡ Chế độ: COMMON CATHODE (Active-HIGH)';
+document.getElementById('hud-flow-desc').innerHTML =
+'Cathode chung nối <b>GND (0V)</b>. Cần IC xuất mức <b>HIGH (+5V)</b> (như IC 7448) để cấp dòng làm LED sáng.';
+}
+
+
+update3DScene(circuit);
+renderKMapSection(circuit);
+renderIcSchematic(circuit);
+renderZeroSuppression();
+renderExplanation(circuit);
+}
+
+
+function toggleBit(bit) {
+state[bit] = state[bit] ^ 1;
+updateAll();
+}
+
+
+function toggleDP() {
+state.DP = state.DP ^ 1;
+updateAll();
+}
+
+
+function handleTextInput(raw) {
+const inputEl = document.getElementById('bin-text-input');
+const errEl = document.getElementById('input-error-msg');
+const cleaned = raw.trim();
+
+
+if (!/^[01]{4}$/.test(cleaned)) {
+inputEl.classList.add('invalid');
+errEl.textContent = '⚠ Vui lòng nhập đúng 4 ký tự nhị phân chỉ gồm 0 và 1 (ví dụ: 0101).';
+return;
+}
+
+
+inputEl.classList.remove('invalid');
+errEl.textContent = '';
+state.A = Number(cleaned[0]);
+state.B = Number(cleaned[1]);
+state.C = Number(cleaned[2]);
+state.D = Number(cleaned[3]);
+updateAll();
+}
+
+
+function resetInputs() {
+state.A = 0; state.B = 0; state.C = 0; state.D = 0; state.DP = 0;
+state.ctrlPins = { LT: 1, RBI: 1, BI: 1 };
+updateAll();
+}
+
+
+function setDisplayMode(mode) {
+state.mode = mode;
+if (mode === 'CA' && state.icType === '7448') {
+state.icType = '7447';
+}
+updateAll();
+}
+
+
+function setInvalidMode(invMode) {
+state.invalidMode = invMode;
+updateAll();
+}
+
+
+function toggleCtrlPin(pin) {
+state.ctrlPins[pin] = state.ctrlPins[pin] ^ 1;
+updateAll();
+}
+
+
+function selectSegment(seg) {
+state.selectedSeg = seg;
+updateAll();
+}
+
+
+function setKmapPolarity(pol) {
+state.kmapPolarity = pol;
+updateAll();
+}
+
+
+function toggleKmapGuide() {
+state.kmapGuideOpen = !state.kmapGuideOpen;
+updateAll();
+}
+
+
+function setGuideStep(step) {
+state.guideStep = step;
+updateAll();
+}
+
+
+function toggleAllKmaps() {
+state.showAllKmaps = !state.showAllKmaps;
+document.getElementById('btn-toggle-all-kmap').textContent = state.showAllKmaps
+? 'Xem 1 K-map chi tiết'
+: 'Xem cả 7 K-map';
+updateAll();
+}
+
+
+function toggleKmapVisibility() {
+state.kmapVisible = !state.kmapVisible;
+document.getElementById('kmap-body').style.display = state.kmapVisible ? 'block' : 'none';
+document.getElementById('btn-toggle-kmap-vis').textContent = state.kmapVisible ? 'Ẩn K-map' : 'Hiện K-map';
+}
+
+
+function switchLeftTab(tab) {
+state.leftTab = tab;
+const threeCont = document.getElementById('three-container');
+const icPanel = document.getElementById('ic-panel');
+const zsPanel = document.getElementById('zs-panel');
+const tab3d = document.getElementById('tab-3d');
+const tabIc = document.getElementById('tab-ic');
+const tabZs = document.getElementById('tab-zs');
+const headerBtnText = document.getElementById('btn-open-ic-text');
+
+
+threeCont.style.display = 'none';
+icPanel.classList.remove('active');
+zsPanel.classList.remove('active');
+tab3d.classList.remove('active');
+tabIc.classList.remove('active');
+tabZs.classList.remove('active');
+
+
+if (tab === 'ic') {
+icPanel.classList.add('active');
+tabIc.classList.add('active');
+headerBtnText.textContent = 'Quay lại cảnh 3D';
+} else if (tab === 'zs') {
+zsPanel.classList.add('active');
+tabZs.classList.add('active');
+headerBtnText.textContent = 'Xem bên trong 7447';
+} else {
+threeCont.style.display = 'block';
+tab3d.classList.add('active');
+headerBtnText.textContent = 'Xem bên trong 7447';
+onWindowResize();
+}
+}
+
+
+function toggleLeftView() {
+switchLeftTab(state.leftTab === 'ic' ? '3d' : 'ic');
+}
+
+
+function setIcType(icType) {
+state.icType = icType;
+updateAll();
+}
+
+
+function applyTestCase(bits, mode, invalidMode) {
+state.A = Number(bits[0]);
+state.B = Number(bits[1]);
+state.C = Number(bits[2]);
+state.D = Number(bits[3]);
+state.ctrlPins = { LT: 1, RBI: 1, BI: 1 };
+state.mode = mode;
+state.invalidMode = invalidMode;
+if (mode === 'CA') state.icType = '7447';
+document.querySelector(`input[name="invalidMode"][value="${invalidMode}"]`).checked = true;
+updateAll();
+}
+
+
+window.addEventListener('DOMContentLoaded', () => {
+initThreeScene();
+updateAll();
+});
+</script>
+</body>
+</html>

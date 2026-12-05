@@ -1,0 +1,3215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D TFT-LCD Internal Architecture | Học Từ Zero Đến Chuyên Sâu</title>
+<!-- Core Three.js r128 from cdnjs; smooth camera orbit/pan/zoom/fly-to is built-in below -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+--bg-app: #080c14;
+--bg-panel: #0f172a;
+--bg-card: #1e293b;
+--border: #334155;
+--text-main: #f8fafc;
+--text-muted: #94a3b8;
+--blue: #38bdf8;
+--indigo: #818cf8;
+--emerald: #34d399;
+--amber: #fbbf24;
+--rose: #fb7185;
+/* Pale yellow card theme for beginner-friendly simplified explanations */
+--simple-bg: #fef9c3;
+--simple-border: #eab308;
+--simple-title: #854d0e;
+--simple-text: #1e293b;
+--simple-accent: #a16207;
+--font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+--font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+}
+
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+
+html, body {
+height: 100%;
+font-family: var(--font-sans);
+background: var(--bg-app);
+color: var(--text-main);
+line-height: 1.6;
+font-size: 15px;
+}
+
+
+body {
+display: flex;
+flex-direction: column;
+overflow: hidden;
+}
+
+
+/* DISPLAY MODE VISIBILITY RULES */
+body.mode-simple .tech-only { display: none !important; }
+body.mode-tech .simple-only { display: none !important; }
+
+
+@media (max-width: 1080px) {
+body { height: auto; overflow: auto; }
+}
+
+
+/* HEADER */
+header {
+flex-shrink: 0;
+background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+border-bottom: 1px solid var(--border);
+padding: 12px 20px;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 12px;
+z-index: 30;
+}
+
+
+.brand { display: flex; align-items: center; gap: 12px; }
+.badge {
+background: linear-gradient(135deg, #0284c7, #4f46e5);
+color: #fff;
+font-weight: 800;
+font-size: 0.78rem;
+padding: 6px 10px;
+border-radius: 8px;
+letter-spacing: 0.5px;
+white-space: nowrap;
+}
+.brand h1 { font-size: 1.08rem; font-weight: 700; line-height: 1.3; }
+.brand p { font-size: 0.8rem; color: var(--text-muted); }
+
+
+.header-controls {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+gap: 10px;
+}
+
+
+/* SIMPLE vs TECHNICAL MODE TOGGLE */
+.level-switch {
+display: inline-flex;
+background: #090e1a;
+border: 2px solid var(--amber);
+border-radius: 10px;
+padding: 3px;
+gap: 4px;
+}
+.level-btn {
+background: transparent;
+border: none;
+color: #cbd5e1;
+padding: 6px 13px;
+border-radius: 7px;
+font-size: 0.85rem;
+font-weight: 700;
+cursor: pointer;
+transition: all 0.16s ease;
+}
+.level-btn.active-simple {
+background: #facc15;
+color: #0f172a;
+box-shadow: 0 2px 8px rgba(250, 204, 21, 0.35);
+}
+.level-btn.active-tech {
+background: #0284c7;
+color: #ffffff;
+box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
+}
+
+
+/* MAIN VIEW SWITCHER TABS */
+.mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.mode-tab {
+background: #0f172a;
+border: 1px solid var(--border);
+color: var(--text-muted);
+padding: 7px 12px;
+border-radius: 8px;
+font-size: 0.82rem;
+font-weight: 700;
+cursor: pointer;
+transition: all 0.16s ease;
+}
+.mode-tab:hover { border-color: var(--blue); color: #fff; }
+.mode-tab.active {
+background: #2563eb;
+border-color: #60a5fa;
+color: #fff;
+box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+}
+
+
+/* WORKSPACE SPLIT */
+.workspace {
+flex: 1;
+min-height: 0;
+display: grid;
+grid-template-columns: 1.15fr 0.95fr;
+}
+@media (max-width: 1080px) {
+.workspace { grid-template-columns: 1fr; min-height: auto; }
+.left-stage { min-height: 540px; }
+}
+
+
+/* LEFT STAGE */
+.left-stage {
+position: relative;
+background: radial-gradient(circle at center, #162238 0%, #060911 100%);
+border-right: 1px solid var(--border);
+display: flex;
+flex-direction: column;
+min-height: 0;
+overflow: hidden;
+}
+
+
+#three-container {
+position: relative;
+flex: 1;
+width: 100%;
+height: 100%;
+min-height: 480px;
+user-select: none;
+}
+
+
+#three-canvas {
+display: block;
+width: 100%;
+height: 100%;
+outline: none;
+touch-action: none;
+cursor: grab;
+}
+#three-canvas:active { cursor: grabbing; }
+
+
+/* HUD OVERLAYS ON 3D CANVAS */
+.hud-top {
+position: absolute;
+top: 12px;
+left: 12px;
+right: 12px;
+display: flex;
+flex-wrap: wrap;
+justify-content: space-between;
+align-items: flex-start;
+gap: 10px;
+pointer-events: none;
+z-index: 10;
+}
+
+
+.hud-card {
+background: rgba(15, 23, 42, 0.9);
+backdrop-filter: blur(8px);
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 12px 14px;
+pointer-events: auto;
+max-width: 540px;
+}
+.hud-header-row {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+margin-bottom: 6px;
+}
+.hud-card h2 { font-size: 0.92rem; color: var(--blue); }
+.hud-card p { font-size: 0.8rem; color: #e2e8f0; line-height: 1.45; }
+.hud-card.collapsed p,
+.hud-card.collapsed .cam-row { display: none; }
+
+
+.cam-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.mini-btn {
+background: #1e293b;
+border: 1px solid #475569;
+color: #e2e8f0;
+padding: 6px 10px;
+border-radius: 7px;
+font-size: 0.78rem;
+font-weight: 700;
+cursor: pointer;
+transition: all 0.15s;
+}
+.mini-btn:hover { background: #334155; color: #fff; border-color: var(--blue); }
+.mini-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+.mini-btn.btn-highlight {
+background: #eab308;
+border-color: #fde047;
+color: #0f172a;
+}
+.mini-btn.btn-highlight:hover { background: #facc15; color: #0f172a; }
+.mini-btn.btn-tour {
+background: #10b981;
+border-color: #34d399;
+color: #06281e;
+}
+.mini-btn.btn-tour:hover { background: #34d399; }
+
+
+/* Live Output Pixel Transmission Badge */
+.pixel-meter {
+background: rgba(15, 23, 42, 0.92);
+backdrop-filter: blur(8px);
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 10px 14px;
+pointer-events: auto;
+display: flex;
+align-items: center;
+gap: 10px;
+font-size: 0.82rem;
+}
+.pixel-swatch {
+width: 34px;
+height: 34px;
+border-radius: 7px;
+border: 2px solid #64748b;
+background: #f8fafc;
+box-shadow: 0 0 12px rgba(248, 250, 252, 0.45);
+transition: all 0.15s ease;
+}
+
+
+/* STEP-BY-STEP TOUR OVERLAY BANNER */
+.tour-banner {
+position: absolute;
+bottom: 58px;
+left: 14px;
+right: 14px;
+background: rgba(254, 249, 195, 0.96);
+color: #1e293b;
+border: 2px solid #eab308;
+border-radius: 12px;
+padding: 12px 16px;
+box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+display: none;
+flex-direction: column;
+gap: 8px;
+z-index: 15;
+}
+.tour-banner.active { display: flex; }
+.tour-top-row {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+}
+.tour-step-badge {
+background: #854d0e;
+color: #fef9c3;
+padding: 3px 10px;
+border-radius: 6px;
+font-size: 0.82rem;
+font-weight: 800;
+}
+.tour-text { font-size: 0.92rem; line-height: 1.5; color: #0f172a; }
+.tour-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+.tour-ctrl-btn {
+background: #1e293b;
+color: #f8fafc;
+border: none;
+padding: 5px 10px;
+border-radius: 6px;
+font-size: 0.78rem;
+font-weight: 700;
+cursor: pointer;
+}
+.tour-ctrl-btn:hover { background: #334155; }
+
+
+.hud-bottom {
+position: absolute;
+bottom: 12px;
+left: 12px;
+right: 12px;
+background: rgba(15, 23, 42, 0.9);
+backdrop-filter: blur(6px);
+border: 1px solid var(--border);
+border-radius: 9px;
+padding: 8px 14px;
+display: flex;
+flex-wrap: wrap;
+justify-content: space-between;
+align-items: center;
+gap: 8px;
+font-size: 0.78rem;
+color: var(--text-muted);
+pointer-events: none;
+z-index: 10;
+}
+
+
+/* CIRCUIT & RGB LAB PANEL (TAB 3) */
+#circuit-lab {
+display: none;
+flex: 1;
+flex-direction: column;
+padding: 18px;
+gap: 16px;
+overflow-y: auto;
+background: #0b1120;
+}
+#circuit-lab.active { display: flex; }
+
+
+.lab-card {
+background: var(--bg-card);
+border: 1px solid var(--border);
+border-radius: 12px;
+padding: 16px;
+}
+
+
+.lab-card h3 {
+font-size: 0.98rem;
+color: var(--blue);
+margin-bottom: 10px;
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 6px;
+}
+
+
+.tft-controls-bar {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 10px;
+margin-bottom: 12px;
+background: #0f172a;
+padding: 10px 12px;
+border-radius: 9px;
+border: 1px solid var(--border);
+}
+
+
+.tft-status-pill {
+font-family: var(--font-mono);
+font-size: 0.8rem;
+padding: 5px 10px;
+border-radius: 6px;
+font-weight: 700;
+}
+
+
+.svg-box {
+background: #080d18;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 10px;
+overflow-x: auto;
+display: flex;
+justify-content: center;
+}
+
+
+.rgb-grid {
+display: grid;
+grid-template-columns: 1fr 165px;
+gap: 16px;
+align-items: center;
+}
+@media (max-width: 640px) { .rgb-grid { grid-template-columns: 1fr; } }
+
+
+.slider-row {
+display: flex;
+align-items: center;
+gap: 10px;
+margin-bottom: 10px;
+font-size: 0.88rem;
+font-weight: 700;
+}
+.slider-row input[type="range"] { flex: 1; cursor: pointer; }
+
+
+.color-preview-box {
+height: 120px;
+border-radius: 12px;
+border: 2px solid #475569;
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+text-align: center;
+padding: 8px;
+font-family: var(--font-mono);
+font-weight: 800;
+font-size: 0.88rem;
+transition: background-color 0.15s ease;
+}
+
+
+.preset-pills { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.preset-pill {
+background: #0f172a;
+border: 1px solid var(--border);
+color: #e2e8f0;
+padding: 5px 10px;
+border-radius: 7px;
+font-size: 0.8rem;
+cursor: pointer;
+}
+.preset-pill:hover { border-color: var(--blue); }
+
+
+/* RIGHT STUDY PANEL */
+.right-panel {
+background: var(--bg-panel);
+padding: 18px;
+overflow-y: auto;
+min-height: 0;
+display: flex;
+flex-direction: column;
+gap: 18px;
+}
+
+
+.card {
+background: var(--bg-card);
+border: 1px solid var(--border);
+border-radius: 14px;
+padding: 16px 18px;
+box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+}
+
+
+.card-header {
+display: flex;
+flex-wrap: wrap;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+margin-bottom: 12px;
+padding-bottom: 9px;
+border-bottom: 1px solid rgba(148,163,184,0.18);
+}
+
+
+.card-title { font-size: 1rem; font-weight: 700; color: #f8fafc; }
+.ts-tag {
+font-family: var(--font-mono);
+font-size: 0.74rem;
+background: rgba(56, 189, 248, 0.15);
+color: var(--blue);
+border: 1px solid rgba(56, 189, 248, 0.35);
+padding: 3px 8px;
+border-radius: 6px;
+}
+
+
+/* BEGINNER SIMPLIFIED EXPLANATION CARD (PALE YELLOW) */
+.simple-box {
+background: var(--simple-bg);
+color: var(--simple-text);
+border: 2px solid var(--simple-border);
+border-radius: 12px;
+padding: 15px 16px;
+margin-top: 12px;
+box-shadow: 0 4px 14px rgba(234, 179, 8, 0.15);
+}
+.simple-box-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 8px;
+color: var(--simple-title);
+font-weight: 800;
+font-size: 0.96rem;
+margin-bottom: 10px;
+padding-bottom: 6px;
+border-bottom: 1px dashed #ca8a04;
+}
+.simple-list {
+list-style: none;
+display: flex;
+flex-direction: column;
+gap: 8px;
+font-size: 0.93rem;
+line-height: 1.55;
+}
+.simple-list li strong.s-lbl {
+color: var(--simple-accent);
+font-weight: 800;
+}
+.simple-summary {
+margin-top: 10px;
+background: #fef08a;
+border-left: 4px solid #a16207;
+padding: 9px 12px;
+border-radius: 0 8px 8px 0;
+font-weight: 800;
+font-size: 0.94rem;
+color: #422006;
+}
+.simple-extra-faq {
+margin-top: 10px;
+background: #fffbeb;
+border: 1.5px solid #f59e0b;
+border-radius: 9px;
+padding: 10px 12px;
+font-size: 0.89rem;
+color: #1e293b;
+line-height: 1.55;
+}
+
+
+/* DEDICATED FAQ / MYTH-BUSTER CARD (POLARIZED LIGHT: VERTICAL vs HORIZONTAL) */
+.faq-spotlight {
+background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), #1e293b);
+border: 2px solid rgba(56, 189, 248, 0.45);
+}
+.faq-bullets {
+list-style: none;
+display: flex;
+flex-direction: column;
+gap: 9px;
+margin-top: 10px;
+font-size: 0.91rem;
+color: #e2e8f0;
+}
+.faq-bullets li {
+background: #0f172a;
+border: 1px solid var(--border);
+border-left: 4px solid var(--blue);
+border-radius: 0 9px 9px 0;
+padding: 9px 12px;
+line-height: 1.55;
+}
+.faq-bullets li strong { color: #7dd3fc; }
+.faq-tip-box {
+margin-top: 11px;
+background: #fef9c3;
+color: #1e293b;
+border: 2px solid #eab308;
+border-radius: 10px;
+padding: 10px 13px;
+font-size: 0.9rem;
+line-height: 1.55;
+}
+.faq-tip-box strong { color: #854d0e; }
+
+
+/* START HERE (ZERO-TO-ONE) SECTION */
+.start-card {
+background: linear-gradient(180deg, rgba(16, 185, 129, 0.12), #1e293b);
+border: 2px solid rgba(52, 211, 153, 0.45);
+}
+.zero-q {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 12px 14px;
+margin-bottom: 10px;
+}
+.zero-q:last-child { margin-bottom: 0; }
+.zero-q-title {
+font-weight: 700;
+font-size: 0.94rem;
+color: #f8fafc;
+margin-bottom: 8px;
+}
+.zero-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.zero-reveal {
+display: none;
+margin-top: 8px;
+padding: 8px 12px;
+border-radius: 8px;
+font-size: 0.88rem;
+line-height: 1.5;
+}
+.zero-reveal.show { display: block; }
+.zero-hint {
+background: rgba(251, 191, 36, 0.14);
+border-left: 3px solid var(--amber);
+color: #fef08a;
+}
+.zero-ans {
+background: rgba(52, 211, 153, 0.15);
+border-left: 3px solid var(--emerald);
+color: #d1fae5;
+}
+
+
+/* TERM TOOLTIP (DASHED UNDERLINE + FLOATING POPUP) */
+.term-tip {
+border-bottom: 1.5px dashed #38bdf8;
+color: #7dd3fc;
+font-weight: 700;
+cursor: help;
+padding: 0 1px;
+border-radius: 3px;
+transition: background 0.15s;
+}
+.simple-box .term-tip,
+.faq-tip-box .term-tip {
+color: #0369a1;
+border-bottom-color: #0284c7;
+}
+.term-tip:hover, .term-tip:focus {
+background: rgba(56, 189, 248, 0.18);
+outline: none;
+}
+
+
+#term-tooltip {
+position: fixed;
+z-index: 9999;
+max-width: 310px;
+background: #0f172a;
+color: #f8fafc;
+border: 2px solid #38bdf8;
+border-radius: 10px;
+padding: 10px 13px;
+font-size: 0.86rem;
+line-height: 1.45;
+box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+pointer-events: none;
+opacity: 0;
+transform: translateY(4px);
+transition: opacity 0.15s ease, transform 0.15s ease;
+}
+#term-tooltip.visible {
+opacity: 1;
+transform: translateY(0);
+}
+#term-tooltip strong { color: #38bdf8; display: block; margin-bottom: 2px; }
+
+
+/* CONTROLS & LAYER LIST */
+.ctrl-block {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 11px 14px;
+margin-bottom: 11px;
+}
+.ctrl-label-row {
+display: flex;
+justify-content: space-between;
+align-items: center;
+gap: 8px;
+font-size: 0.86rem;
+font-weight: 700;
+margin-bottom: 6px;
+}
+.ctrl-block input[type="range"] { width: 100%; cursor: pointer; }
+
+
+.toggle-pair {
+display: grid;
+grid-template-columns: 1fr 1fr;
+gap: 8px;
+margin-top: 8px;
+}
+.toggle-opt {
+background: #0f172a;
+border: 1px solid var(--border);
+color: var(--text-muted);
+padding: 9px 10px;
+border-radius: 8px;
+font-size: 0.82rem;
+font-weight: 700;
+cursor: pointer;
+text-align: center;
+transition: all 0.15s;
+}
+.toggle-opt.active {
+background: rgba(56, 189, 248, 0.18);
+border-color: var(--blue);
+color: #fff;
+}
+
+
+.lc-class-card {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 12px 14px;
+margin-bottom: 10px;
+cursor: pointer;
+transition: all 0.15s;
+}
+.lc-class-card:hover { border-color: var(--blue); }
+.lc-class-card.selected {
+border-color: var(--emerald);
+background: rgba(16, 185, 129, 0.12);
+}
+
+
+.order-pill {
+background: #0f172a;
+border: 1px solid #334155;
+border-radius: 8px;
+padding: 9px 12px;
+font-size: 0.84rem;
+color: #cbd5e1;
+margin-bottom: 12px;
+line-height: 1.5;
+}
+
+
+.layer-list { display: flex; flex-direction: column; gap: 6px; }
+.layer-item {
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 10px;
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 9px;
+padding: 9px 12px;
+cursor: pointer;
+transition: all 0.14s ease;
+font-size: 0.86rem;
+}
+.layer-item:hover { border-color: var(--blue); background: #162238; }
+.layer-item.selected {
+border-color: #facc15;
+background: rgba(234, 179, 8, 0.16);
+box-shadow: inset 4px 0 0 #facc15;
+}
+.layer-num {
+font-family: var(--font-mono);
+font-weight: 800;
+font-size: 0.78rem;
+padding: 3px 7px;
+border-radius: 6px;
+background: #1e293b;
+color: var(--blue);
+min-width: 34px;
+text-align: center;
+}
+.layer-name { font-weight: 700; color: #f1f5f9; flex: 1; }
+.layer-dir { font-size: 0.74rem; color: var(--text-muted); font-family: var(--font-mono); }
+
+
+.detail-box {
+background: #0f172a;
+border-left: 4px solid var(--emerald);
+border-radius: 0 10px 10px 0;
+padding: 13px 15px;
+font-size: 0.88rem;
+color: #cbd5e1;
+margin-top: 12px;
+}
+.detail-box strong { color: #fff; }
+.hcmut-note {
+margin-top: 10px;
+background: rgba(251, 191, 36, 0.1);
+border: 1px solid rgba(251, 191, 36, 0.35);
+border-radius: 8px;
+padding: 10px 12px;
+font-size: 0.84rem;
+color: #fde68a;
+}
+
+
+.hook-grid { display: flex; flex-direction: column; gap: 10px; }
+.hook-item {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 9px;
+padding: 11px 13px;
+font-size: 0.86rem;
+}
+.hook-title { color: var(--amber); font-weight: 800; font-size: 0.88rem; margin-bottom: 3px; }
+
+
+/* QUIZ */
+.quiz-q {
+background: #0f172a;
+border: 1px solid var(--border);
+border-radius: 10px;
+padding: 13px 14px;
+margin-bottom: 12px;
+font-size: 0.9rem;
+}
+.quiz-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.quiz-btn {
+background: #1e293b;
+border: 1px solid #475569;
+color: #e2e8f0;
+padding: 7px 12px;
+border-radius: 7px;
+font-size: 0.84rem;
+cursor: pointer;
+text-align: left;
+transition: all 0.14s;
+}
+.quiz-btn:hover { border-color: var(--blue); }
+.quiz-btn.correct { background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #6ee7b7; font-weight: 700; }
+.quiz-btn.wrong { background: rgba(239, 68, 68, 0.22); border-color: #ef4444; color: #fca5a5; }
+.quiz-why {
+display: none;
+margin-top: 10px;
+background: #fef9c3;
+color: #1e293b;
+border-left: 4px solid #eab308;
+padding: 9px 12px;
+border-radius: 0 8px 8px 0;
+font-size: 0.86rem;
+line-height: 1.5;
+}
+.quiz-why.show { display: block; }
+</style>
+</head>
+<body class="mode-simple">
+
+
+<!-- GLOBAL FLOATING GLOSSARY TOOLTIP -->
+<div id="term-tooltip" role="tooltip"></div>
+
+
+<!-- TOP NAVIGATION BAR -->
+<header>
+<div class="brand">
+<div class="badge">HCMUT • DIGITAL SYSTEMS</div>
+<div>
+<h1>TFT-LCD Internal Architecture 3D</h1>
+<p>Học từ Zero: Hiểu rõ từng lớp <span class="term-tip" data-term="Backlight">Backlight</span>, <span class="term-tip" data-term="Polarizer">Polarizer</span>, <span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span> &amp; <span class="term-tip" data-term="TFT">TFT</span></p>
+</div>
+</div>
+
+
+<div class="header-controls">
+<!-- SIMPLE vs TECHNICAL MODE TOGGLE (DEFAULT: SIMPLE) -->
+<div class="level-switch" aria-label="Chế độ hiển thị">
+<button id="btn-mode-simple" class="level-btn active-simple" onclick="setDisplayMode('simple')">🌱 Đơn giản</button>
+<button id="btn-mode-tech" class="level-btn" onclick="setDisplayMode('tech')">🔬 Kỹ thuật</button>
+</div>
+
+
+<!-- 3 MAIN INTERACTIVE TABS -->
+<div class="mode-tabs">
+<button id="tab-stack" class="mode-tab active" onclick="switchView('stack')">🧊 1. 9-Layer Stack</button>
+<button id="tab-classes" class="mode-tab" onclick="switchView('classes')">🧬 2. 3 LC Classes</button>
+<button id="tab-circuit" class="mode-tab" onclick="switchView('circuit')">⚡ 3. TFT &amp; RGB Lab</button>
+</div>
+</div>
+</header>
+
+
+<!-- MAIN 2-COLUMN WORKSPACE -->
+<main class="workspace">
+
+
+<!-- LEFT PANE: 3D VIEWPORT & INTERACTIVE CIRCUIT/RGB LAB -->
+<section class="left-stage">
+<!-- 3D CANVAS CONTAINER -->
+<div id="three-container">
+<canvas id="three-canvas"></canvas>
+
+
+<div class="hud-top">
+<div class="hud-card" id="hud-info-card">
+<div class="hud-header-row">
+<h2 id="hud-title">🧊 Mô hình 3D màn hình TFT-LCD (Từ đèn nền → Mắt người)</h2>
+<button class="mini-btn" id="btn-hud-collapse" onclick="toggleHudCollapse()">Thu gọn</button>
+</div>
+<p id="hud-desc">
+<b>Bấm vào bất kỳ lớp nào trong 3D</b> để phóng tới gần &amp; xem chú giải dễ hiểu • Kéo trái để xoay • Cuộn để zoom.
+</p>
+<div class="cam-row" id="hud-cam-row">
+<button class="mini-btn btn-highlight" id="btn-explode-toggle" onclick="toggleExplodePreset()">✨ Tách các lớp</button>
+<button class="mini-btn btn-tour" id="btn-tour-toggle" onclick="toggleStepTour()">▶ Chạy từng bước</button>
+<button class="mini-btn" onclick="setCam('iso')">Xem toàn cảnh</button>
+<button class="mini-btn" onclick="setCam('side')">Nhìn ngang</button>
+<button class="mini-btn" onclick="setCam('lc')">Phóng lớp LC</button>
+<button class="mini-btn" onclick="zoomStep(-2.2)" title="Phóng to">+</button>
+<button class="mini-btn" onclick="zoomStep(2.2)" title="Thu nhỏ">−</button>
+<button class="mini-btn active" id="btn-labels" onclick="toggle3DLabels()">Nhãn: BẬT</button>
+</div>
+</div>
+
+
+<!-- Live Output Pixel Transmission Meter -->
+<div class="pixel-meter" id="pixel-meter-box" title="Ánh sáng đi ra tới mắt người xem">
+<div class="pixel-swatch" id="pixel-swatch"></div>
+<div>
+<div style="font-weight:700; color:#f8fafc;">Ánh sáng tới mắt</div>
+<div id="pixel-meter-text" style="font-family:var(--font-mono); color:var(--emerald); font-weight:700;">100% (Sáng)</div>
+</div>
+</div>
+</div>
+
+
+<!-- STEP-BY-STEP LIGHT JOURNEY BANNER -->
+<div class="tour-banner" id="tour-banner">
+<div class="tour-top-row">
+<span class="tour-step-badge" id="tour-step-badge">Bước 1 / 10</span>
+<div class="tour-controls">
+<button class="tour-ctrl-btn" onclick="stepTourMove(-1)">◀ Bước trước</button>
+<button class="tour-ctrl-btn" id="btn-tour-pause" onclick="toggleTourPause()">⏸ Tạm dừng</button>
+<button class="tour-ctrl-btn" onclick="stepTourMove(1)">Bước sau ▶</button>
+<button class="tour-ctrl-btn" onclick="stopStepTour()">✕ Đóng</button>
+</div>
+</div>
+<div class="tour-text" id="tour-text"></div>
+</div>
+
+
+<div class="hud-bottom">
+<div id="hud-legend-left">
+<span style="color:#38bdf8; font-weight:700;">● Ánh sáng dọc (Vertical)</span> &nbsp;|&nbsp;
+<span style="color:#fbbf24; font-weight:700;">● Ánh sáng ngang (Horizontal)</span> &nbsp;|&nbsp;
+<span style="color:#34d399; font-weight:700;">● Thanh Liquid Crystal</span>
+</div>
+<div>Kéo trái: Xoay • Cuộn: Zoom • Kéo phải: Di chuyển</div>
+</div>
+</div>
+
+
+<!-- TAB 3: TFT SUB-PIXEL EQUIVALENT CIRCUIT & ADDITIVE RGB SYNTHESIZER -->
+<div id="circuit-lab">
+<div class="lab-card">
+<h3>
+<span>⚡ Mạch điều khiển 1 điểm ảnh phụ (<span class="term-tip" data-term="TFT">TFT</span> + Tụ C<sub>S</sub> + Ô <span class="term-tip" data-term="Liquid Crystal">LC</span>)</span>
+<span class="ts-tag tech-only">[5:52 – 7:50]</span>
+</h3>
+
+
+<p class="tech-only" style="font-size:0.86rem; color:#cbd5e1; margin-bottom:10px;">
+An LCD panel is an <b>M × N matrix</b> driven by the <span class="term-tip" data-term="T-CON">T-CON</span> board. Each sub-pixel works like a <b>DRAM cell</b>: pulsing the <b>Gate (Row)</b> HIGH turns ON the <span class="term-tip" data-term="TFT">TFT</span> (MOSFET) to charge <b>C<sub>S</sub></b> and <b>C<sub>LC</sub></b> from the <b>Source (Column)</b>. When Gate goes LOW, <b>C<sub>S</sub></b> holds the stored voltage!
+</p>
+
+
+<!-- Beginner Simplified Box for TFT Circuit -->
+<div class="simple-box simple-only" style="margin-top:0; margin-bottom:12px;">
+<div class="simple-box-header">💡 Giải thích đơn giản — Mạch công tắc TFT (1 điểm ảnh)</div>
+<ul class="simple-list">
+<li><strong class="s-lbl">1. Đây là gì?</strong> Là bộ công tắc điện siêu nhỏ (<span class="term-tip" data-term="TFT">TFT</span>) đi kèm một "bình tích điện mini" (tụ C<sub>S</sub>) đặt tại mỗi điểm màu trên màn hình.</li>
+<li><strong class="s-lbl">2. Nó dùng để làm gì?</strong> Mở khóa (Gate = HIGH) để nạp mức điện áp 0V hay 5V vào điểm ảnh, sau đó đóng khóa (Gate = LOW) để giữ nguyên độ sáng đó mà không bị tắt ngay.</li>
+<li><strong class="s-lbl">3. Tại sao cần có nó?</strong> Nếu thiếu công tắc và tụ giữ điện, khi màn hình quét sang dòng khác thì điểm ảnh cũ sẽ lập tức tối đen hoặc nhấp nháy liên tục.</li>
+<li><strong class="s-lbl">4. Hình dung đời thường:</strong> Giống vòi nước (<b>TFT</b>) đổ nước vào xô (<b>tụ C<sub>S</sub></b>). Bạn mở vòi đổ đầy nước rồi khóa vòi đi tưới cây khác, nhưng nước trong xô vẫn còn nguyên!</li>
+</ul>
+<div class="simple-summary">📌 Tóm tắt: TFT là van đóng/mở để nạp điện áp, còn tụ Cs là chiếc xô giữ nguyên độ sáng cho điểm ảnh.</div>
+</div>
+
+
+<div class="tft-controls-bar">
+<div style="display:flex; flex-wrap:wrap; gap:8px;">
+<button id="btn-gate" class="mini-btn active" onclick="toggleGate()">Gate (Khóa hàng): BẬT (Cho nạp)</button>
+<button id="btn-src" class="mini-btn active" onclick="toggleSource()">Source (Điện áp cột): 5V</button>
+</div>
+<div class="tft-status-pill" id="tft-hold-status" style="background:rgba(239,68,68,0.2); color:#fca5a5; border:1px solid #ef4444;">
+Điện áp điểm ảnh = 5V (Đang nạp) → Điểm ảnh TỐI
+</div>
+</div>
+
+
+<div class="svg-box">
+<svg id="tft-circuit-svg" width="700" height="260" viewBox="0 0 700 260" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+</div>
+
+
+<div class="lab-card">
+<h3>
+<span>🎨 Bộ lọc màu <span class="term-tip" data-term="Color Filter">RGB Color Filter</span> &amp; Pha màu ánh sáng</span>
+<span class="ts-tag tech-only">[7:50 – 8:53]</span>
+</h3>
+
+
+<p class="tech-only" style="font-size:0.86rem; color:#cbd5e1; margin-bottom:10px;">
+White backlight passes through resin filters with <b>Red, Green, Blue</b> pigments separated by a <span class="term-tip" data-term="Black Matrix">Black Matrix</span> (oxidized chrome) to boost contrast. Combining light wavelengths follows <span class="term-tip" data-term="Additive Synthesis">Additive Synthesis</span>:
+</p>
+
+
+<!-- Beginner Simplified Box for RGB Color Filter -->
+<div class="simple-box simple-only" style="margin-top:0; margin-bottom:12px;">
+<div class="simple-box-header">💡 Giải thích đơn giản — Bộ lọc màu RGB (Color Filter)</div>
+<ul class="simple-list">
+<li><strong class="s-lbl">1. Đây là gì?</strong> Một tấm phim chia mỗi điểm ảnh thành 3 ô màu nhỏ: Đỏ (Red), Xanh lá (Green), Xanh dương (Blue), ngăn cách bởi khung viền đen.</li>
+<li><strong class="s-lbl">2. Nó dùng để làm gì?</strong> Nhuộm ánh sáng trắng từ đèn nền thành 3 màu cơ bản; khi tăng giảm độ sáng từng ô sẽ trộn ra hàng triệu màu sắc khác nhau.</li>
+<li><strong class="s-lbl">3. Tại sao cần có nó?</strong> Nếu thiếu tấm lọc màu này, màn hình LCD chỉ hiện được hình ảnh trắng – đen giống máy tính bỏ túi cũ.</li>
+<li><strong class="s-lbl">4. Hình dung đời thường:</strong> Giống 3 chiếc đèn pin bọc giấy bóng kính Đỏ, Xanh lá, Xanh dương chiếu chụm vào một điểm trên tường — chiếu cả 3 cùng lúc sẽ ra ánh sáng trắng!</li>
+</ul>
+<div class="simple-summary">📌 Tóm tắt: Color Filter trộn 3 màu Đỏ – Lục – Lam (RGB) để biến ánh sáng trắng thành hình ảnh đầy màu sắc.</div>
+</div>
+
+
+<div class="rgb-grid">
+<div>
+<div class="slider-row" style="color:#f87171;">
+<span style="width:72px;">Đỏ (R)</span>
+<input type="range" id="rgb-r" min="0" max="255" value="255" oninput="updateRgbLab()" />
+<span id="val-r" style="font-family:var(--font-mono); width:38px;">255</span>
+</div>
+<div class="slider-row" style="color:#34d399;">
+<span style="width:72px;">Lục (G)</span>
+<input type="range" id="rgb-g" min="0" max="255" value="255" oninput="updateRgbLab()" />
+<span id="val-g" style="font-family:var(--font-mono); width:38px;">255</span>
+</div>
+<div class="slider-row" style="color:#38bdf8;">
+<span style="width:72px;">Lam (B)</span>
+<input type="range" id="rgb-b" min="0" max="255" value="255" oninput="updateRgbLab()" />
+<span id="val-b" style="font-family:var(--font-mono); width:38px;">255</span>
+</div>
+
+
+<div class="preset-pills">
+<button class="preset-pill" onclick="setRgb(255,255,255)">Trắng (R+G+B)</button>
+<button class="preset-pill" onclick="setRgb(0,0,0)">Đen (0,0,0)</button>
+<button class="preset-pill" onclick="setRgb(255,255,0)">Vàng (R+G)</button>
+<button class="preset-pill" onclick="setRgb(255,0,255)">Tím hồng (R+B)</button>
+<button class="preset-pill" onclick="setRgb(0,255,255)">Xanh lơ (G+B)</button>
+</div>
+</div>
+
+
+<div class="color-preview-box" id="rgb-preview" style="background:rgb(255,255,255); color:#0f172a;">
+<div id="rgb-name">WHITE</div>
+<div id="rgb-comp" style="font-size:0.74rem; margin-top:4px;">R + G + B = White</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+
+<!-- RIGHT PANE: START HERE + FAQ + CONTROLS + LAYER INSPECTOR + QUIZ -->
+<aside class="right-panel">
+
+
+<!-- 0. START HERE: ZERO-TO-ONE LEARNING FLOW -->
+<div class="card start-card" id="card-start-here">
+<div class="card-header">
+<div class="card-title" style="color:#6ee7b7;">🚀 Bắt đầu từ đây (Dành cho người mới hoàn toàn)</div>
+<button class="mini-btn" id="btn-toggle-start" onclick="toggleStartHere()">Thu gọn</button>
+</div>
+<div id="start-here-body">
+<p style="font-size:0.88rem; color:#e2e8f0; margin-bottom:12px;">
+Chưa biết gì về LCD hay điện tử? Hãy trả lời nhanh 5 câu dưới đây trước khi xem mô hình 3D — bấm <b>Xem gợi ý</b> hoặc <b>Xem đáp án</b> bất cứ lúc nào!
+</p>
+<div id="zero-questions-container"></div>
+</div>
+</div>
+
+
+<!-- 0B. COMMON QUESTION SPOTLIGHT: WHY VERTICAL LIGHT? CAN HUMANS SEE HORIZONTAL LIGHT? -->
+<div class="card faq-spotlight" id="card-polarized-faq">
+<div class="card-header">
+<div class="card-title" style="color:#7dd3fc;">❓ Câu hỏi hay gặp: Tại sao chỉ cho ánh sáng chiều dọc đi qua? Mắt người không thấy ánh sáng ngang sao?</div>
+<button class="mini-btn" id="btn-toggle-faq" onclick="togglePolarFaq()">Thu gọn</button>
+</div>
+<div id="polar-faq-body">
+<p style="font-size:0.92rem; color:#f8fafc;">
+<b>Câu trả lời ngắn: KHÔNG phải vì mắt người không thấy ánh sáng ngang!</b> Thực tế, mắt chúng ta tiếp nhận ánh sáng dao động theo <b>mọi phương</b> (dọc, ngang, chéo) hoàn toàn như nhau.
+</p>
+
+
+<ul class="faq-bullets">
+<li>
+<strong>1. Trong màn hình LCD (tại sao lớp L1 lọc chiều dọc trước?):</strong>
+Chỉ để tạo ra một <b>"vạch xuất phát gọn gàng"</b> theo 1 hướng cố định (dọc), để lớp <span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span> ở giữa có thể xoay 90° sang chiều ngang nhằm đóng/mở sáng tối. Bằng chứng là ánh sáng đi ra khỏi lớp L9 tới mắt bạn thực chất lại là <b>ánh sáng chiều ngang</b> — chứng tỏ mắt người nhìn thấy ánh sáng ngang hoàn toàn bình thường!
+</li>
+<li>
+<strong>2. Trong kính râm phân cực đời thường (tại sao chỉ cho ánh sáng dọc qua?):</strong>
+Nằm ở <b>cơ chế gây chói lóa</b>:
+<br/>• <i>Ánh sáng tự nhiên không phân cực:</i> Ánh nắng mặt trời vốn dao động theo đủ mọi hướng.
+<br/>• <i>Ánh sáng ngang là thủ phạm gây lóa:</i> Khi nắng chiếu xuống mặt phẳng nằm ngang (mặt đường nhựa, mặt nước, nắp ca-pô ô tô, mặt tuyết), ánh sáng phản xạ bị ép tập trung theo <b>phương ngang</b>, tạo ra vệt chói lóa làm mờ chi tiết và mỏi mắt.
+<br/>• <i>Ánh sáng dọc giữ lại hình ảnh rõ nét:</i> Không chứa tia phản xạ gây chói, nên khi kính chỉ cho ánh sáng dọc đi qua, mắt vẫn thấy đủ màu sắc, độ tương phản và nhìn xuyên được độ bóng của mặt nước hay mặt đường dưới nắng gắt.
+</li>
+</ul>
+
+
+<div class="faq-tip-box">
+<strong>🕶️ Mẹo tự kiểm chứng cực thú vị:</strong> Lớp màng lọc của kính phân cực hoạt động như các khe hở thẳng đứng siêu nhỏ để chặn tia chói phương ngang. Khi bạn đeo kính râm phân cực rồi <b>nghiêng đầu 90°</b>, các vết lóa trên mặt đường/mặt nước sẽ hiện lại ngay lập tức — đồng thời <b>màn hình LCD</b> (vốn phát ra ánh sáng phân cực) sẽ đột ngột <b>tối đen đi!</b>
+</div>
+</div>
+</div>
+
+
+<!-- 1A. TAB 1 CONTROLS: INTERACTIVE LCD PHYSICS -->
+<div class="card" id="card-physics-controls">
+<div class="card-header">
+<div class="card-title">🎛️ 1. Thử điều khiển màn hình LCD</div>
+<span class="ts-tag tech-only">[2:22 – 4:50]</span>
+</div>
+
+
+<div class="ctrl-block">
+<div class="ctrl-label-row">
+<span>Khoảng cách tách các lớp (kéo để nhìn xuyên bên trong)</span>
+<span id="explode-val" style="color:var(--blue); font-family:var(--font-mono);">55%</span>
+</div>
+<input type="range" id="slider-explode" min="0" max="100" value="55" oninput="setExplode(this.value)" />
+</div>
+
+
+<div class="ctrl-block">
+<div class="ctrl-label-row">
+<span>
+<span class="simple-only">Điện áp điều khiển điểm ảnh (0V = Sáng, 5V = Tối)</span>
+<span class="tech-only">Electrostatic Voltage ΔV (Pixel <span class="term-tip" data-term="ITO">ITO</span> vs <span class="term-tip" data-term="VCOM">VCOM</span>)</span>
+</span>
+<span id="volt-val" style="color:var(--emerald); font-family:var(--font-mono);">0.0 V (Sáng)</span>
+</div>
+<input type="range" id="slider-volt" min="0" max="50" value="0" oninput="setVoltage(this.value / 10)" />
+</div>
+
+
+<div class="simple-box simple-only" id="voltage-simple-feedback" style="margin-top:0; margin-bottom:10px; padding:10px 12px;">
+<div style="font-size:0.88rem;">
+<strong style="color:#854d0e;">👉 Trạng thái hiện tại (0.0V):</strong> Không có điện áp nên các thanh <span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span> đang xoắn 90°, dẫn ánh sáng đi lọt qua tấm lọc phía trước → <b>Điểm ảnh SÁNG!</b> Thử kéo thanh điện áp lên 5V xem chuyện gì xảy ra.
+</div>
+</div>
+
+
+<div style="font-size:0.84rem; color:var(--text-muted); font-weight:700; margin-bottom:4px;">
+Nguồn sáng (LCD không tự phát sáng):
+</div>
+<div class="toggle-pair">
+<button id="btn-trans" class="toggle-opt active" onclick="setLightMode('transmissive')">
+💡 Đèn nền sau (<span class="term-tip" data-term="Backlight">Backlight</span>)
+</button>
+<button id="btn-refl" class="toggle-opt" onclick="setLightMode('reflective')">
+☀️ Phản chiếu (Gương + ánh sáng ngoài)
+</button>
+</div>
+</div>
+
+
+<!-- 1B. TAB 2 CONTROLS: 3 LIQUID CRYSTAL CLASSES INSPECTOR -->
+<div class="card" id="card-classes-controls" style="display:none;">
+<div class="card-header">
+<div class="card-title">🧬 1. So sánh 3 loại <span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span></div>
+<span class="ts-tag tech-only">[1:42 – 2:22]</span>
+</div>
+<p style="font-size:0.88rem; color:#cbd5e1; margin-bottom:10px;">
+Bấm vào từng loại bên dưới để camera 3D phóng tới gần và xem giải thích dễ hiểu:
+</p>
+
+
+<div class="lc-class-card" id="cls-card-smectic" onclick="focusLcClass('smectic')">
+<div style="font-weight:700; color:#fbbf24;">1. <span class="term-tip" data-term="Smectic">Smectic</span> Phase ("Xếp thành từng tầng")</div>
+<div class="tech-only" style="font-size:0.82rem; color:#cbd5e1; margin-top:4px;">Molecules are arranged in well-defined <b>parallel layers</b> and aligned in the same direction. High viscosity, slow switching.</div>
+</div>
+
+
+<div class="lc-class-card" id="cls-card-cholesteric" onclick="focusLcClass('cholesteric')">
+<div style="font-weight:700; color:#c084fc;">2. <span class="term-tip" data-term="Cholesteric">Cholesteric</span> Phase ("Xoắn ốc tự nhiên")</div>
+<div class="tech-only" style="font-size:0.82rem; color:#cbd5e1; margin-top:4px;">Molecules naturally twist into a <b>helical (corkscrew)</b> structure without external alignment grooves.</div>
+</div>
+
+
+<div class="lc-class-card selected" id="cls-card-nematic" onclick="focusLcClass('nematic')">
+<div style="font-weight:700; color:#34d399;">3. <span class="term-tip" data-term="Nematic">Nematic</span> Phase ("Cùng hướng, không phân tầng" — Dùng trong màn hình LCD)</div>
+<div class="tech-only" style="font-size:0.82rem; color:#cbd5e1; margin-top:4px;">Molecules have <b>disordered positions</b> (no layers) but keep <b>orientational order</b>. Polyimide grooves twist them 90° to form <b>Twisted Nematic (TN)</b> panels—lowest cost &amp; simplest to manufacture.</div>
+</div>
+
+
+<!-- Simplified 5-point explanation for the selected LC Class -->
+<div id="lc-class-simple-box" class="simple-only"></div>
+</div>
+
+
+<!-- 2. EXACT 9-LAYER STACK INSPECTOR (BACK TO FRONT) -->
+<div class="card" id="card-layer-stack">
+<div class="card-header">
+<div class="card-title">📚 2. Khám phá từng lớp của màn hình LCD</div>
+<span class="ts-tag tech-only">[8:53 – 9:41]</span>
+</div>
+
+
+<div class="order-pill">
+<b>Thứ tự xếp chồng trong mô hình 3D (từ sau đèn nền ra trước mắt bạn):</b><br/>
+<span style="color:#fde047;">Backlight</span> → <b>L1</b> Polarizer (dọc) → <b>L2</b> Glass sau → <b>L3</b> TFT &amp; Electrode → <b>L4</b> Alignment Layer (rãnh dọc) → <b>L5</b> Liquid Crystal → <b>L6</b> Alignment Layer (rãnh ngang) → <b>L7</b> Glass trước + ITO VCOM → <b>L8</b> Color Filter (RGB) → <b>L9</b> Polarizer (ngang) → <b>👁️ Mắt người</b>
+</div>
+
+
+<div class="layer-list" id="layer-list"></div>
+
+
+<!-- SIMPLIFIED EXPLANATION BOX (VISIBLE IN SIMPLE MODE) -->
+<div id="layer-simple-box" class="simple-only"></div>
+
+
+<!-- ORIGINAL TECHNICAL DETAIL BOX (VISIBLE IN TECH MODE) -->
+<div class="detail-box tech-only" id="layer-detail-box"></div>
+</div>
+
+
+<!-- 3. HIGH-YIELD MEMORY HOOKS FOR HCMUT EXAMS (ORIGINAL TECHNICAL CONTENT) -->
+<div class="card tech-only">
+<div class="card-header">
+<div class="card-title">🧠 3. Memory Hooks (Tóm tắt ôn thi HCMUT)</div>
+<span class="ts-tag">Exam Ready</span>
+</div>
+<div class="hook-grid">
+<div class="hook-item">
+<div class="hook-title">1. "No Position, Keep Direction" — Liquid Crystal State [0:54–2:05]</div>
+Solid = fixed position + fixed angle. Liquid = random position + random angle. <b><span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span></b> = molecules move freely (no positional order) but point the same way (<b>orientational order</b>). Organic molecule = flexible tail + rigid core (<span class="term-tip" data-term="Mesogen">mesogen</span>, e.g., <b>MBBA</b>).
+</div>
+<div class="hook-item">
+<div class="hook-title">2. 3 Classes: "Sheets, Corkscrew, Needles" [1:42–2:22]</div>
+• <b><span class="term-tip" data-term="Smectic">Smectic</span></b> = parallel <b>S</b>heets/layers.<br/>
+• <b><span class="term-tip" data-term="Cholesteric">Cholesteric</span></b> = natural <b>C</b>orkscrew/helix.<br/>
+• <b><span class="term-tip" data-term="Nematic">Nematic</span></b> = parallel <b>N</b>eedles (no layers) → twisted 90° by <span class="term-tip" data-term="Polyimide">polyimide</span> grooves = <b>TN-LCD</b> (cheapest &amp; simplest).
+</div>
+<div class="hook-item">
+<div class="hook-title">3. "90/10 Transparent Metal" — ITO [7:26–7:50]</div>
+<b><span class="term-tip" data-term="ITO">ITO</span> (Indium Tin Oxide)</b> = <b>90% Indium Oxide + 10% Tin Oxide</b>. Rare material that is both <b>electrically conductive</b> and <b>transparent/colorless</b> so light isn't blocked.
+</div>
+<div class="hook-item">
+<div class="hook-title">4. "0V = Twist = Bright | 5V = Straight = Dark" [2:46–3:41]</div>
+Rear <span class="term-tip" data-term="Polarizer">polarizer</span> is <b>Vertical</b>; Front polarizer is <b>Horizontal</b> (90° crossed).<br/>
+• <b>0V</b>: LC helix rotates light 90° (V → H) → passes front filter (<b>White</b>).<br/>
+• <b>5V</b>: Electric field straightens LC molecules → light stays Vertical → blocked by front Horizontal filter (<b>Black</b>).
+</div>
+<div class="hook-item">
+<div class="hook-title">5. Complementary Colors = "Missing Primary" [8:20–8:53]</div>
+<span class="term-tip" data-term="Additive Synthesis">Additive synthesis</span>: <code>R + G + B = White</code>.<br/>
+• <b>Yellow</b> (R+G) needs <b>Blue</b> for White.<br/>
+• <b>Magenta</b> (R+B) needs <b>Green</b> for White.<br/>
+• <b>Cyan</b> (G+B) needs <b>Red</b> for White.
+</div>
+</div>
+</div>
+
+
+<!-- 4. 5-QUESTION QUICK SELF-CHECK (WITH BEGINNER "WHY IS THIS CORRECT?") -->
+<div class="card">
+<div class="card-header">
+<div class="card-title">✅ 3. Tự kiểm tra kiến thức (5 câu hỏi nhanh)</div>
+</div>
+<div id="quiz-container"></div>
+</div>
+
+
+</aside>
+</main>
+
+
+<script>
+/**
+* ============================================================================
+* 1. GLOSSARY TOOLTIP DICTIONARY (HOVER ON DESKTOP / TAP ON MOBILE)
+* ============================================================================
+*/
+const TERM_GLOSSARY = {
+'Backlight': 'Đèn nền đặt phía sau màn hình, phát ra ánh sáng trắng vì bản thân LCD không tự phát sáng.',
+'Polarizer': 'Tấm phim phân cực chỉ cho ánh sáng dao động theo một hướng nhất định (dọc hoặc ngang) đi qua.',
+'Liquid Crystal': 'Vật liệu tinh thể lỏng nằm giữa thể lỏng và thể rắn, có thể xoay hướng khi có điện áp.',
+'Alignment Layer': 'Lớp phủ có các rãnh siêu nhỏ giúp định hướng cho các phân tử tinh thể lỏng xếp thẳng hàng.',
+'Polyimide': 'Một loại màng nhựa trong suốt, cách điện được chà xát tạo rãnh để làm lớp định hướng (Alignment Layer).',
+'TFT': 'Thin-Film Transistor — công tắc điện tử siêu nhỏ đặt ở mỗi điểm ảnh để đóng/mở điện áp điều khiển độ sáng.',
+'Electrode': 'Điện cực dẫn điện dùng để đặt điện áp lên lớp tinh thể lỏng làm nó xoay hướng.',
+'ITO': 'Indium Tin Oxide — vật liệu đặc biệt vừa trong suốt cho ánh sáng đi qua, vừa dẫn được điện (90% In₂O₃ + 10% SnO₂).',
+'VCOM': 'Điện cực chung ở tấm kính trước làm mốc điện áp đối chiếu để tạo ra điện trường xuyên qua tinh thể lỏng.',
+'Color Filter': 'Tấm lọc màu gồm các ô Đỏ (R), Xanh lá (G), Xanh dương (B) để nhuộm ánh sáng trắng thành màu sắc.',
+'Black Matrix': 'Lưới viền đen (làm từ oxit crom) ngăn giữa các ô màu R-G-B giúp ánh sáng không bị lem và tăng độ tương phản.',
+'T-CON': 'Timing Controller — bo mạch "nhạc trưởng" điều phối đúng thời điểm bật tắt hàng triệu công tắc TFT.',
+'Mesogen': 'Phần khung cứng hình que bên trong phân tử tinh thể lỏng giúp nó giữ được hướng xếp thẳng hàng.',
+'Smectic': 'Loại tinh thể lỏng xếp thành từng tầng song song ngay ngắn, di chuyển chậm nên ít dùng làm màn hình nhanh.',
+'Cholesteric': 'Loại tinh thể lỏng tự động xoắn thành hình lò xo (xoắn ốc) một cách tự nhiên.',
+'Nematic': 'Loại tinh thể lỏng các phân tử cùng hướng nhưng không chia tầng; dễ xoay nhanh nên dùng phổ biến nhất trong LCD.',
+'Additive Synthesis': 'Nguyên lý trộn màu cộng ánh sáng: trộn Đỏ + Xanh lá + Xanh dương cùng lúc sẽ tạo ra ánh sáng trắng.'
+};
+
+
+/**
+* ============================================================================
+* 2. START-HERE ZERO-TO-ONE WARMUP QUESTIONS
+* ============================================================================
+*/
+const ZERO_QUESTIONS = [
+{
+q: '1. Màn hình LCD có tự phát sáng không?',
+hint: 'Không đâu! Nó cần một bộ phận chiếu sáng đặt ở phía sau.',
+ans: 'KHÔNG. Màn hình LCD giống như cửa sổ có rèm che — nó chỉ biết cho ánh sáng đi qua hay chặn lại, nên bắt buộc phải có đèn nền (Backlight) phía sau hoặc gương phản chiếu ánh sáng bên ngoài.'
+},
+{
+q: '2. Vì sao LCD được gọi là "tinh thể lỏng" (Liquid Crystal)?',
+hint: 'Vật liệu bên trong vừa có tính chất của chất lỏng vừa có tính chất của tinh thể rắn.',
+ans: 'Vì bên trong màn hình chứa loại vật liệu đặc biệt: các phân tử di chuyển linh hoạt như chất lỏng, nhưng lại xếp thẳng hàng theo một hướng có trật tự như tinh thể rắn.'
+},
+{
+q: '3. Ánh sáng đi qua hai tấm phân cực (Polarizer) đặt vuông góc nhau thì sao?',
+hint: 'Ánh sáng sẽ bị chặn lại hoàn toàn!',
+ans: 'BỊ CHẶN HOÀN TOÀN (màn hình tối đen). Tấm thứ nhất chỉ cho ánh sáng "đứng dọc" đi qua, gặp tấm thứ hai chỉ nhận ánh sáng "nằm ngang" nên không thể lọt qua được.'
+},
+{
+q: '4. Điện áp tác động lên lớp Liquid Crystal để làm gì?',
+hint: 'Làm cho các phân tử bên trong xoay đổi hướng.',
+ans: 'Để LÀM XOAY HƯỚNG các phân tử tinh thể lỏng! Khi không có điện (0V), chúng xếp xoắn giúp bẻ hướng ánh sáng lọt qua cửa (Sáng). Khi cấp điện (5V), chúng đứng thẳng lại không bẻ hướng nữa nên ánh sáng bị chặn (Tối).'
+},
+{
+q: '5. Tại sao tấm phân cực hay chỉ cho ánh sáng dọc đi qua — có phải mắt người không thấy ánh sáng ngang không?',
+hint: 'Mắt người thấy mọi hướng ánh sáng như nhau! Khác biệt nằm ở mục đích lọc chuẩn (trong LCD) và chống chói lóa (trong kính râm).',
+ans: 'KHÔNG PHẢI! Mắt người thấy ánh sáng dọc, ngang, chéo hoàn toàn như nhau. Trong LCD, L1 chọn chiều dọc chỉ để làm hướng chuẩn (thậm chí ánh sáng đi ra tới mắt bạn ở L9 lại là chiều NGANG!). Còn trong kính râm phân cực, nó chặn ánh sáng ngang vì ánh nắng phản xạ gây chói lóa trên mặt đường/mặt nước tập trung theo phương ngang.'
+}
+];
+
+
+/**
+* ============================================================================
+* 3. COMPLETE DATA MODEL: 9 LAYERS + BACKLIGHT (TECHNICAL + SIMPLE 5-POINT)
+* ============================================================================
+*/
+const LCD_LAYERS = [
+{
+id: 0,
+badge: 'BL',
+shortLabel: 'BL: Backlight / Mirror',
+name: 'Backlight (Đèn nền phía sau)',
+ts: '3:50 – 4:14',
+colorHex: 0xf8fafc,
+zBase: -4.2,
+labelOffset: [-2.6, 2.25],
+tourStepText: 'Bước 1 (Backlight): Đèn nền phía sau bật sáng, chiếu ánh sáng trắng tỏa ra mọi hướng về phía màn hình.',
+simple: {
+what: 'Một tấm đèn LED phẳng đặt ở mặt sau cùng của màn hình, phát ra ánh sáng trắng đều khắp bề mặt.',
+use: 'Cung cấp nguồn sáng ban đầu để chiếu xuyên qua tất cả các lớp phía trước đến mắt bạn.',
+why: 'Nếu thiếu Backlight, bản thân màn hình LCD không tự phát sáng được nên bạn sẽ chỉ thấy một màn hình tối om.',
+analogy: 'Giống như đặt một chiếc đèn bàn chiếu sáng từ phía sau một bức tranh giấy kính mờ để nhìn rõ hình vẽ.',
+summary: 'Backlight là "mặt trời nhân tạo" cung cấp ánh sáng gốc cho cả màn hình LCD.'
+},
+summary: 'Emits unpolarized white light (containing both vertical and horizontal electromagnetic wave components). Remember: the Backlight is NOT part of the LCD cell itself!',
+hcmut: 'In Transmissive mode (monitors/laptops), LED backlights shine from behind. In Reflective mode (calculators/watches), this is replaced by a rear mirror reflecting external ambient light.'
+},
+{
+id: 1,
+badge: 'L1',
+shortLabel: 'L1: 1st Polarizer (V)',
+name: '1st Polarizer (Tấm phân cực dọc phía sau)',
+ts: '4:15 – 4:49 & 9:00',
+colorHex: 0x0284c7,
+zBase: -3.2,
+labelOffset: [2.6, 2.25],
+tourStepText: 'Bước 2 (1st Polarizer): Tấm lọc đầu tiên chải gọn ánh sáng hỗn độn, chỉ cho tia sáng dao động theo chiều DỌC đi qua.',
+simple: {
+what: 'Một tấm phim mỏng có các khe lọc siêu nhỏ xếp theo chiều dọc, chỉ cho ánh sáng đi đúng hướng dọc lọt qua.',
+use: 'Sắp xếp ánh sáng trắng lộn xộn từ đèn nền thành một luồng ánh sáng gọn gàng đi theo đúng một phương duy nhất.',
+why: 'Nếu thiếu lớp này, ánh sáng đi qua tự do theo đủ mọi hướng nên các lớp sau không thể đóng/mở để tạo điểm tối được.',
+analogy: 'Giống như kính râm phân cực chỉ cho ánh sáng dọc đi qua để chặn tia chói lóa (phương ngang) phản xạ từ mặt đường, mặt nước — hoặc giống hàng rào khe dọc chỉ cho tấm bìa dựng dọc lọt qua.',
+summary: '1st Polarizer là "cổng kiểm soát thứ nhất" giúp ánh sáng đi vào đúng một hàng dọc.',
+extraNote: '<b>💡 Lưu ý hay nhầm:</b> Không phải mắt người không thấy ánh sáng ngang! Mắt ta thấy mọi hướng sáng như nhau. L1 chọn chiều dọc chỉ để tạo một hướng chuẩn cố định cho LCD điều khiển; còn trong kính râm phân cực, ánh sáng dọc được giữ lại vì tia sáng phản xạ gây chói lóa trên mặt đường/mặt nước tập trung theo phương ngang.'
+},
+summary: 'Filters incoming unpolarized light so ONLY the Vertical Electric Field (E-field) component passes through; the perpendicular component is absorbed.',
+hcmut: 'Acts as the optical reference plane (0°) entering the liquid crystal cell.'
+},
+{
+id: 2,
+badge: 'L2',
+shortLabel: 'L2: Rear Glass (<1mm)',
+name: 'Rear Glass (Tấm kính nền phía sau)',
+ts: '0:38 – 0:54 & 9:05',
+colorHex: 0x94a3b8,
+zBase: -2.4,
+labelOffset: [-2.6, -2.25],
+tourStepText: 'Bước 3 (Rear Glass): Ánh sáng dọc đi xuyên qua tấm kính siêu phẳng, trong suốt làm nền đỡ cho các mạch điện tử.',
+simple: {
+what: 'Một tấm kính siêu mỏng (dưới 1 mm), cực phẳng và cực sạch, không chứa tạp chất điện.',
+use: 'Làm khung xương cứng cáp để đỡ toàn bộ mạch điện tử siêu nhỏ phía trên mà vẫn cho ánh sáng đi qua trong suốt.',
+why: 'Nếu không có tấm kính này (hoặc kính bẩn), lớp tinh thể lỏng bên trong sẽ bị chảy ra ngoài và tạp chất sẽ làm hỏng điểm ảnh.',
+analogy: 'Giống như tấm cửa kính sạch trong suốt hoặc miếng bánh mì dưới cùng kẹp giữ phần nhân của chiếc bánh sandwich.',
+summary: 'Rear Glass là "nền móng trong suốt" vừa đỡ mạch điện vừa kẹp giữ tinh thể lỏng.'
+},
+summary: 'Ultra-flat substrate (< 1 mm thick) with zero geometrical defects, high silica content, and completely FREE OF IONS so light passes cleanly without ionic contamination.',
+hcmut: 'Free ions inside glass would migrate into the liquid crystal under DC bias and permanently degrade pixel switching!'
+},
+{
+id: 3,
+badge: 'L3',
+shortLabel: 'L3: TFT + Electrode',
+name: 'TFT Matrix & Pixel Electrode (Lớp công tắc điện)',
+ts: '6:00 – 7:49 & 9:03',
+colorHex: 0x6366f1,
+zBase: -1.6,
+labelOffset: [2.6, -2.25],
+tourStepText: 'Bước 4 (TFT & Electrode): Hàng triệu công tắc TFT siêu nhỏ cấp điện áp (0V hoặc 5V) riêng cho từng điểm ảnh thông qua điện cực trong suốt ITO.',
+simple: {
+what: 'Một lưới hàng triệu công tắc điện tử siêu nhỏ (TFT) nối với các miếng dẫn điện trong suốt (Electrode làm từ ITO).',
+use: 'Bật hoặc tắt điện áp riêng cho từng chấm nhỏ trên màn hình để quyết định chấm nào sáng, chấm nào tối.',
+why: 'Nếu không có lớp TFT và Electrode, bạn không thể điều khiển từng điểm ảnh riêng lẻ để vẽ chữ hay hình ảnh được — cả màn hình sẽ chỉ sáng hoặc tối cùng lúc.',
+analogy: 'Giống như bảng công tắc đèn của cả một tòa chung cư lớn: mỗi căn hộ (điểm ảnh) có một công tắc riêng để bật/tắt đèn.',
+summary: 'TFT & Electrode là "bộ công tắc riêng" giúp điều khiển độ sáng cho từng điểm ảnh một.'
+},
+summary: 'Deposited on the rear glass: millions of Thin-Film Transistors (MOSFETs with Gate, Source, Drain), transparent ITO tracks (90% In₂O₃ + 10% SnO₂), and storage capacitors (Cs).',
+hcmut: 'Digital Systems link: Gate lines = Row address decoder; Source lines = Column data drivers controlled by the T-CON board. Cs holds the analog gray-level voltage until the next refresh cycle.'
+},
+{
+id: 4,
+badge: 'L4',
+shortLabel: 'L4: Alignment (V-Grooves)',
+name: '1st Alignment Layer (Lớp định hướng rãnh dọc)',
+ts: '2:38 – 3:01 & 9:09',
+colorHex: 0xf59e0b,
+zBase: -0.9,
+labelOffset: [-2.7, 1.2],
+tourStepText: 'Bước 5 (1st Alignment Layer): Lớp màng có rãnh siêu nhỏ theo chiều DỌC ép các thanh tinh thể lỏng ở mép sau phải nằm thẳng theo chiều dọc.',
+simple: {
+what: 'Một lớp màng nhựa trong suốt (Polyimide) được chà nhẹ để tạo vô số đường rãnh cực nhỏ chạy theo chiều dọc.',
+use: 'Ghim giữ đầu phía sau của các thanh tinh thể lỏng nằm thẳng hàng theo chiều dọc, khớp với ánh sáng từ lớp L1 đi tới.',
+why: 'Nếu thiếu lớp rãnh định hướng này, các phân tử tinh thể lỏng sẽ nằm lộn xộn tứ tung, ánh sáng đi qua bị tán xạ mờ nhòe.',
+analogy: 'Giống như các đường rãnh trên chiếc đĩa hát hay khe gạch lát nền giúp những que tăm tự động nằm ngay ngắn theo một hướng.',
+summary: '1st Alignment Layer là "khuôn rãnh dọc" giúp xếp hàng lớp tinh thể lỏng ở mặt sau.'
+},
+summary: 'Transparent insulating polyimide film rubbed by friction to create microscopic VERTICAL grooves. Forces adjacent liquid crystal molecules to align vertically.',
+hcmut: 'Dielectric insulator that prevents short-circuits while anchoring the bottom boundary condition of the 90° helix.'
+},
+{
+id: 5,
+badge: 'L5',
+shortLabel: 'L5: Liquid Crystal',
+name: 'Liquid Crystal (Lớp tinh thể lỏng trung tâm)',
+ts: '0:55 – 3:41 & 9:13',
+colorHex: 0x10b981,
+zBase: 0.0,
+labelOffset: [2.8, 0.0],
+tourStepText: 'Bước 6 (Liquid Crystal): Trái tim của LCD! Khi 0V, các thanh tinh thể xoắn 90° xoay ánh sáng từ DỌC sang NGANG. Khi 5V, chúng duỗi thẳng nên ánh sáng giữ nguyên chiều DỌC.',
+simple: {
+what: 'Một lớp chất lỏng đặc biệt chứa các phân tử hình que siêu nhỏ xếp xoắn từ dọc sang ngang (kèm các hạt bi giữ khoảng cách).',
+use: 'Đóng vai trò "bộ bẻ lái ánh sáng": khi không có điện (0V) nó xoay ánh sáng 90° cho lọt ra ngoài; khi có điện (5V) nó dựng thẳng để ngừng xoay.',
+why: 'Nếu thiếu lớp này, màn hình hoàn toàn chết cứng, không thể chuyển đổi giữa trạng thái sáng và tối theo tín hiệu điện.',
+analogy: 'Giống như những lá rèm cửa sổ xoay được: bạn xoay rèm mở thì nắng lọt qua, xoay rèm khép thì phòng tối lại.',
+summary: 'Liquid Crystal là "rèm cửa điều khiển bằng điện" quyết định xoay hay giữ nguyên hướng ánh sáng.'
+},
+summary: 'Organic nematic molecules (e.g., MBBA: flexible tail + rigid mesogen) trapped in a uniform gap of a few micrometers maintained by micrometer holding balls (spacers).',
+hcmut: 'Voltage-controlled optical switch: 0V = 90° helical twist (rotates light); 5V = molecules align parallel to E-field (untwisted, no light rotation).'
+},
+{
+id: 6,
+badge: 'L6',
+shortLabel: 'L6: Alignment (H-Grooves)',
+name: '2nd Alignment Layer (Lớp định hướng rãnh ngang)',
+ts: '2:46 – 3:09 & 9:18',
+colorHex: 0xf59e0b,
+zBase: 0.9,
+labelOffset: [-2.7, -1.2],
+tourStepText: 'Bước 7 (2nd Alignment Layer): Lớp màng có rãnh chiều NGANG (vuông góc với lớp L4) kéo đầu trước của tinh thể lỏng xoay đủ một góc 90° khi tắt điện.',
+simple: {
+what: 'Lớp màng nhựa trong suốt thứ hai có các rãnh siêu nhỏ chạy theo chiều ngang (vuông góc 90° với lớp L4).',
+use: 'Buộc đầu phía trước của các thanh tinh thể lỏng nằm ngang, tạo nên độ xoắn 90° tự nhiên mà không tốn điện.',
+why: 'Nếu thiếu lớp rãnh ngang này, tinh thể lỏng sẽ chỉ đứng dọc thẳng tuột chứ không tự xoắn 90° để bẻ hướng ánh sáng được.',
+analogy: 'Giống như một người cầm đầu dây ruy-băng giữ dọc, người kia cầm đầu còn lại xoay ngang 90° để dải ruy-băng xoắn đều ở giữa.',
+summary: '2nd Alignment Layer là "khuôn rãnh ngang" tạo nên vòng xoắn 90° tự nhiên cho tinh thể lỏng.'
+},
+summary: 'Second transparent insulating polyimide layer rubbed with HORIZONTAL grooves (perpendicular to Layer 4). Forces top liquid crystal molecules to align horizontally, completing the 90° twist.',
+hcmut: 'Together with Layer 4, creates the passive 90° mechanical twist with zero standby power required to keep the helix twisted.'
+},
+{
+id: 7,
+badge: 'L7',
+shortLabel: 'L7: Front Glass + VCOM',
+name: 'Front Glass & Common Electrode (Kính trước + Điện cực chung ITO)',
+ts: '6:24 – 7:49 & 9:24',
+colorHex: 0x38bdf8,
+zBase: 1.7,
+labelOffset: [2.65, 2.25],
+tourStepText: 'Bước 8 (Front Glass + ITO VCOM): Tấm kính mặt trước phủ điện cực chung trong suốt giúp khép kín mạch điện tác động lên tinh thể lỏng.',
+simple: {
+what: 'Tấm kính mỏng mặt trước có phủ một lớp dẫn điện trong suốt (ITO) nối chung gọi là điện cực VCOM.',
+use: 'Đóng kín hộp chứa tinh thể lỏng và tạo thành cực điện thứ hai đối diện lớp L3 để tạo lực điện trường làm xoay tinh thể lỏng.',
+why: 'Điện muốn chạy hay tạo lực hút đẩy luôn cần hai cực (+ và −). Thiếu cực chung ở tấm kính trước này thì điện áp ở lớp TFT sẽ vô tác dụng.',
+analogy: 'Giống như miếng bánh mì mặt trên kẹp chiếc bánh sandwich lại, đồng thời là cực âm để hoàn thành một viên pin.',
+summary: 'Front Glass + VCOM là "nắp kính và cực điện đối diện" giúp điện áp điều khiển được tinh thể lỏng.'
+},
+summary: 'Second ion-free high-silica glass plate coated with a continuous transparent conductive ITO layer (90% Indium Oxide + 10% Tin Oxide) connected to reference voltage VCOM.',
+hcmut: 'Forms the second plate of the Liquid Crystal Capacitor (CLC), which sits electrically in parallel with Storage Capacitor Cs.'
+},
+{
+id: 8,
+badge: 'L8',
+shortLabel: 'L8: Color Filter (RGB)',
+name: 'Color Filter (Bộ lọc màu Đỏ – Lục – Lam RGB)',
+ts: '7:50 – 8:53 & 9:31',
+colorHex: 0xf43f5e,
+zBase: 2.5,
+labelOffset: [-2.65, 2.25],
+tourStepText: 'Bước 9 (Color Filter): Ánh sáng trắng đi qua 3 ô kính màu Đỏ – Xanh lá – Xanh dương để nhuộm thành màu sắc sống động.',
+simple: {
+what: 'Một tấm nhựa trong chia thành hàng triệu bộ 3 ô màu Đỏ (R), Xanh lá (G), Xanh dương (B) có viền đen ngăn cách.',
+use: 'Nhuộm ánh sáng trắng đi qua nó thành 3 màu cơ bản; mắt bạn nhìn từ xa sẽ tự trộn 3 ô này thành đủ mọi màu sắc.',
+why: 'Nếu thiếu Color Filter, cả màn hình sẽ chỉ hiển thị được ánh sáng trắng, xám và đen chứ hoàn toàn không có màu.',
+analogy: 'Giống như ô cửa kính màu trong nhà thờ: ánh sáng mặt trời màu trắng chiếu qua tấm kính màu nào thì hắt ra màu đó.',
+summary: 'Color Filter là "tấm kính màu RGB" biến ánh sáng trắng thành hình ảnh đầy màu sắc.'
+},
+summary: 'Resin layer containing Red, Green, and Blue pigments for the 3 sub-pixels, framed by a black grid of OXIDIZED CHROME to prevent light leakage and sharpen contrast.',
+hcmut: 'Implements Additive Color Synthesis: varying R, G, B intensities (e.g., 8-bit per sub-pixel = 24-bit color = 16.7M colors) produces any hue or white.'
+},
+{
+id: 9,
+badge: 'L9',
+shortLabel: 'L9: 2nd Polarizer (H)',
+name: '2nd Polarizer (Tấm phân cực ngang mặt ngoài)',
+ts: '4:40 – 4:55 & 9:34',
+colorHex: 0x818cf8,
+zBase: 3.3,
+labelOffset: [2.65, -2.25],
+tourStepText: 'Bước 10 (2nd Polarizer → Mắt người): Cánh cửa cuối cùng chỉ cho ánh sáng NGANG đi ra! Nếu L5 đã xoay ánh sáng sang ngang (0V) → bạn thấy SÁNG; nếu vẫn dọc (5V) → bị chặn thành TỐI!',
+simple: {
+what: 'Tấm phim phân cực ngoài cùng có các khe lọc xếp theo chiều NGANG (vuông góc với tấm lọc L1 ở phía sau).',
+use: 'Kiểm tra kết quả xoay của ánh sáng: chỉ cho tia sáng đã xoay ngang lọt ra mắt người (tạo điểm sáng), còn tia sáng đứng dọc sẽ bị chặn đứng (tạo điểm tối).',
+why: 'Nếu bóc mất tấm phim này đi, bạn sẽ chỉ thấy cả màn hình trắng xóa toàn bộ, hoàn toàn không nhìn thấy chữ hay hình ảnh nào!',
+analogy: 'Giống như đặt hai chiếc kính râm phân cực chồng vuông góc nhau: xoay đúng hướng thì nhìn xuyên qua được, xoay lệch thì tối đen.',
+summary: '2nd Polarizer là "cánh cửa quyết định sáng/tối" để hiện rõ hình ảnh đến mắt bạn.',
+extraNote: '<b>🕶️ Thử nghiệm vui:</b> Vì ánh sáng đi ra từ lớp L9 này là ánh sáng phân cực (phương ngang), nên nếu bạn đeo kính râm phân cực (lọc phương dọc) và nghiêng đầu 90°, bạn sẽ thấy màn hình LCD lúc sáng rõ lúc tối đen!'
+},
+summary: 'Analyzer polarizer oriented at 90° (Horizontal) relative to Layer 1. Passes light ONLY if the liquid crystal rotated it by 90°; blocks light if the helix was untwisted by voltage.',
+hcmut: 'Final optical gate: converts analog voltage across CLC into visible pixel brightness.'
+}
+];
+
+
+const LC_CLASSES_SIMPLE = {
+smectic: {
+title: 'Loại 1: Smectic Phase (Xếp thành từng tầng)',
+what: 'Kiểu tinh thể lỏng trong đó các phân tử vừa quay cùng một hướng, vừa xếp ngay ngắn thành từng lớp/tầng song song.',
+use: 'Cho thấy trạng thái tinh thể lỏng có độ trật tự cao nhất, gần giống chất rắn nhất.',
+why: 'Cần hiểu để phân biệt vì sao không phải loại tinh thể lỏng nào cũng dùng làm màn hình được — loại này đặc và xoay quá chậm.',
+analogy: 'Giống như những hộp diêm xếp thành từng tầng thẳng tắp trên kệ siêu thị, rất gọn nhưng khó xoay chuyển nhanh.',
+summary: 'Smectic = xếp từng tầng ngay ngắn như kệ hàng, nhưng xoay chậm nên hiếm dùng cho màn hình LCD.'
+},
+cholesteric: {
+title: 'Loại 2: Cholesteric Phase (Xoắn ốc tự nhiên)',
+what: 'Kiểu tinh thể lỏng trong đó các lớp phân tử tự động xoay lệch dần tạo thành hình xoắn ốc như cái mở nút chai.',
+use: 'Có thể tự phản xạ màu sắc đặc biệt theo nhiệt độ mà không cần tấm lọc màu RGB.',
+why: 'Giúp hiểu thêm ứng dụng ngoài màn hình như nhiệt kế dán trán đổi màu hay màn hình đọc sách phản quang đặc biệt.',
+analogy: 'Giống như một cầu thang xoắn ốc — mỗi bậc thang xoay lệch đi một góc nhỏ so với bậc ngay dưới nó.',
+summary: 'Cholesteric = tự xoắn thành hình cầu thang xoắn ốc, hay thấy ở vật liệu đổi màu theo nhiệt độ.'
+},
+nematic: {
+title: 'Loại 3: Nematic Phase (Dùng trong màn hình LCD)',
+what: 'Kiểu tinh thể lỏng mà các phân tử trôi tự do (không chia tầng) nhưng tất cả đều chĩa về cùng một hướng.',
+use: 'Là loại được dùng phổ biến nhất trong màn hình LCD vì dễ bị điện áp làm xoay hướng cực nhanh và giá sản xuất rẻ nhất.',
+why: 'Nếu không có loại Nematic linh hoạt này, màn hình sẽ bị giật, trễ hình khi bạn xem video hoặc chơi game.',
+analogy: 'Giống như một đàn cá bơi tự do trong hồ (không xếp thành hàng ngang thẳng tắp) nhưng tất cả đều bơi về cùng một hướng.',
+summary: 'Nematic = "đàn cá bơi cùng hướng" — linh hoạt, phản ứng nhanh nên được chọn làm màn hình LCD!'
+}
+};
+
+
+const QUIZ_DATA = [
+{
+q: '1. Vật liệu trong suốt dẫn điện ITO (dùng ở lớp L3 và L7) được làm từ thành phần nào?',
+options: ['90% Indium Oxide + 10% Tin Oxide', '50% Silicon + 50% Copper', '90% Tin Oxide + 10% Oxidized Chrome'],
+ans: 0,
+why: 'Vì đa số kim loại dẫn điện (như đồng) đều bị đục, cản ánh sáng. Hỗn hợp 90% Indium Oxide + 10% Tin Oxide (ITO) là vật liệu hiếm vừa dẫn điện tốt vừa trong suốt như kính để ánh sáng đèn nền đi qua.'
+},
+{
+q: '2. Loại Liquid Crystal nào có phân tử hướng cùng chiều nhưng KHÔNG xếp thành từng tầng (dùng trong màn hình TN-LCD)?',
+options: ['Smectic', 'Cholesteric', 'Nematic (used in TN-LCD)'],
+ans: 2,
+why: 'Nhớ hình ảnh "đàn cá bơi cùng hướng": Nematic không bị gò bó thành từng tầng nên xoay cực nhanh khi cấp điện áp, phù hợp nhất cho màn hình LCD.'
+},
+{
+q: '3. Vì sao hai tấm kính siêu mỏng (< 1 mm) trong LCD bắt buộc phải sạch, không có ion tạp chất?',
+options: ['Để làm màn hình nặng hơn', 'Để ánh sáng đi qua trong sạch và không làm hỏng lớp Liquid Crystal', 'Để tự phát ra ánh sáng trắng'],
+ans: 1,
+why: 'Nếu kính chứa các hạt ion tạp chất, khi bạn bật màn hình (có điện áp), các hạt này sẽ chui vào lớp tinh thể lỏng làm ố màu và khiến điểm ảnh bị chết vĩnh viễn.'
+},
+{
+q: '4. Với màn hình LCD tiêu chuẩn (tấm lọc sau dọc, tấm lọc trước ngang), điều gì xảy ra khi cấp điện áp 5V?',
+options: ['Liquid Crystal duỗi thẳng (hết xoắn) → ánh sáng bị tấm lọc trước chặn lại (TỐI)', 'Liquid Crystal xoắn mạnh thêm → màn hình đổi sang màu xanh', 'Đèn nền Backlight tự động tắt nguồn'],
+ans: 0,
+why: 'Khi có điện áp 5V, các thanh tinh thể lỏng đứng thẳng theo chiều điện trường nên KHÔNG xoay ánh sáng từ dọc sang ngang nữa. Ánh sáng vẫn đứng dọc gặp khe lọc ngang phía trước nên bị chặn hoàn toàn thành màu tối!'
+},
+{
+q: '5. Viền đen (Black Matrix) nằm xen giữa các ô màu Đỏ, Xanh lá, Xanh dương được làm từ chất liệu gì?',
+options: ['Nhựa Polyimide', 'Oxidized chrome (Oxit crom)', 'Tinh thể lỏng MBBA'],
+ans: 1,
+why: 'Oxidized chrome có màu đen hấp thụ ánh sáng rất tốt, đóng vai trò như bức tường ngăn để ánh sáng từ ô Đỏ không bị lem sang ô Xanh, giúp hình ảnh sắc nét và màu đen sâu hơn.'
+}
+];
+
+
+/**
+* ============================================================================
+* 4. IN-MEMORY APPLICATION STATE (NO localStorage / sessionStorage)
+* ============================================================================
+*/
+const state = {
+displayMode: 'simple', // 'simple' | 'tech' (DEFAULT: 'simple')
+view: 'stack', // 'stack' | 'classes' | 'circuit'
+explode: 0.55, // 0..1
+isSeparated: false,
+voltage: 0.0, // 0..5.0 V
+lightMode: 'transmissive', // 'transmissive' | 'reflective'
+selectedLayer: 5,
+selectedLcClass: 'nematic',
+showLabels: true,
+hudCollapsed: false,
+startCollapsed: false,
+faqCollapsed: false,
+tourActive: false,
+tourPaused: false,
+tourStep: 0,
+tourTimer: null,
+tftGateHigh: true,
+tftSourceHigh: true,
+tftStoredVolt: 5.0,
+rgb: { r: 255, g: 255, b: 255 }
+};
+
+
+// Built-in Smooth Damped Spherical Camera Controller (Orbit + Pan + Zoom + Fly-to)
+const camRig = {
+theta: 0.72,
+phi: 1.18,
+radius: 14.2,
+target: { x: 0, y: 0, z: 0 },
+curTheta: 0.72,
+curPhi: 1.18,
+curRadius: 14.2,
+curTarget: { x: 0, y: 0, z: 0 }
+};
+
+
+/**
+* ============================================================================
+* 5. HELPER: RENDER SIMPLIFIED 5-POINT EXPLANATION BOX
+* ============================================================================
+*/
+function buildSimpleCardHTML(title, data) {
+const extraBlock = data.extraNote
+? `<div class="simple-extra-faq">${data.extraNote}</div>`
+: '';
+return `
+<div class="simple-box">
+<div class="simple-box-header">
+<span>💡 Giải thích đơn giản — ${title}</span>
+</div>
+<ul class="simple-list">
+<li><strong class="s-lbl">1. Đây là gì?</strong> ${data.what}</li>
+<li><strong class="s-lbl">2. Nó dùng để làm gì?</strong> ${data.use}</li>
+<li><strong class="s-lbl">3. Tại sao cần có nó?</strong> ${data.why}</li>
+<li><strong class="s-lbl">4. Hình dung đời thường:</strong> ${data.analogy}</li>
+</ul>
+<div class="simple-summary">📌 Tóm tắt: ${data.summary}</div>
+${extraBlock}
+</div>
+`;
+}
+
+
+/**
+* ============================================================================
+* 6. THREE.JS 3D SCENE & NATIVE POINTER/WHEEL/TOUCH INTERACTION
+* ============================================================================
+*/
+let scene, camera, renderer, raycaster, pointer;
+let stackGroup, classesGroup;
+const layerObjects = {};
+const pickableMeshes = [];
+const lcMolecules = [];
+const lightPhotons = [];
+let waveTime = 0;
+
+
+function createLabelSprite(text, bg = 'rgba(15, 23, 42, 0.92)', border = '#38bdf8', color = '#f8fafc') {
+const canvas = document.createElement('canvas');
+canvas.width = 360;
+canvas.height = 56;
+const ctx = canvas.getContext('2d');
+
+
+ctx.fillStyle = bg;
+ctx.beginPath();
+if (ctx.roundRect) ctx.roundRect(4, 4, 352, 48, 10);
+else ctx.rect(4, 4, 352, 48);
+ctx.fill();
+
+
+ctx.strokeStyle = border;
+ctx.lineWidth = 2.5;
+ctx.stroke();
+
+
+ctx.fillStyle = color;
+ctx.font = 'bold 20px Segoe UI, sans-serif';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText(text, 180, 29);
+
+
+const tex = new THREE.CanvasTexture(canvas);
+const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+const sp = new THREE.Sprite(mat);
+sp.scale.set(2.45, 0.38, 1);
+sp.renderOrder = 10;
+return sp;
+}
+
+
+function createLayerTexture(type) {
+const c = document.createElement('canvas');
+c.width = 256;
+c.height = 256;
+const ctx = c.getContext('2d');
+
+
+if (type === 'pol-v' || type === 'groove-v') {
+ctx.fillStyle = type === 'pol-v' ? 'rgba(2, 132, 199, 0.28)' : 'rgba(245, 158, 11, 0.22)';
+ctx.fillRect(0, 0, 256, 256);
+ctx.strokeStyle = type === 'pol-v' ? 'rgba(56, 189, 248, 0.7)' : 'rgba(251, 191, 36, 0.75)';
+ctx.lineWidth = 2;
+for (let x = 8; x < 256; x += 14) {
+ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+}
+} else if (type === 'pol-h' || type === 'groove-h') {
+ctx.fillStyle = type === 'pol-h' ? 'rgba(99, 102, 241, 0.28)' : 'rgba(245, 158, 11, 0.22)';
+ctx.fillRect(0, 0, 256, 256);
+ctx.strokeStyle = type === 'pol-h' ? 'rgba(129, 140, 248, 0.7)' : 'rgba(251, 191, 36, 0.75)';
+ctx.lineWidth = 2;
+for (let y = 8; y < 256; y += 14) {
+ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+}
+} else if (type === 'tft') {
+ctx.fillStyle = 'rgba(30, 41, 59, 0.35)';
+ctx.fillRect(0, 0, 256, 256);
+ctx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
+ctx.lineWidth = 3;
+for (let i = 1; i <= 3; i++) {
+const p = (256 / 3) * i;
+ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 256); ctx.stroke();
+ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(256, p); ctx.stroke();
+}
+ctx.fillStyle = '#fbbf24';
+for (let r = 0; r < 3; r++) {
+for (let col = 0; col < 3; col++) {
+ctx.fillRect(col * 85 + 8, r * 85 + 8, 16, 16);
+}
+}
+} else if (type === 'rgb') {
+ctx.fillStyle = '#090d16';
+ctx.fillRect(0, 0, 256, 256);
+const colors = ['#ef4444', '#22c55e', '#3b82f6'];
+for (let row = 0; row < 2; row++) {
+for (let col = 0; col < 3; col++) {
+ctx.fillStyle = colors[col];
+ctx.fillRect(10 + col * 82, 10 + row * 124, 72, 112);
+}
+}
+}
+return new THREE.CanvasTexture(c);
+}
+
+
+/**
+* Initializes the WebGLRenderer, scene lighting, 3D models, and pointer events.
+*/
+function initThree() {
+const container = document.getElementById('three-container');
+const canvas = document.getElementById('three-canvas');
+
+
+scene = new THREE.Scene();
+camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 150);
+
+
+renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+
+raycaster = new THREE.Raycaster();
+pointer = new THREE.Vector2();
+
+
+scene.add(new THREE.AmbientLight(0xcbd5e1, 0.9));
+const d1 = new THREE.DirectionalLight(0xffffff, 0.9);
+d1.position.set(8, 12, 10);
+scene.add(d1);
+const d2 = new THREE.DirectionalLight(0x38bdf8, 0.45);
+d2.position.set(-8, -6, -6);
+scene.add(d2);
+
+
+stackGroup = new THREE.Group();
+classesGroup = new THREE.Group();
+classesGroup.visible = false;
+scene.add(stackGroup);
+scene.add(classesGroup);
+
+
+buildStackScene();
+buildClassesScene();
+setupNativeCameraControls(canvas);
+
+
+window.addEventListener('resize', onResize);
+animate();
+}
+
+
+/**
+* Self-contained mouse, wheel, and touch camera controller with layer click raycasting.
+*/
+function setupNativeCameraControls(canvas) {
+let isDragging = false;
+let dragMode = 'orbit';
+let startX = 0, startY = 0;
+let lastX = 0, lastY = 0;
+let pinchStartDist = 0;
+let pinchStartRadius = camRig.radius;
+
+
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+
+canvas.addEventListener('pointerdown', e => {
+isDragging = true;
+startX = lastX = e.clientX;
+startY = lastY = e.clientY;
+dragMode = (e.button === 2 || e.button === 1 || e.shiftKey) ? 'pan' : 'orbit';
+try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+});
+
+
+canvas.addEventListener('pointermove', e => {
+const rect = canvas.getBoundingClientRect();
+if (!isDragging) {
+if (state.view === 'stack') {
+pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+raycaster.setFromCamera(pointer, camera);
+const hits = raycaster.intersectObjects(pickableMeshes, false);
+canvas.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+}
+return;
+}
+
+
+const dx = e.clientX - lastX;
+const dy = e.clientY - lastY;
+lastX = e.clientX;
+lastY = e.clientY;
+
+
+if (dragMode === 'orbit') {
+camRig.theta -= dx * 0.0075;
+camRig.phi -= dy * 0.0075;
+camRig.phi = Math.max(0.15, Math.min(Math.PI - 0.15, camRig.phi));
+} else {
+const panSpeed = camRig.radius * 0.0014;
+const forward = new THREE.Vector3();
+camera.getWorldDirection(forward);
+const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+
+
+camRig.target.x += (-right.x * dx + up.x * dy) * panSpeed;
+camRig.target.y += (-right.y * dx + up.y * dy) * panSpeed;
+camRig.target.z += (-right.z * dx + up.z * dy) * panSpeed;
+}
+});
+
+
+canvas.addEventListener('pointerup', e => {
+if (!isDragging) return;
+isDragging = false;
+try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+
+const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
+if (moved < 5 && state.view === 'stack') {
+const rect = canvas.getBoundingClientRect();
+pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+raycaster.setFromCamera(pointer, camera);
+const hits = raycaster.intersectObjects(pickableMeshes, false);
+if (hits.length > 0 && hits[0].object.userData.layerId !== undefined) {
+selectLayer(hits[0].object.userData.layerId, true);
+}
+}
+});
+
+
+canvas.addEventListener('wheel', e => {
+e.preventDefault();
+const zoomFactor = 1 + Math.sign(e.deltaY) * 0.11;
+camRig.radius = Math.max(3.2, Math.min(28.0, camRig.radius * zoomFactor));
+}, { passive: false });
+
+
+canvas.addEventListener('touchstart', e => {
+if (e.touches.length === 2) {
+pinchStartDist = Math.hypot(
+e.touches[0].clientX - e.touches[1].clientX,
+e.touches[0].clientY - e.touches[1].clientY
+);
+pinchStartRadius = camRig.radius;
+}
+}, { passive: true });
+
+
+canvas.addEventListener('touchmove', e => {
+if (e.touches.length === 2 && pinchStartDist > 0) {
+e.preventDefault();
+const dist = Math.hypot(
+e.touches[0].clientX - e.touches[1].clientX,
+e.touches[0].clientY - e.touches[1].clientY
+);
+const scale = pinchStartDist / Math.max(10, dist);
+camRig.radius = Math.max(3.2, Math.min(28.0, pinchStartRadius * scale));
+}
+}, { passive: false });
+}
+
+
+function zoomStep(delta) {
+camRig.radius = Math.max(3.2, Math.min(28.0, camRig.radius + delta));
+}
+
+
+/**
+* Smoothly interpolates the 3D camera toward the target angle, zoom, and focal point.
+*/
+function updateCameraRig() {
+const k = 0.14;
+camRig.curTheta += (camRig.theta - camRig.curTheta) * k;
+camRig.curPhi += (camRig.phi - camRig.curPhi) * k;
+camRig.curRadius += (camRig.radius - camRig.curRadius) * k;
+camRig.curTarget.x += (camRig.target.x - camRig.curTarget.x) * k;
+camRig.curTarget.y += (camRig.target.y - camRig.curTarget.y) * k;
+camRig.curTarget.z += (camRig.target.z - camRig.curTarget.z) * k;
+
+
+const sinPhi = Math.sin(camRig.curPhi);
+camera.position.set(
+camRig.curTarget.x + camRig.curRadius * sinPhi * Math.sin(camRig.curTheta),
+camRig.curTarget.y + camRig.curRadius * Math.cos(camRig.curPhi),
+camRig.curTarget.z + camRig.curRadius * sinPhi * Math.cos(camRig.curTheta)
+);
+camera.lookAt(camRig.curTarget.x, camRig.curTarget.y, camRig.curTarget.z);
+}
+
+
+/**
+* Flies the 3D camera close to a specific layer along the stack axis.
+*/
+function flyCameraToLayer(layerId) {
+const layer = LCD_LAYERS.find(l => l.id === layerId);
+if (!layer) return;
+const expFactor = 0.28 + state.explode * 1.1;
+const zPos = layer.zBase * expFactor;
+camRig.target = { x: 0, y: 0, z: zPos };
+camRig.theta = 0.62;
+camRig.phi = 1.2;
+camRig.radius = 7.4;
+}
+
+
+/**
+* Builds the 9-Layer Exploded TFT-LCD 3D Stack + glowing highlight outlines.
+*/
+function buildStackScene() {
+const texMap = {
+1: createLayerTexture('pol-v'),
+3: createLayerTexture('tft'),
+4: createLayerTexture('groove-v'),
+6: createLayerTexture('groove-h'),
+8: createLayerTexture('rgb'),
+9: createLayerTexture('pol-h')
+};
+
+
+const plateW = 3.4;
+const plateH = 3.4;
+
+
+LCD_LAYERS.forEach(layer => {
+if (layer.id === 5) return;
+
+
+const thickness = (layer.id === 2 || layer.id === 7) ? 0.14 : (layer.id === 0 ? 0.24 : 0.06);
+const geo = new THREE.BoxGeometry(plateW, plateH, thickness);
+const matOptions = {
+color: layer.colorHex,
+transparent: true,
+opacity: layer.id === 0 ? 0.92 : (layer.id === 8 ? 0.84 : 0.44),
+roughness: 0.25,
+metalness: layer.id === 7 ? 0.35 : 0.1
+};
+if (texMap[layer.id]) {
+matOptions.map = texMap[layer.id];
+matOptions.opacity = 0.85;
+}
+const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(matOptions));
+mesh.userData.layerId = layer.id;
+stackGroup.add(mesh);
+pickableMeshes.push(mesh);
+
+
+const edges = new THREE.EdgesGeometry(geo);
+const edgeMat = new THREE.LineBasicMaterial({ color: layer.colorHex });
+const line = new THREE.LineSegments(edges, edgeMat);
+mesh.add(line);
+
+
+const [lx, ly] = layer.labelOffset;
+const sprite = createLabelSprite(layer.shortLabel);
+sprite.position.set(lx, ly, 0);
+stackGroup.add(sprite);
+
+
+const anchorX = lx > 0 ? plateW / 2 : -plateW / 2;
+const anchorY = Math.max(-plateH / 2, Math.min(plateH / 2, ly * 0.65));
+const leaderGeo = new THREE.BufferGeometry().setFromPoints([
+new THREE.Vector3(anchorX, anchorY, 0),
+new THREE.Vector3(lx * 0.82, ly, 0)
+]);
+const leaderLine = new THREE.Line(
+leaderGeo,
+new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.65 })
+);
+stackGroup.add(leaderLine);
+
+
+layerObjects[layer.id] = { mesh, edgeMat, baseColor: layer.colorHex, sprite, leaderLine, zBase: layer.zBase };
+});
+
+
+// LAYER 5: TWISTED NEMATIC LIQUID CRYSTAL + HOLDING BALLS
+const lcGroup = new THREE.Group();
+stackGroup.add(lcGroup);
+
+
+const lcHitGeo = new THREE.BoxGeometry(plateW, plateH, 0.9);
+const lcHitMesh = new THREE.Mesh(lcHitGeo, new THREE.MeshBasicMaterial({ visible: false }));
+lcHitMesh.userData.layerId = 5;
+lcGroup.add(lcHitMesh);
+pickableMeshes.push(lcHitMesh);
+
+
+const lcOutlineGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(plateW + 0.1, plateH + 0.1, 0.95));
+const lcEdgeMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.4 });
+const lcOutline = new THREE.LineSegments(lcOutlineGeo, lcEdgeMat);
+lcGroup.add(lcOutline);
+
+
+const rodGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.56, 10);
+const rodMat = new THREE.MeshStandardMaterial({
+color: 0x34d399,
+emissive: 0x059669,
+emissiveIntensity: 0.35,
+roughness: 0.3
+});
+
+
+const coords = [-1.02, 0, 1.02];
+const steps = 7;
+coords.forEach((x, cIdx) => {
+coords.forEach((y, rIdx) => {
+for (let s = 0; s < steps; s++) {
+const t = s / (steps - 1);
+const mol = new THREE.Mesh(rodGeo, rodMat);
+mol.position.set(x, y, (t - 0.5) * 1.1);
+lcGroup.add(mol);
+lcMolecules.push({ mesh: mol, t, x, y, rIdx, cIdx });
+}
+});
+});
+
+
+const ballGeo = new THREE.SphereGeometry(0.14, 16, 16);
+const ballMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2, metalness: 0.4 });
+[[-1.45, -1.45], [1.45, -1.45], [-1.45, 1.45], [1.45, 1.45]].forEach(([bx, by]) => {
+const ball = new THREE.Mesh(ballGeo, ballMat);
+ball.position.set(bx, by, 0);
+lcGroup.add(ball);
+});
+
+
+const l5Meta = LCD_LAYERS.find(l => l.id === 5);
+const [lx5, ly5] = l5Meta.labelOffset;
+const lcSprite = createLabelSprite(l5Meta.shortLabel, 'rgba(6, 78, 59, 0.92)', '#34d399');
+lcSprite.position.set(lx5, ly5, 0);
+stackGroup.add(lcSprite);
+
+
+const lcLeaderGeo = new THREE.BufferGeometry().setFromPoints([
+new THREE.Vector3(plateW / 2, 0, 0),
+new THREE.Vector3(lx5 * 0.82, ly5, 0)
+]);
+const lcLeader = new THREE.Line(
+lcLeaderGeo,
+new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.75 })
+);
+stackGroup.add(lcLeader);
+layerObjects[5] = { mesh: lcGroup, edgeMat: lcEdgeMat, baseColor: 0x34d399, sprite: lcSprite, leaderLine: lcLeader, zBase: 0 };
+
+
+// POLARIZED LIGHT WAVE PHOTONS
+const photonGeo = new THREE.SphereGeometry(0.075, 10, 10);
+const barGeo = new THREE.CylinderGeometry(0.022, 0.022, 1, 6);
+for (let i = 0; i < 36; i++) {
+const pMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+const pMesh = new THREE.Mesh(photonGeo, pMat);
+const bMesh = new THREE.Mesh(barGeo, pMat);
+stackGroup.add(pMesh);
+stackGroup.add(bMesh);
+lightPhotons.push({ mesh: pMesh, bar: bMesh, u: i / 36 });
+}
+}
+
+
+/**
+* Builds Tab 2: 3D Comparison of the 3 Classes of Liquid Crystals.
+*/
+function buildClassesScene() {
+const rodGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.62, 10);
+
+
+// 1. SMECTIC
+const smecticGrp = new THREE.Group();
+smecticGrp.position.set(-3.8, 0, 0);
+const smMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
+[-1.1, 0, 1.1].forEach(layerY => {
+const plane = new THREE.Mesh(
+new THREE.BoxGeometry(2.4, 0.03, 1.6),
+new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.25 })
+);
+plane.position.set(0, layerY - 0.35, 0);
+smecticGrp.add(plane);
+for (let ix = -1; ix <= 1; ix++) {
+for (let iz = -1; iz <= 1; iz++) {
+const m = new THREE.Mesh(rodGeo, smMat);
+m.position.set(ix * 0.72, layerY, iz * 0.55);
+smecticGrp.add(m);
+}
+}
+});
+const smLbl = createLabelSprite('1. SMECTIC (Xếp tầng)', 'rgba(120,53,15,0.92)', '#f59e0b');
+smLbl.position.set(0, 2.1, 0);
+smecticGrp.add(smLbl);
+classesGroup.add(smecticGrp);
+
+
+// 2. CHOLESTERIC
+const cholGrp = new THREE.Group();
+cholGrp.position.set(0, 0, 0);
+const chMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.35 });
+for (let step = 0; step < 12; step++) {
+const y = -1.4 + step * 0.25;
+const angle = step * (Math.PI / 4);
+[-0.45, 0.45].forEach(offset => {
+const m = new THREE.Mesh(rodGeo, chMat);
+m.rotation.z = Math.PI / 2;
+m.rotation.y = angle;
+m.position.set(Math.cos(angle) * offset, y, Math.sin(angle) * offset);
+cholGrp.add(m);
+});
+}
+const chLbl = createLabelSprite('2. CHOLESTERIC (Xoắn ốc)', 'rgba(88,28,135,0.92)', '#a855f7');
+chLbl.position.set(0, 2.1, 0);
+cholGrp.add(chLbl);
+classesGroup.add(cholGrp);
+
+
+// 3. NEMATIC
+const nemGrp = new THREE.Group();
+nemGrp.position.set(3.8, 0, 0);
+const nemMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.3 });
+const offsets = [
+[-0.8, -1.1, -0.4], [0.1, -0.7, 0.3], [0.85, -1.2, -0.2],
+[-0.7, 0.2, 0.4], [0.05, 0.45, -0.35], [0.75, 0.1, 0.25],
+[-0.85, 1.15, -0.25],[0.15, 1.25, 0.4], [0.8, 0.95, -0.4]
+];
+offsets.forEach(([px, py, pz]) => {
+const m = new THREE.Mesh(rodGeo, nemMat);
+m.position.set(px, py, pz);
+nemGrp.add(m);
+});
+const nemLbl = createLabelSprite('3. NEMATIC (Dùng cho LCD!)', 'rgba(6,78,59,0.92)', '#10b981');
+nemLbl.position.set(0, 2.1, 0);
+nemGrp.add(nemLbl);
+classesGroup.add(nemGrp);
+}
+
+
+/**
+* Updates 3D layer spacing, highlight borders, LC molecule twist, and pixel meter.
+*/
+function update3DScene() {
+const expFactor = 0.28 + state.explode * 1.1;
+const normVolt = state.voltage / 5.0;
+
+
+LCD_LAYERS.forEach(layer => {
+const obj = layerObjects[layer.id];
+if (!obj) return;
+const z = layer.zBase * expFactor;
+const isSel = state.selectedLayer === layer.id;
+
+
+obj.mesh.position.z = z;
+obj.sprite.position.z = z;
+obj.leaderLine.position.z = z;
+
+
+obj.sprite.visible = state.showLabels || isSel;
+obj.leaderLine.visible = state.showLabels || isSel;
+obj.sprite.material.opacity = isSel ? 1.0 : 0.72;
+obj.sprite.scale.set(isSel ? 2.85 : 2.35, isSel ? 0.45 : 0.36, 1);
+
+
+if (obj.edgeMat) {
+obj.edgeMat.color.setHex(isSel ? 0xfacc15 : obj.baseColor);
+if (layer.id === 5) obj.edgeMat.opacity = isSel ? 1.0 : 0.28;
+}
+if (layer.id !== 5 && obj.mesh.material) {
+obj.mesh.material.emissive = new THREE.Color(isSel ? 0xfacc15 : 0x000000);
+obj.mesh.material.emissiveIntensity = isSel ? 0.42 : 0.0;
+}
+});
+
+
+lcMolecules.forEach(mol => {
+const zLocal = (mol.t - 0.5) * (0.9 * expFactor);
+mol.mesh.position.z = zLocal;
+const twistAngleZ = mol.t * (Math.PI / 2) * (1 - normVolt * 0.85);
+const fieldTiltX = normVolt * (Math.PI / 2);
+mol.mesh.rotation.set(fieldTiltX, 0, twistAngleZ);
+});
+
+
+const blObj = layerObjects[0];
+if (blObj) {
+if (state.lightMode === 'transmissive') {
+blObj.mesh.material.color.setHex(0xf8fafc);
+blObj.mesh.material.metalness = 0.1;
+if (state.selectedLayer !== 0) {
+blObj.mesh.material.emissive = new THREE.Color(0xe0f2fe);
+blObj.mesh.material.emissiveIntensity = 0.55;
+}
+} else {
+blObj.mesh.material.color.setHex(0xcbd5e1);
+blObj.mesh.material.metalness = 0.85;
+if (state.selectedLayer !== 0) {
+blObj.mesh.material.emissive = new THREE.Color(0x000000);
+blObj.mesh.material.emissiveIntensity = 0.0;
+}
+}
+}
+
+
+const transRatio = Math.pow(Math.cos(normVolt * (Math.PI / 2)), 2);
+const pct = Math.round(transRatio * 100);
+const lum = Math.round(15 + transRatio * 235);
+const swatch = document.getElementById('pixel-swatch');
+const meterTxt = document.getElementById('pixel-meter-text');
+swatch.style.backgroundColor = `rgb(${lum}, ${lum}, ${lum})`;
+swatch.style.boxShadow = transRatio > 0.2 ? `0 0 14px rgba(248, 250, 252, ${transRatio * 0.7})` : 'none';
+meterTxt.textContent = `
+p
+c
+t
+pct
+{pct > 75 ? 'Sáng' : (pct < 20 ? 'Tối' : 'Xám')})`;
+meterTxt.style.color = pct > 50 ? 'var(--emerald)' : (pct < 20 ? 'var(--rose)' : 'var(--amber)');
+}
+
+
+function animatePhotons() {
+waveTime += 0.075;
+const expFactor = 0.28 + state.explode * 1.1;
+const zMirror = -4.0 * expFactor;
+const zFront = 4.1 * expFactor;
+const zPol1 = -3.2 * expFactor;
+const zLC0 = -0.5 * expFactor;
+const zLC1 = 0.5 * expFactor;
+const zPol2 = 3.3 * expFactor;
+const normVolt = state.voltage / 5.0;
+
+
+lightPhotons.forEach(p => {
+p.u = (p.u + 0.0042) % 1;
+let z = 0;
+let isInboundReflective = false;
+
+
+if (state.lightMode === 'transmissive') {
+z = zMirror + p.u * (zFront - zMirror);
+} else {
+if (p.u < 0.45) {
+isInboundReflective = true;
+z = zFront - (p.u / 0.45) * (zFront - zMirror);
+} else {
+z = zMirror + ((p.u - 0.45) / 0.55) * (zFront - zMirror);
+}
+}
+
+
+if (!isInboundReflective && z > zPol2 && normVolt > 0.78) {
+p.mesh.visible = false;
+p.bar.visible = false;
+return;
+}
+p.mesh.visible = true;
+p.bar.visible = true;
+
+
+const phase = p.u * 26 - waveTime;
+const amp = 0.36;
+let rotAngle = 0;
+
+
+if (isInboundReflective) {
+rotAngle = z > zPol2 ? ((Math.round(p.u * 36) % 2 === 0) ? 0 : Math.PI / 2) : Math.PI / 2;
+p.mesh.material.color.setHex(z > zPol2 ? 0xf8fafc : 0xfbbf24);
+} else if (z < zPol1) {
+rotAngle = (Math.round(p.u * 36) % 2 === 0) ? 0 : Math.PI / 2;
+p.mesh.material.color.setHex(0xf8fafc);
+} else if (z < zLC0) {
+rotAngle = 0;
+p.mesh.material.color.setHex(0x38bdf8);
+} else if (z <= zLC1) {
+const frac = (z - zLC0) / Math.max(0.01, (zLC1 - zLC0));
+rotAngle = frac * (Math.PI / 2) * (1 - normVolt);
+p.mesh.material.color.setHex(rotAngle > Math.PI / 4 ? 0xfbbf24 : 0x38bdf8);
+} else if (z <= zPol2) {
+rotAngle = (Math.PI / 2) * (1 - normVolt);
+p.mesh.material.color.setHex(rotAngle > Math.PI / 4 ? 0xfbbf24 : 0x38bdf8);
+} else {
+rotAngle = Math.PI / 2;
+p.mesh.material.color.setHex(0xfbbf24);
+}
+
+
+const exitScale = (!isInboundReflective && z > zPol2)
+? Math.sin(Math.max(0, (Math.PI / 2) * (1 - normVolt)))
+: 1;
+const disp = Math.sin(phase) * amp * exitScale;
+
+
+const px = Math.sin(rotAngle) * disp;
+const py = Math.cos(rotAngle) * disp;
+p.mesh.position.set(px, py, z);
+
+
+const len = Math.abs(disp);
+if (len > 0.02) {
+p.bar.visible = true;
+p.bar.scale.set(1, len, 1);
+p.bar.position.set(px * 0.5, py * 0.5, z);
+p.bar.rotation.set(0, 0, -rotAngle);
+} else {
+p.bar.visible = false;
+}
+});
+}
+
+
+function animate() {
+requestAnimationFrame(animate);
+if (state.view === 'stack') animatePhotons();
+updateCameraRig();
+renderer.render(scene, camera);
+}
+
+
+function setCam(preset) {
+camRig.target = { x: 0, y: 0, z: 0 };
+if (preset === 'iso') {
+camRig.theta = 0.72;
+camRig.phi = 1.18;
+camRig.radius = state.explode > 0.8 ? 16.5 : 14.2;
+} else if (preset === 'side') {
+camRig.theta = Math.PI / 2;
+camRig.phi = Math.PI / 2;
+camRig.radius = state.explode > 0.8 ? 16.0 : 13.6;
+} else if (preset === 'lc') {
+camRig.theta = 0.55;
+camRig.phi = 1.25;
+camRig.radius = 5.4;
+}
+}
+
+
+/**
+* Toggles separating all 10 layers cleanly apart so the stacking order is unmistakably visible.
+*/
+function toggleExplodePreset() {
+state.isSeparated = !state.isSeparated;
+const targetVal = state.isSeparated ? 100 : 45;
+document.getElementById('slider-explode').value = targetVal;
+setExplode(targetVal);
+
+
+const btn = document.getElementById('btn-explode-toggle');
+if (btn) {
+btn.textContent = state.isSeparated ? '📥 Ghép lại gọn' : '✨ Tách các lớp';
+}
+if (state.isSeparated) {
+camRig.target = { x: 0, y: 0, z: 0 };
+camRig.theta = 1.12;
+camRig.phi = 1.22;
+camRig.radius = 16.8;
+} else {
+setCam('iso');
+}
+}
+
+
+/**
+* ============================================================================
+* 7. STEP-BY-STEP LIGHT JOURNEY TOUR (BACKLIGHT -> EYE)
+* ============================================================================
+*/
+function toggleStepTour() {
+if (state.tourActive) {
+stopStepTour();
+} else {
+startStepTour();
+}
+}
+
+
+function startStepTour() {
+if (state.view !== 'stack') switchView('stack');
+state.tourActive = true;
+state.tourPaused = false;
+state.tourStep = 0;
+
+
+if (state.explode < 0.7) {
+document.getElementById('slider-explode').value = 85;
+setExplode(85);
+}
+
+
+document.getElementById('tour-banner').classList.add('active');
+const btn = document.getElementById('btn-tour-toggle');
+if (btn) btn.textContent = '⏹ Dừng chạy bước';
+document.getElementById('btn-tour-pause').textContent = '⏸ Tạm dừng';
+
+
+applyTourStep();
+scheduleTourNext();
+}
+
+
+function applyTourStep() {
+const layer = LCD_LAYERS[state.tourStep];
+if (!layer) return;
+selectLayer(layer.id, true);
+document.getElementById('tour-step-badge').textContent = `Bước ${state.tourStep + 1} / ${LCD_LAYERS.length} — ${layer.badge}`;
+document.getElementById('tour-text').textContent = layer.tourStepText;
+}
+
+
+function scheduleTourNext() {
+if (state.tourTimer) clearInterval(state.tourTimer);
+state.tourTimer = setInterval(() => {
+if (!state.tourActive || state.tourPaused) return;
+state.tourStep = (state.tourStep + 1) % LCD_LAYERS.length;
+applyTourStep();
+}, 4200);
+}
+
+
+function stepTourMove(delta) {
+if (!state.tourActive) return;
+state.tourStep = (state.tourStep + delta + LCD_LAYERS.length) % LCD_LAYERS.length;
+applyTourStep();
+scheduleTourNext();
+}
+
+
+function toggleTourPause() {
+state.tourPaused = !state.tourPaused;
+document.getElementById('btn-tour-pause').textContent = state.tourPaused ? '▶ Tiếp tục' : '⏸ Tạm dừng';
+}
+
+
+function stopStepTour() {
+state.tourActive = false;
+state.tourPaused = false;
+if (state.tourTimer) { clearInterval(state.tourTimer); state.tourTimer = null; }
+document.getElementById('tour-banner').classList.remove('active');
+const btn = document.getElementById('btn-tour-toggle');
+if (btn) btn.textContent = '▶ Chạy từng bước';
+setCam('iso');
+}
+
+
+/**
+* ============================================================================
+* 8. DISPLAY MODE ("ĐƠN GIẢN" vs "KỸ THUẬT") & GLOSSARY TOOLTIPS
+* ============================================================================
+*/
+function setDisplayMode(mode) {
+state.displayMode = mode;
+document.body.classList.toggle('mode-simple', mode === 'simple');
+document.body.classList.toggle('mode-tech', mode === 'tech');
+
+
+const btnSimple = document.getElementById('btn-mode-simple');
+const btnTech = document.getElementById('btn-mode-tech');
+btnSimple.className = 'level-btn' + (mode === 'simple' ? ' active-simple' : '');
+btnTech.className = 'level-btn' + (mode === 'tech' ? ' active-tech' : '');
+}
+
+
+/**
+* Sets up hover and mobile tap tooltips for all dashed-underlined technical terms.
+*/
+function setupTermTooltips() {
+const tipBox = document.getElementById('term-tooltip');
+let hideTimeout = null;
+
+
+function showTip(target) {
+const key = target.getAttribute('data-term');
+const desc = TERM_GLOSSARY[key];
+if (!desc) return;
+
+
+clearTimeout(hideTimeout);
+tipBox.innerHTML = `<strong>
+k
+e
+y
+<
+/
+s
+t
+r
+o
+n
+g
+>
+key</strong>
+{desc}`;
+tipBox.classList.add('visible');
+
+
+const rect = target.getBoundingClientRect();
+const boxW = Math.min(310, window.innerWidth - 24);
+let left = rect.left + rect.width / 2 - boxW / 2;
+left = Math.max(12, Math.min(window.innerWidth - boxW - 12, left));
+
+
+let top = rect.top - tipBox.offsetHeight - 10;
+if (top < 12) top = rect.bottom + 10;
+
+
+tipBox.style.left = `${left}px`;
+tipBox.style.top = `${top}px`;
+}
+
+
+function hideTip() {
+hideTimeout = setTimeout(() => tipBox.classList.remove('visible'), 120);
+}
+
+
+document.addEventListener('mouseover', e => {
+const el = e.target.closest('.term-tip');
+if (el) showTip(el);
+});
+document.addEventListener('mouseout', e => {
+if (e.target.closest('.term-tip')) hideTip();
+});
+document.addEventListener('click', e => {
+const el = e.target.closest('.term-tip');
+if (el) {
+e.stopPropagation();
+showTip(el);
+} else {
+tipBox.classList.remove('visible');
+}
+});
+}
+
+
+/**
+* ============================================================================
+* 9. RENDER UI: START HERE, FAQ, LAYERS, LC CLASSES, TFT LAB & QUIZ
+* ============================================================================
+*/
+function renderStartHere() {
+const box = document.getElementById('zero-questions-container');
+box.innerHTML = ZERO_QUESTIONS.map((item, idx) => `
+<div class="zero-q">
+<div class="zero-q-title">${item.q}</div>
+<div class="zero-btn-row">
+<button class="mini-btn" onclick="toggleZeroReveal('hint-${idx}')">💡 Xem gợi ý</button>
+<button class="mini-btn active" onclick="toggleZeroReveal('ans-${idx}')">✅ Xem đáp án</button>
+</div>
+<div id="hint-${idx}" class="zero-reveal zero-hint"><b>Gợi ý:</b> ${item.hint}</div>
+<div id="ans-${idx}" class="zero-reveal zero-ans"><b>Đáp án:</b> ${item.ans}</div>
+</div>
+`).join('');
+}
+
+
+function toggleZeroReveal(id) {
+const el = document.getElementById(id);
+if (el) el.classList.toggle('show');
+}
+
+
+function toggleStartHere() {
+state.startCollapsed = !state.startCollapsed;
+document.getElementById('start-here-body').style.display = state.startCollapsed ? 'none' : 'block';
+document.getElementById('btn-toggle-start').textContent = state.startCollapsed ? 'Mở rộng' : 'Thu gọn';
+}
+
+
+function togglePolarFaq() {
+state.faqCollapsed = !state.faqCollapsed;
+document.getElementById('polar-faq-body').style.display = state.faqCollapsed ? 'none' : 'block';
+document.getElementById('btn-toggle-faq').textContent = state.faqCollapsed ? 'Mở rộng' : 'Thu gọn';
+}
+
+
+function renderLayerList() {
+const listEl = document.getElementById('layer-list');
+listEl.innerHTML = LCD_LAYERS.map(l => `
+<div class="layer-item 
+s
+t
+a
+t
+e
+.
+s
+e
+l
+e
+c
+t
+e
+d
+L
+a
+y
+e
+r
+=
+=
+=
+l
+.
+i
+d
+?
+′
+s
+e
+l
+e
+c
+t
+e
+d
+′
+:
+′
+′
+"
+o
+n
+c
+l
+i
+c
+k
+=
+"
+s
+e
+l
+e
+c
+t
+L
+a
+y
+e
+r
+(
+state.selectedLayer===l.id? 
+′
+ selected 
+′
+ : 
+′′
+ "onclick="selectLayer(
+{l.id}, true)">
+<span class="layer-num">${l.badge}</span>
+<span class="layer-name">${l.name}</span>
+<span class="layer-dir tech-only">${l.ts}</span>
+</div>
+`).join('');
+
+
+const sel = LCD_LAYERS.find(x => x.id === state.selectedLayer) || LCD_LAYERS[5];
+
+
+// 1. Simplified 5-point beginner box
+document.getElementById('layer-simple-box').innerHTML = buildSimpleCardHTML(`[${sel.badge}] ${sel.name}`, sel.simple);
+
+
+// 2. Original technical detail box
+document.getElementById('layer-detail-box').innerHTML = `
+<strong>[${sel.badge}] 
+s
+e
+l
+.
+n
+a
+m
+e
+<
+/
+s
+t
+r
+o
+n
+g
+>
+(
+sel.name</strong>(
+{sel.ts})<br/>
+<p style="margin-top:6px;">${sel.summary}</p>
+<div class="hcmut-note">
+<b>🎓 HCMUT Digital Systems Connection:</b> ${sel.hcmut}
+</div>
+`;
+}
+
+
+function selectLayer(id, flyTo = false) {
+state.selectedLayer = id;
+renderLayerList();
+update3DScene();
+if (flyTo && state.view === 'stack') {
+flyCameraToLayer(id);
+}
+}
+
+
+function focusLcClass(clsName) {
+state.selectedLcClass = clsName;
+['smectic', 'cholesteric', 'nematic'].forEach(c => {
+document.getElementById(`cls-card-${c}`).classList.toggle('selected', c === clsName);
+});
+
+
+const info = LC_CLASSES_SIMPLE[clsName];
+document.getElementById('lc-class-simple-box').innerHTML = buildSimpleCardHTML(info.title, info);
+
+
+if (state.view !== 'classes') return;
+const xTarget = clsName === 'smectic' ? -3.8 : (clsName === 'cholesteric' ? 0 : 3.8);
+camRig.target = { x: xTarget, y: 0, z: 0 };
+camRig.theta = 0.0;
+camRig.phi = 1.32;
+camRig.radius = 6.2;
+}
+
+
+function renderQuiz() {
+const container = document.getElementById('quiz-container');
+container.innerHTML = QUIZ_DATA.map((item, qIdx) => `
+<div class="quiz-q">
+<div style="font-weight:700; color:#f8fafc;">${item.q}</div>
+<div class="quiz-opts">
+${item.options.map((opt, oIdx) => `
+<button class="quiz-btn" onclick="checkQuiz(this, ${qIdx}, 
+o
+I
+d
+x
+)
+"
+>
+oIdx)">
+{opt}</button>
+`).join('')}
+</div>
+<div id="quiz-why-${qIdx}" class="quiz-why">
+<strong>💡 Vì sao đáp án này đúng?</strong> ${item.why}
+</div>
+</div>
+`).join('');
+}
+
+
+function checkQuiz(btn, qIdx, oIdx) {
+const parent = btn.parentElement;
+const buttons = parent.querySelectorAll('.quiz-btn');
+const correctIdx = QUIZ_DATA[qIdx].ans;
+buttons.forEach((b, idx) => {
+b.classList.remove('correct', 'wrong');
+if (idx === correctIdx) b.classList.add('correct');
+else if (idx === oIdx) b.classList.add('wrong');
+});
+const whyBox = document.getElementById(`quiz-why-${qIdx}`);
+if (whyBox) whyBox.classList.add('show');
+}
+
+
+/**
+* ============================================================================
+* 10. TAB 3: TFT CIRCUIT SVG & ADDITIVE RGB SYNTHESIZER
+* ============================================================================
+*/
+function renderTftCircuitSvg() {
+const svg = document.getElementById('tft-circuit-svg');
+const gateOn = state.tftGateHigh;
+const srcHigh = state.tftSourceHigh;
+const pixelVolt = state.tftStoredVolt;
+const pixelHigh = pixelVolt > 2.5;
+
+
+const cGate = gateOn ? '#10b981' : '#64748b';
+const cSrc = srcHigh ? '#ef4444' : '#38bdf8';
+const cPix = pixelHigh ? '#ef4444' : '#38bdf8';
+
+
+const statusPill = document.getElementById('tft-hold-status');
+const modeWord = gateOn ? 'Đang nạp' : 'Đang giữ điện nhờ Cs';
+statusPill.textContent = `Điện áp điểm ảnh = 
+p
+i
+x
+e
+l
+V
+o
+l
+t
+.
+t
+o
+F
+i
+x
+e
+d
+(
+0
+)
+V
+(
+pixelVolt.toFixed(0)V(
+{modeWord}) → Điểm ảnh ${pixelHigh ? 'TỐI' : 'SÁNG'}`;
+statusPill.style.background = pixelHigh ? 'rgba(239,68,68,0.2)' : 'rgba(16,185,129,0.2)';
+statusPill.style.color = pixelHigh ? '#fca5a5' : '#6ee7b7';
+statusPill.style.borderColor = pixelHigh ? '#ef4444' : '#10b981';
+
+
+const subPixelFill = pixelHigh ? '#0f172a' : '#ff3b30';
+
+
+svg.innerHTML = `
+<line x1="75" y1="22" x2="75" y2="238" stroke="${cSrc}" stroke-width="3"/>
+<text x="75" y="15" fill="${cSrc}" font-family="Consolas" font-size="11.5" font-weight="bold" text-anchor="middle">
+Source (Column = ${srcHigh ? '5V' : '0V'})
+</text>
+<line x1="20" y1="85" x2="155" y2="85" stroke="${cGate}" stroke-width="3"/>
+<text x="22" y="75" fill="${cGate}" font-family="Consolas" font-size="11.5" font-weight="bold">
+Gate (Row = ${gateOn ? 'HIGH' : 'LOW'})
+</text>
+<rect x="135" y="70" width="75" height="90" rx="10" fill="#1e293b" stroke="${cGate}" stroke-width="2"/>
+<text x="172" y="61" fill="#fbbf24" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">TFT (Switch)</text>
+<line x1="155" y1="85" x2="155" y2="145" stroke="${cGate}" stroke-width="3"/>
+<line x1="164" y1="92" x2="164" y2="138" stroke="
+⚠ {gateOn ? '#10b981' : '#64748b'}" stroke-width="2.5" stroke-dasharray="
+{gateOn ? 'none' : '4,4'}"/>
+<polyline points="75,102 164,102" fill="none" stroke="${cSrc}" stroke-width="2.5"/>
+<text x="118" y="96" fill="#94a3b8" font-family="Consolas" font-size="10" text-anchor="middle">Source</text>
+<polyline points="164,128 320,128" fill="none" stroke="${cPix}" stroke-width="2.5"/>
+<text x="242" y="120" fill="${cPix}" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">
+Drain (Held = ${pixelVolt.toFixed(0)}V)
+</text>
+<line x1="320" y1="128" x2="320" y2="155" stroke="${cPix}" stroke-width="2.5"/>
+<line x1="302" y1="155" x2="338" y2="155" stroke="${cPix}" stroke-width="3"/>
+<line x1="302" y1="167" x2="338" y2="167" stroke="#38bdf8" stroke-width="3"/>
+<line x1="320" y1="167" x2="320" y2="215" stroke="#38bdf8" stroke-width="2.5"/>
+<text x="292" y="164" fill="#e2e8f0" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="end">Cs (Tụ giữ)</text>
+<polyline points="320,128 455,128 455,152" fill="none" stroke="${cPix}" stroke-width="2.5"/>
+<rect x="427" y="152" width="56" height="22" rx="4" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="2"/>
+<text x="455" y="167" fill="#34d399" font-family="Consolas" font-size="10" font-weight="bold" text-anchor="middle">LC Cell</text>
+<line x1="455" y1="174" x2="455" y2="215" stroke="#38bdf8" stroke-width="2.5"/>
+<text x="455" y="145" fill="#e2e8f0" font-family="Consolas" font-size="10.5" font-weight="bold" text-anchor="middle">CLC (Liquid Crystal)</text>
+<line x1="265" y1="215" x2="515" y2="215" stroke="#38bdf8" stroke-width="3.5"/>
+<text x="390" y="236" fill="#38bdf8" font-family="Consolas" font-size="11.5" font-weight="bold" text-anchor="middle">
+VCOM Common ITO Electrode (0V Ref)
+</text>
+<rect x="555" y="75" width="120" height="135" rx="10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+<text x="615" y="96" fill="#cbd5e1" font-family="Segoe UI, sans-serif" font-size="11" font-weight="bold" text-anchor="middle">Sub-Pixel Output</text>
+<rect x="580" y="108" width="70" height="68" rx="8" fill="${subPixelFill}" stroke="#94a3b8" stroke-width="2"/>
+<text x="615" y="195" fill="${pixelHigh ? '#94a3b8' : '#f87171'}" font-family="Consolas" font-size="11" font-weight="bold" text-anchor="middle">
+${pixelHigh ? 'TỐI (Bị chặn)' : 'SÁNG (Đi qua)'}
+</text>
+`;
+}
+
+
+function toggleGate() {
+state.tftGateHigh = !state.tftGateHigh;
+if (state.tftGateHigh) state.tftStoredVolt = state.tftSourceHigh ? 5.0 : 0.0;
+const btn = document.getElementById('btn-gate');
+btn.textContent = state.tftGateHigh
+? 'Gate (Khóa hàng): BẬT (Cho nạp)'
+: 'Gate (Khóa hàng): TẮT (Giữ điện nhờ Cs)';
+btn.classList.toggle('active', state.tftGateHigh);
+renderTftCircuitSvg();
+}
+
+
+function toggleSource() {
+state.tftSourceHigh = !state.tftSourceHigh;
+if (state.tftGateHigh) state.tftStoredVolt = state.tftSourceHigh ? 5.0 : 0.0;
+const btn = document.getElementById('btn-src');
+btn.textContent = state.tftSourceHigh ? 'Source (Điện áp cột): 5V' : 'Source (Điện áp cột): 0V';
+btn.classList.toggle('active', state.tftSourceHigh);
+renderTftCircuitSvg();
+}
+
+
+function updateRgbLab() {
+const r = Number(document.getElementById('rgb-r').value);
+const g = Number(document.getElementById('rgb-g').value);
+const b = Number(document.getElementById('rgb-b').value);
+state.rgb = { r, g, b };
+
+
+document.getElementById('val-r').textContent = r;
+document.getElementById('val-g').textContent = g;
+document.getElementById('val-b').textContent = b;
+
+
+const box = document.getElementById('rgb-preview');
+box.style.backgroundColor = `rgb(${r}, ${g}, ${b})`;
+const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+box.style.color = brightness > 145 ? '#0f172a' : '#f8fafc';
+
+
+let name = `RGB(${r}, ${g}, ${b})`;
+let comp = 'Trộn màu ánh sáng';
+if (r === 255 && g === 255 && b === 255) { name = 'TRẮNG (WHITE)'; comp = 'R + G + B = Trắng'; }
+else if (r === 0 && g === 0 && b === 0) { name = 'ĐEN (BLACK)'; comp = 'Không có ánh sáng = Đen'; }
+else if (r > 220 && g > 220 && b < 40) { name = 'VÀNG (YELLOW)'; comp = 'Màu bù: Xanh dương (Blue)'; }
+else if (r > 220 && g < 40 && b > 220) { name = 'TÍM HỒNG (MAGENTA)'; comp = 'Màu bù: Xanh lá (Green)'; }
+else if (r < 40 && g > 220 && b > 220) { name = 'XANH LƠ (CYAN)'; comp = 'Màu bù: Đỏ (Red)'; }
+
+
+document.getElementById('rgb-name').textContent = name;
+document.getElementById('rgb-comp').textContent = comp;
+}
+
+
+function setRgb(r, g, b) {
+document.getElementById('rgb-r').value = r;
+document.getElementById('rgb-g').value = g;
+document.getElementById('rgb-b').value = b;
+updateRgbLab();
+}
+
+
+/**
+* ============================================================================
+* 11. VIEW SWITCHING & SLIDERS
+* ============================================================================
+*/
+function switchView(view) {
+if (view !== 'stack' && state.tourActive) stopStepTour();
+state.view = view;
+
+
+document.getElementById('tab-stack').classList.toggle('active', view === 'stack');
+document.getElementById('tab-classes').classList.toggle('active', view === 'classes');
+document.getElementById('tab-circuit').classList.toggle('active', view === 'circuit');
+
+
+const threeCont = document.getElementById('three-container');
+const circLab = document.getElementById('circuit-lab');
+const physCard = document.getElementById('card-physics-controls');
+const clsCard = document.getElementById('card-classes-controls');
+const stackCard = document.getElementById('card-layer-stack');
+const meterBox = document.getElementById('pixel-meter-box');
+const camRow = document.getElementById('hud-cam-row');
+
+
+if (view === 'circuit') {
+threeCont.style.display = 'none';
+circLab.classList.add('active');
+physCard.style.display = 'none';
+clsCard.style.display = 'none';
+stackCard.style.display = 'block';
+renderTftCircuitSvg();
+updateRgbLab();
+} else {
+circLab.classList.remove('active');
+threeCont.style.display = 'block';
+stackGroup.visible = (view === 'stack');
+classesGroup.visible = (view === 'classes');
+
+
+if (view === 'classes') {
+physCard.style.display = 'none';
+clsCard.style.display = 'block';
+stackCard.style.display = 'none';
+meterBox.style.display = 'none';
+camRow.innerHTML = `
+<button class="mini-btn" onclick="focusLcClass('smectic')">1. Smectic</button>
+<button class="mini-btn" onclick="focusLcClass('cholesteric')">2. Cholesteric</button>
+<button class="mini-btn" onclick="focusLcClass('nematic')">3. Nematic (LCD)</button>
+<button class="mini-btn" onclick="camRig.target={x:0,y:0,z:0}; camRig.theta=0; camRig.phi=1.35; camRig.radius=11.0;">Xem cả 3</button>
+`;
+document.getElementById('hud-title').textContent = '🧬 3 loại Liquid Crystal trong 3D';
+document.getElementById('hud-desc').innerHTML =
+'So sánh cách sắp xếp phân tử: <b>Smectic</b> (từng tầng) • <b>Cholesteric</b> (xoắn ốc) • <b>Nematic</b> (linh hoạt, dùng trong LCD).';
+focusLcClass(state.selectedLcClass);
+camRig.target = { x: 0, y: 0, z: 0 };
+camRig.theta = 0.0;
+camRig.phi = 1.35;
+camRig.radius = 11.2;
+} else {
+physCard.style.display = 'block';
+clsCard.style.display = 'none';
+stackCard.style.display = 'block';
+meterBox.style.display = 'flex';
+camRow.innerHTML = `
+<button class="mini-btn btn-highlight" id="btn-explode-toggle" onclick="toggleExplodePreset()">${state.isSeparated ? '📥 Ghép lại gọn' : '✨ Tách các lớp'}</button>
+<button class="mini-btn btn-tour" id="btn-tour-toggle" onclick="toggleStepTour()">▶ Chạy từng bước</button>
+<button class="mini-btn" onclick="setCam('iso')">Xem toàn cảnh</button>
+<button class="mini-btn" onclick="setCam('side')">Nhìn ngang</button>
+<button class="mini-btn" onclick="setCam('lc')">Phóng lớp LC</button>
+<button class="mini-btn" onclick="zoomStep(-2.2)">+</button>
+<button class="mini-btn" onclick="zoomStep(2.2)">−</button>
+<button class="mini-btn ${state.showLabels ? 'active' : ''}" id="btn-labels" onclick="toggle3DLabels()">Nhãn: ${state.showLabels ? 'BẬT' : 'TẮT'}</button>
+`;
+document.getElementById('hud-title').textContent = '🧊 Mô hình 3D màn hình TFT-LCD (Từ đèn nền → Mắt người)';
+document.getElementById('hud-desc').innerHTML =
+'<b>Bấm vào bất kỳ lớp nào trong 3D</b> để phóng tới gần &amp; xem chú giải dễ hiểu • Kéo trái để xoay • Cuộn để zoom.';
+setCam('iso');
+}
+onResize();
+}
+}
+
+
+function toggleHudCollapse() {
+state.hudCollapsed = !state.hudCollapsed;
+const card = document.getElementById('hud-info-card');
+const btn = document.getElementById('btn-hud-collapse');
+card.classList.toggle('collapsed', state.hudCollapsed);
+btn.textContent = state.hudCollapsed ? 'Mở rộng' : 'Thu gọn';
+}
+
+
+function setExplode(val) {
+state.explode = Number(val) / 100;
+state.isSeparated = Number(val) >= 85;
+document.getElementById('explode-val').textContent = `${val}%`;
+const btn = document.getElementById('btn-explode-toggle');
+if (btn) btn.textContent = state.isSeparated ? '📥 Ghép lại gọn' : '✨ Tách các lớp';
+update3DScene();
+}
+
+
+function setVoltage(v) {
+state.voltage = v;
+const status = v < 1.2
+? 'Xoắn 90° → Sáng'
+: (v > 3.8 ? 'Duỗi thẳng → Tối' : 'Xoay một phần → Xám');
+document.getElementById('volt-val').textContent = `
+v
+.
+t
+o
+F
+i
+x
+e
+d
+(
+1
+)
+V
+(
+v.toFixed(1)V(
+{status})`;
+
+
+const fb = document.getElementById('voltage-simple-feedback');
+if (fb) {
+let msg = '';
+if (v < 1.2) {
+msg = `Không có điện áp (${v.toFixed(1)}V) nên các thanh <span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span> xoắn 90°, bẻ ánh sáng lọt qua cửa trước → <b>Điểm ảnh SÁNG!</b>`;
+} else if (v > 3.8) {
+msg = `Cấp điện áp cao (${v.toFixed(1)}V) làm các thanh <span class="term-tip" data-term="Liquid Crystal">Liquid Crystal</span> duỗi thẳng, không xoay ánh sáng nữa → ánh sáng bị tấm lọc trước chặn lại → <b>Điểm ảnh TỐI ĐEN!</b>`;
+} else {
+msg = `Điện áp trung bình (${v.toFixed(1)}V) làm các thanh tinh thể lỏng nghiêng nửa vời → chỉ một phần ánh sáng lọt qua → <b>Tạo ra màu XÁM (độ sáng trung bình)!</b>`;
+}
+fb.innerHTML = `<div style="font-size:0.88rem;"><strong style="color:#854d0e;">👉 Trạng thái hiện tại:</strong> ${msg}</div>`;
+}
+update3DScene();
+}
+
+
+function setLightMode(mode) {
+state.lightMode = mode;
+document.getElementById('btn-trans').classList.toggle('active', mode === 'transmissive');
+document.getElementById('btn-refl').classList.toggle('active', mode === 'reflective');
+update3DScene();
+}
+
+
+function toggle3DLabels() {
+state.showLabels = !state.showLabels;
+const btn = document.getElementById('btn-labels');
+if (btn) {
+btn.classList.toggle('active', state.showLabels);
+btn.textContent = state.showLabels ? 'Nhãn: BẬT' : 'Nhãn: TẮT';
+}
+update3DScene();
+}
+
+
+function onResize() {
+const container = document.getElementById('three-container');
+if (!container || !renderer || !camera) return;
+camera.aspect = container.clientWidth / container.clientHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(container.clientWidth, container.clientHeight);
+}
+
+
+window.addEventListener('DOMContentLoaded', () => {
+initThree();
+renderStartHere();
+renderLayerList();
+focusLcClass('nematic');
+renderQuiz();
+setupTermTooltips();
+setDisplayMode('simple'); // Default beginner-friendly mode
+update3DScene();
+});
+</script>
+</body>
+</html>
