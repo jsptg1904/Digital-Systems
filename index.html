@@ -374,6 +374,8 @@
         <option value="LCD.html">LAB-04: Kiến trúc 9 lớp TFT-LCD &amp; RGB</option>
         <option value="Cascade.html">LAB-05: 10 Bài Học Ghép Tầng &amp; MSI</option>
         <option value="mach-nhap-ban-phim-3d-2d.html">LAB-06: Mạch Nhập Bàn Phím 74LS147</option>
+        <option value="74ALS173.html">LAB-07: Thanh ghi 4-bit 74ALS173</option>
+        <option value="code.html">LAB-08: Bộ đếm lên/xuống 74LS193</option>
       </select>
       <button type="button" class="lab-btn" onclick="HTSLab.toggleTheme(this)">Giao diện: Tối</button>
     </div>
@@ -395,7 +397,7 @@
       <div class="bench-specs">
         <div class="spec-cell">
           <div class="spec-label">Modules</div>
-          <div class="spec-val">06</div>
+          <div class="spec-val">08</div>
         </div>
         <div class="spec-cell">
           <div class="spec-label">Engine</div>
@@ -411,7 +413,7 @@
     <!-- Category Filter & Search -->
     <section class="toolbar" aria-label="Bộ lọc mạch mô phỏng">
       <div class="filter-group" role="group" aria-label="Phân loại mạch">
-        <button class="filter-btn active" data-filter="all" onclick="filterModules('all', this)">Tất cả (6)</button>
+        <button class="filter-btn active" data-filter="all" onclick="filterModules('all', this)">Tất cả (8)</button>
         <button class="filter-btn" data-filter="decoder" onclick="filterModules('decoder', this)">Giải mã &amp; Logic IC</button>
         <button class="filter-btn" data-filter="output" onclick="filterModules('output', this)">Tầng Output &amp; Tải</button>
         <button class="filter-btn" data-filter="display" onclick="filterModules('display', this)">Hiển thị &amp; Quang học</button>
@@ -421,7 +423,7 @@
           <circle cx="11" cy="11" r="8"></circle>
           <path d="m21 21-4.35-4.35"></path>
         </svg>
-        <input id="module-search" type="text" placeholder="Tìm mã IC, linh kiện (vd: 7447, Relay, TFT)..." oninput="applySearch()" />
+        <input id="module-search" type="text" placeholder="Tìm mã IC, linh kiện (vd: 7447, 74ALS173, Relay)..." oninput="applySearch()" />
       </div>
     </section>
 
@@ -623,6 +625,72 @@
           </a>
         </div>
       </article>
+
+      <!-- LAB-07 -->
+      <article class="module-card" data-category="decoder output" data-keywords="74als173 4-bit register tristate d flip-flop input enable output enable master reset clock">
+        <div class="module-head">
+          <div class="module-code-group">
+            <span class="module-code">LAB-07</span>
+            <span class="sim-type-badge">Interactive Logic Schematic</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" style="color:var(--text-muted);">
+            <rect x="4" y="5" width="16" height="14" rx="2"></rect>
+            <path d="M8 9h3m-3 3h3m-3 3h3m5-6h2m-2 3h2"></path>
+          </svg>
+        </div>
+        <div class="module-body">
+          <h3 class="module-title">Thanh Ghi 4-bit 74ALS173</h3>
+          <p class="module-desc">
+            Tương tác với các ngõ vào D0–D3, enable, master reset và xung clock để quan sát thanh ghi D 4-bit cùng ngõ ra 3 trạng thái.
+          </p>
+          <div class="ic-tags">
+            <span class="ic-tag">74ALS173</span>
+            <span class="ic-tag">D Flip-Flop</span>
+            <span class="ic-tag">Tri-State Output</span>
+            <span class="ic-tag">Clock / Reset</span>
+          </div>
+        </div>
+        <div class="module-foot">
+          <span class="module-meta">4-bit • CP rising edge • Master Reset</span>
+          <a class="launch-btn" href="74ALS173.html">
+            <span>Mở mô phỏng</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+      </article>
+
+      <!-- LAB-08 -->
+      <article class="module-card" data-category="decoder output" data-keywords="74ls193 4-bit synchronous up down counter cpu cpd clock reset preset mod-40">
+        <div class="module-head">
+          <div class="module-code-group">
+            <span class="module-code">LAB-08</span>
+            <span class="sim-type-badge">Interactive Logic Schematic</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" style="color:var(--text-muted);">
+            <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+            <path d="M8 8h8v8H8zM12 5v3m0 8v3M5 12h3m8 0h3"></path>
+          </svg>
+        </div>
+        <div class="module-body">
+          <h3 class="module-title">Bộ Đếm Lên/Xuống 4-bit 74LS193</h3>
+          <p class="module-desc">
+            Quan sát bộ đếm đồng bộ lên/xuống qua xung CPU/CPD, nạp trước song song, reset bất đồng bộ và mạch đếm MOD-40.
+          </p>
+          <div class="ic-tags">
+            <span class="ic-tag">74LS193</span>
+            <span class="ic-tag">Up / Down Counter</span>
+            <span class="ic-tag">Async Reset / Preset</span>
+            <span class="ic-tag">MOD-40</span>
+          </div>
+        </div>
+        <div class="module-foot">
+          <span class="module-meta">4-bit • Count range: 0–15 • MOD-40</span>
+          <a class="launch-btn" href="code.html">
+            <span>Mở mô phỏng</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+      </article>
     </section>
 
     <div id="empty-state" class="empty-state">
@@ -632,7 +700,7 @@
 
   <footer class="hub-footer">
     <span>HTS DIGITAL SYSTEMS WORKBENCH • 100% CLIENT-SIDE SIMULATION</span>
-    <span>6 ACTIVE MODULES • THREE.JS + SVG</span>
+    <span>8 ACTIVE MODULES • THREE.JS + SVG</span>
   </footer>
 
   <script>

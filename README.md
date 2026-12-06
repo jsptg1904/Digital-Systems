@@ -6,7 +6,7 @@ Bộ mô phỏng mạch số tương tác 2D/3D dùng cho môn **Hệ thống s�
 1. Mở file **`index.html`** bằng trình duyệt (Chrome, Edge, Firefox) để vào trang chủ danh mục bài lab.
 2. Chọn bài mô phỏng muốn thực hành hoặc chuyển nhanh giữa các bài qua thanh điều hướng trên cùng.
 
-## Danh sách 6 bài Lab
+## Danh sách 8 bài Lab
 | Mã | Tên bài mô phỏng | File | Linh kiện / Khái niệm chính |
 |---|---|---|---|
 | **LAB-01** | Giải mã BCD-to-7-Segment | `7segLED.html` | `IC SN74LS47N`, Common-Anode, Open-Collector, LED 7 đoạn |
@@ -15,6 +15,8 @@ Bộ mô phỏng mạch số tương tác 2D/3D dùng cho môn **Hệ thống s�
 | **LAB-04** | Kiến trúc 9 lớp TFT-LCD & Điểm ảnh RGB | `LCD.html` | `Backlight`, `Polarizer`, `Liquid Crystal`, `TFT MOSFET`, `RGB` |
 | **LAB-05** | 10 Bài Học Ghép Tầng & MSI | `Cascade.html` | `74HC85`, `74LS194`, Bus 3-State (`Hi-Z`), Timing 2D, 12 Đề thi |
 | **LAB-06** | Mạch Nhập Bàn Phím 3 Chữ Số | `mach-nhap-ban-phim-3d-2d.html` | `74LS147`, One-Shot `20ms`, `JK Ring Counter`, `D-FF`, `4.96V` |
+| **LAB-07** | Thanh ghi 4-bit 74ALS173 | `74ALS173.html` | D Flip-Flop, Tri-State Output, Clock, Master Reset |
+| **LAB-08** | Bộ đếm lên/xuống 4-bit 74LS193 | `code.html` | CPU/CPD, Reset/Preset bất đồng bộ, MOD-40 |
 
 ## Cấu trúc thư mục
 ```text
@@ -25,7 +27,9 @@ HTS/
 │   ├── ui.js                                               # Toast, flash hiệu ứng, đổi theme sáng/tối
 │   └── scene3d.js                                          # Helper Three.js & ResizeObserver
 ├── 7segLED.html
+├── 74ALS173.html
 ├── Cascade.html
+├── code.html
 ├── LCD.html
 ├── mach-nhap-ban-phim-3d-2d.html
 ├── Mô phỏng 3D IC 7445 điều khiển Relay K2 (+24V).html

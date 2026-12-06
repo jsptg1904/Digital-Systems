@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>74ALS173 — 4-bit Tristate Register (Logic Schematic)</title>
+  <style>
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --text-main: #111827;
+      --text-muted: #4b5563;
+      --border-subtle: #d1d5db;
+      --high-color: #dc2626;
+      --low-color: #64748b;
+      --hiz-color: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .container {
+      max-width: 1420px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      padding: 16px 20px 20px;
+    }
+
+    /* Top bar: Title + Controls + Live Status */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .title-block h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #0f172a;
+    }
+
+    .title-block p {
+      margin: 3px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .controls-and-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid #1e293b;
+      background: #1e293b;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.05s;
+    }
+
+    button:hover {
+      background: #334155;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.btn-reset {
+      background: #ffffff;
+      color: #b91c1c;
+      border-color: #b91c1c;
+    }
+
+    button.btn-reset:hover {
+      background: #fef2f2;
+    }
+
+    /* Compact Live Status Panel */
+    .status-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.86rem;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-label {
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .status-bits {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .bit-badge {
+      display: inline-block;
+      min-width: 20px;
+      text-align: center;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+    }
+
+    .bit-1 {
+      color: #dc2626;
+      border-color: #fca5a5;
+      background: #fef2f2;
+    }
+
+    .bit-0 {
+      color: #475569;
+      border-color: #cbd5e1;
+      background: #f1f5f9;
+    }
+
+    .bit-z {
+      color: #1e293b;
+      border-style: dashed;
+      border-color: #64748b;
+      background: #f8fafc;
+    }
+
+    .mode-pill {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    /* Responsive SVG wrapper with horizontal scroll fallback for small screens */
+    .schematic-viewport {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    svg#schematic {
+      display: block;
+      width: 100%;
+      min-width: 980px;
+      height: auto;
+      user-select: none;
+    }
+
+    /* Schematic Typography & Styles */
+    .zone-box {
+      fill: #fafbfc;
+      stroke: #94a3b8;
+      stroke-width: 1.35;
+      stroke-dasharray: 6, 4;
+    }
+
+    .zone-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      fill: #1e293b;
+      letter-spacing: 0.04em;
+    }
+
+    .gate-body {
+      fill: #ffffff;
+      stroke: #111827;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+    }
+
+    .bubble {
+      fill: #ffffff;
+      stroke: #111827;
+      stroke-width: 1.7;
+    }
+
+    .wire {
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.12s;
+    }
+
+    .wire-low {
+      stroke: var(--low-color);
+    }
+
+    .wire-high {
+      stroke: var(--high-color);
+    }
+
+    .wire-hiz {
+      stroke: var(--hiz-color);
+      stroke-dasharray: 5, 4;
+    }
+
+    .dot-low {
+      fill: var(--low-color);
+    }
+
+    .dot-high {
+      fill: var(--high-color);
+    }
+
+    .pin-label {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #111827;
+    }
+
+    .ff-pin-text {
+      font-size: 11.5px;
+      font-weight: 700;
+      fill: #1e293b;
+    }
+
+    .net-note {
+      font-size: 10.5px;
+      font-weight: 600;
+      fill: #475569;
+    }
+
+    .hiz-tag {
+      font-size: 11px;
+      font-weight: 700;
+      fill: #b91c1c;
+    }
+
+    .clickable-pin {
+      cursor: pointer;
+    }
+
+    .clickable-pin:hover .pin-box {
+      stroke: #2563eb;
+      stroke-width: 2.2;
+      fill: #eff6ff;
+    }
+
+    .pin-box {
+      fill: #ffffff;
+      stroke: #334155;
+      stroke-width: 1.5;
+      rx: 4;
+    }
+
+    .pin-val {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 12px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header, Action Buttons & Live State Readout -->
+    <div class="toolbar">
+      <div class="title-block">
+        <h1>74ALS173 — 4-bit Tristate Register (Logic Schematic)</h1>
+        <p>Click any input pin (D0–D3, IE1, IE2, OE1, OE2, MR) to toggle 0/1, then trigger a CP rising-edge pulse.</p>
+      </div>
+
+      <div class="controls-and-status">
+        <div class="btn-group">
+          <button id="btn-cp" type="button" title="Simulate positive-going clock edge">CP pulse (↑)</button>
+          <button id="btn-reset" type="button" class="btn-reset" title="Asynchronous Master Reset">Reset</button>
+        </div>
+
+        <div class="status-panel" aria-live="polite">
+          <div class="status-item">
+            <span class="status-label">Q[0..3]:</span>
+            <span class="status-bits" id="status-q"></span>
+          </div>
+          <div class="status-item">
+            <span class="status-label">O[0..3]:</span>
+            <span class="status-bits" id="status-o"></span>
+          </div>
+          <span class="mode-pill" id="status-mode">LOAD | OUT ON</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Responsive SVG Schematic Canvas -->
+    <div class="schematic-viewport">
+      <svg id="schematic" viewBox="0 0 1380 880" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="74ALS173 4-bit D-type register logic schematic">
+        <!-- Static Background Zones & Legend rendered first -->
+        <g id="layer-zones"></g>
+        <!-- Dynamic Signal Wires & Junction Dots -->
+        <g id="layer-wires"></g>
+        <!-- Logic Gate Symbols, Flip-Flops & Buffers -->
+        <g id="layer-gates"></g>
+        <!-- Interactive Input Terminals & Output Pins -->
+        <g id="layer-pins"></g>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      // =========================================================================
+      // 1. CIRCUIT STATE (74ALS173 Behavioral Model)
+      // =========================================================================
+      const state = {
+        D: [1, 0, 1, 0],     // Data inputs D0..D3
+        IE1_bar: 0,          // Active-low Input Enable 1 (0 = enabled)
+        IE2_bar: 0,          // Active-low Input Enable 2 (0 = enabled)
+        OE1_bar: 0,          // Active-low Output Enable 1 (0 = enabled)
+        OE2_bar: 0,          // Active-low Output Enable 2 (0 = enabled)
+        MR: 0,               // Master Reset (1 = assert async clear, 0 = normal)
+        Q: [0, 0, 0, 0],     // Internal D flip-flop states Q0..Q3
+        cpHigh: false,       // Visual pulse indicator for CP rising edge
+        resetPulse: false    // Visual pulse indicator for Reset button
+      };
+
+      // =========================================================================
+      // 2. SCHEMATIC GEOMETRY CONSTANTS (Aligned Bit-Slices 0..3)
+      // =========================================================================
+      const BIT_CENTERS = [395, 655, 915, 1175]; // X centers for bits 0, 1, 2, 3
+
+      // Shared horizontal bus Y coordinates
+      const Y_BUS_EN = 133;      // enable = NOT(IE1-bar) AND NOT(IE2-bar)
+      const Y_BUS_EN_BAR = 192;  // NOT(enable)
+      const Y_BUS_CP = 506;      // Buffered CP clock bus
+      const Y_BUS_CLR = 592;     // Inverted MR -> active-low CLR bus
+      const Y_BUS_OE = 749;      // Output-enable bus from OE1-bar & OE2-bar
+
+      // =========================================================================
+      // 3. SVG ELEMENT CREATION HELPERS
+      // =========================================================================
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function addText(parent, x, y, str, cls = "pin-label", anchor = "start") {
+        const t = el("text", { x, y, class: cls, "text-anchor": anchor }, parent);
+        t.textContent = str;
+        return t;
+      }
+
+      // Draw text with crisp explicit overbar (for active-low pin names)
+      function addOverbarLabel(parent, x, y, str, anchor = "end") {
+        const g = el("g", {}, parent);
+        const t = addText(g, x, y, str, "pin-label", anchor);
+        const width = str.length * 7.6;
+        let x1 = x - width;
+        let x2 = x;
+        if (anchor === "start") {
+          x1 = x;
+          x2 = x + width;
+        } else if (anchor === "middle") {
+          x1 = x - width / 2;
+          x2 = x + width / 2;
+        }
+        el("line", {
+          x1,
+          y1: y - 12,
+          x2,
+          y2: y - 12,
+          stroke: "#111827",
+          "stroke-width": 1.4
+        }, g);
+        return g;
+      }
+
+      function drawWire(parent, points, isHigh, isHiZ = false) {
+        const cls = isHiZ ? "wire wire-hiz" : (isHigh ? "wire wire-high" : "wire wire-low");
+        return el("polyline", {
+          points: points.map((p) => `${p[0]},${p[1]}`).join(" "),
+          class: cls
+        }, parent);
+      }
+
+      function drawDot(parent, x, y, isHigh) {
+        return el("circle", {
+          cx: x,
+          cy: y,
+          r: 3.3,
+          class: isHigh ? "dot-high" : "dot-low"
+        }, parent);
+      }
+
+      function drawBubble(parent, cx, cy, r = 4.5) {
+        return el("circle", { cx, cy, r, class: "bubble" }, parent);
+      }
+
+      // US/ANSI Right-facing AND gate: flat left, rounded right
+      function drawAndRight(parent, x, y, w, h) {
+        const r = h / 2;
+        const flatW = w - r;
+        const d = `M ${x},${y} L ${x + flatW},${y} A ${r},${r} 0 0,1 ${x + flatW},${y + h} L ${x},${y + h} Z`;
+        return el("path", { d, class: "gate-body" }, parent);
+      }
+
+      // US/ANSI Downward-facing AND gate: flat top, rounded bottom
+      function drawAndDown(parent, x, y, w, h) {
+        const r = w / 2;
+        const flatH = h - r;
+        const d = `M ${x},${y} L ${x + w},${y} L ${x + w},${y + flatH} A ${r},${r} 0 0,1 ${x},${y + flatH} Z`;
+        return el("path", { d, class: "gate-body" }, parent);
+      }
+
+      // US/ANSI Downward-facing OR gate: curved top, pointed bottom
+      function drawOrDown(parent, x, y, w, h) {
+        const cx = x + w / 2;
+        const d = [
+          `M ${x},${y}`,
+          `Q ${cx},${y + 11} ${x + w},${y}`,
+          `Q ${x + w},${y + h * 0.62} ${cx},${y + h}`,
+          `Q ${x},${y + h * 0.62} ${x},${y}`,
+          "Z"
+        ].join(" ");
+        return el("path", { d, class: "gate-body" }, parent);
+      }
+
+      // Right-facing Triangle Buffer (optional output inversion bubble)
+      function drawBufferRight(parent, x, y, w, h, inverted = false) {
+        const cy = y + h / 2;
+        const pts = `${x},${y} ${x + w},${cy} ${x},${y + h}`;
+        el("polygon", { points: pts, class: "gate-body" }, parent);
+        if (inverted) {
+          drawBubble(parent, x + w + 4.8, cy, 4.5);
+        }
+      }
+
+      // Downward-facing Tristate Buffer with active-low enable bubble on left
+      function drawTristateDown(parent, x, y, w, h) {
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        const pts = `${x},${y} ${x + w},${y} ${cx},${y + h}`;
+        el("polygon", { points: pts, class: "gate-body" }, parent);
+        // Active-low bubble on left slanted edge at mid-height
+        const leftMidX = x + w * 0.25;
+        drawBubble(parent, leftMidX - 4.8, cy, 4.5);
+      }
+
+      // =========================================================================
+      // 4. BUILD STATIC ZONES, LEGEND & GATE SYMBOLS
+      // =========================================================================
+      const layerZones = document.getElementById("layer-zones");
+      const layerWires = document.getElementById("layer-wires");
+      const layerGates = document.getElementById("layer-gates");
+      const layerPins = document.getElementById("layer-pins");
+
+      function buildStaticSchematic() {
+        // --- Title & Legend inside SVG ---
+        addText(layerZones, 24, 34, "74ALS173 — 4-bit Tristate Register (Logic Schematic)", "pin-label", "start")
+          .setAttribute("font-size", "17");
+
+        // Legend box (top-right corner)
+        const legG = el("g", {}, layerZones);
+        el("rect", {
+          x: 840, y: 10, width: 520, height: 42, rx: 5,
+          fill: "#f8fafc", stroke: "#cbd5e1", "stroke-width": 1.2
+        }, legG);
+        addText(legG, 854, 35, "LEGEND:", "zone-title", "start");
+
+        // Bubble = active-low
+        drawBubble(legG, 932, 31, 4.5);
+        addText(legG, 943, 35, "= active-low", "net-note", "start");
+
+        // Triangle = buffer
+        el("polygon", { points: "1025,24 1039,31 1025,38", class: "gate-body" }, legG);
+        addText(legG, 1045, 35, "= buffer", "net-note", "start");
+
+        // Dashed output = Hi-Z
+        el("line", { x1: 1106, y1: 31, x2: 1132, y2: 31, class: "wire wire-hiz" }, legG);
+        addText(legG, 1138, 35, "= Hi-Z", "net-note", "start");
+
+        // HIGH / LOW color indicator
+        el("line", { x1: 1192, y1: 31, x2: 1212, y2: 31, class: "wire wire-high" }, legG);
+        addText(legG, 1217, 35, "HIGH", "net-note", "start");
+        el("line", { x1: 1262, y1: 31, x2: 1282, y2: 31, class: "wire wire-low" }, legG);
+        addText(legG, 1287, 35, "LOW", "net-note", "start");
+
+        // --- Six Partitioned Zones ---
+        const zones = [
+          { x: 20,  y: 66,  w: 225, h: 190, title: "INPUT ENABLE" },
+          { x: 265, y: 66,  w: 1095, h: 366, title: "DATA INPUTS & LOAD MUX" },
+          { x: 265, y: 448, w: 1095, h: 212, title: "STORAGE" },
+          { x: 20,  y: 448, w: 225, h: 212, title: "CONTROL" },
+          { x: 20,  y: 676, w: 225, h: 184, title: "OUTPUT ENABLE" },
+          { x: 265, y: 676, w: 1095, h: 184, title: "OUTPUT TRISTATE" }
+        ];
+
+        zones.forEach((z) => {
+          el("rect", { x: z.x, y: z.y, width: z.w, height: z.h, rx: 6, class: "zone-box" }, layerZones);
+          addText(layerZones, z.x + 12, z.y + 19, z.title, "zone-title", "start");
+        });
+
+        // --- Zone 1: INPUT ENABLE Gates ---
+        // AND gate with active-low input bubbles for IE1-bar & IE2-bar
+        drawAndRight(layerGates, 114, 108, 42, 50);
+        drawBubble(layerGates, 109, 118, 4.5);
+        drawBubble(layerGates, 109, 148, 4.5);
+        addText(layerGates, 162, 126, "enable", "net-note", "start");
+
+        // Inverter on the enable path producing NOT(enable)
+        drawBufferRight(layerGates, 188, 180, 24, 24, true);
+        addText(layerGates, 188, 217, "NOT(enable)", "net-note", "start");
+
+        // --- Zone 4: CONTROL Buffers (CP & MR) ---
+        drawBufferRight(layerGates, 122, 491, 28, 30, false);
+        addText(layerGates, 122, 535, "CP buf", "net-note", "start");
+
+        drawBufferRight(layerGates, 122, 577, 28, 30, true);
+        addText(layerGates, 118, 622, "MR inv", "net-note", "start");
+
+        // --- Zone 5: OUTPUT ENABLE Gate ---
+        drawAndRight(layerGates, 114, 724, 42, 50);
+        drawBubble(layerGates, 109, 734, 4.5);
+        drawBubble(layerGates, 109, 764, 4.5);
+        addText(layerGates, 162, 742, "oe_en", "net-note", "start");
+
+        // --- Bit-Slice Gates (n = 0..3) ---
+        BIT_CENTERS.forEach((cx, n) => {
+          // Bit header badge
+          addText(layerZones, cx, 92, `BIT ${n}`, "zone-title", "middle");
+
+          // Zone 2: Load-select MUX (AND #1, AND #2, OR)
+          drawAndDown(layerGates, cx - 72, 242, 48, 50); // AND #1 (Dn & enable)
+          addText(layerGates, cx - 48, 270, "&", "ff-pin-text", "middle");
+
+          drawAndDown(layerGates, cx + 4, 242, 48, 50);  // AND #2 (Q & NOT(enable))
+          addText(layerGates, cx + 28, 270, "&", "ff-pin-text", "middle");
+
+          drawOrDown(layerGates, cx - 34, 338, 48, 54);  // OR gate -> D_FF
+          addText(layerGates, cx - 10, 368, "≥1", "ff-pin-text", "middle");
+
+          // Zone 3: Positive-edge-triggered D Flip-Flop
+          const ffX = cx - 64;
+          const ffY = 478;
+          const ffW = 116;
+          const ffH = 136;
+          el("rect", { x: ffX, y: ffY, width: ffW, height: ffH, rx: 3, class: "gate-body" }, layerGates);
+
+          // Clock triangle on CP (left side, y = 506)
+          el("polygon", {
+            points: `${ffX},${Y_BUS_CP - 6} ${ffX + 10},${Y_BUS_CP} ${ffX},${Y_BUS_CP + 6}`,
+            fill: "none",
+            stroke: "#111827",
+            "stroke-width": 1.6
+          }, layerGates);
+
+          // Active-low CLR bubble on left side (y = 592)
+          drawBubble(layerGates, ffX - 4.8, Y_BUS_CLR, 4.5);
+
+          // Internal FF pin labels
+          addText(layerGates, cx - 10, ffY + 15, "D", "ff-pin-text", "middle");
+          addText(layerGates, ffX + 14, Y_BUS_CP + 4, "CP", "ff-pin-text", "start");
+          addText(layerGates, ffX + 8, Y_BUS_CLR + 4, "CLR", "ff-pin-text", "start");
+          addText(layerGates, cx + 22, ffY + ffH - 8, "Q", "ff-pin-text", "middle");
+          addOverbarLabel(layerGates, cx - 34, ffY + ffH - 8, "Q", "middle");
+
+          // External Qn label
+          addText(layerGates, cx + 33, ffY + ffH + 17, `Q${n}`, "pin-label", "start");
+
+          // Zone 6: Tristate Output Buffer
+          drawTristateDown(layerGates, cx + 2, 724, 40, 50);
+        });
+      }
+
+      // =========================================================================
+      // 5. COMPUTE LOGIC & REDRAW WIRES / PINS / STATUS
+      // =========================================================================
+      function evaluateCircuit() {
+        const enable = (!state.IE1_bar && !state.IE2_bar) ? 1 : 0;
+        const notEnable = enable ? 0 : 1;
+        const clrBar = (state.MR || state.resetPulse) ? 0 : 1;
+
+        // Asynchronous clear immediately forces Q0..Q3 to 0
+        if (clrBar === 0) {
+          state.Q = [0, 0, 0, 0];
+        }
+
+        const and1 = [];
+        const and2 = [];
+        const dFF = [];
+        const qBar = [];
+
+        for (let n = 0; n < 4; n++) {
+          const a1 = (state.D[n] && enable) ? 1 : 0;
+          const a2 = (state.Q[n] && notEnable) ? 1 : 0;
+          and1.push(a1);
+          and2.push(a2);
+          dFF.push((a1 || a2) ? 1 : 0);
+          qBar.push(state.Q[n] ? 0 : 1);
+        }
+
+        // Output enable: both IE/OE active-low lines LOW -> outputs active
+        const oeEn = (!state.OE1_bar && !state.OE2_bar) ? 1 : 0;
+        const out = state.Q.map((qVal) => (oeEn ? qVal : "Z"));
+
+        return { enable, notEnable, clrBar, and1, and2, dFF, qBar, oeEn, out };
+      }
+
+      function renderDynamic() {
+        const logic = evaluateCircuit();
+
+        // Clear dynamic layers
+        layerWires.innerHTML = "";
+        layerPins.innerHTML = "";
+
+        const lastCx = BIT_CENTERS[3];
+
+        // ---------------------------------------------------------------------
+        // A. INPUT ENABLE NETS
+        // ---------------------------------------------------------------------
+        drawWire(layerWires, [[78, 118], [104, 118]], state.IE1_bar === 1);
+        drawWire(layerWires, [[78, 148], [104, 148]], state.IE2_bar === 1);
+
+        // Shared enable bus across all 4 bits (to AND #1 right input at cx - 34)
+        drawWire(layerWires, [[156, Y_BUS_EN], [lastCx - 34, Y_BUS_EN]], logic.enable === 1);
+
+        // Branch down into inverter -> NOT(enable) bus across all 4 bits (to AND #2 left input at cx + 14)
+        drawDot(layerWires, 176, Y_BUS_EN, logic.enable === 1);
+        drawWire(layerWires, [[176, Y_BUS_EN], [176, Y_BUS_EN_BAR], [188, Y_BUS_EN_BAR]], logic.enable === 1);
+        drawWire(layerWires, [[221, Y_BUS_EN_BAR], [lastCx + 14, Y_BUS_EN_BAR]], logic.notEnable === 1);
+
+        // ---------------------------------------------------------------------
+        // B. CONTROL NETS (CP & MR -> CLR)
+        // ---------------------------------------------------------------------
+        const cpActive = state.cpHigh;
+        drawWire(layerWires, [[78, Y_BUS_CP], [122, Y_BUS_CP]], cpActive);
+        drawWire(layerWires, [[150, Y_BUS_CP], [lastCx - 64, Y_BUS_CP]], cpActive);
+
+        const mrHigh = state.MR === 1 || state.resetPulse;
+        drawWire(layerWires, [[78, Y_BUS_CLR], [122, Y_BUS_CLR]], mrHigh);
+        drawWire(layerWires, [[159, Y_BUS_CLR], [lastCx - 74, Y_BUS_CLR]], logic.clrBar === 1);
+
+        // ---------------------------------------------------------------------
+        // C. OUTPUT ENABLE NET
+        // ---------------------------------------------------------------------
+        drawWire(layerWires, [[78, 734], [104, 734]], state.OE1_bar === 1);
+        drawWire(layerWires, [[78, 764], [104, 764]], state.OE2_bar === 1);
+        // Shared output-enable bus across all 4 tristate buffers
+        drawWire(layerWires, [[156, Y_BUS_OE], [lastCx + 2, Y_BUS_OE]], logic.oeEn === 1);
+
+        // ---------------------------------------------------------------------
+        // D. BIT-SLICE WIRES & PINS (n = 0..3)
+        // ---------------------------------------------------------------------
+        BIT_CENTERS.forEach((cx, n) => {
+          const dVal = state.D[n];
+          const qVal = state.Q[n];
+          const a1Val = logic.and1[n];
+          const a2Val = logic.and2[n];
+          const dffVal = logic.dFF[n];
+          const qBarVal = logic.qBar[n];
+          const isHiZ = logic.oeEn === 0;
+
+          // 1. Data input Dn -> AND #1 left input (cx - 62)
+          drawWire(layerWires, [[cx - 62, 116], [cx - 62, 242]], dVal === 1);
+
+          // 2. Shared enable bus -> AND #1 right input (cx - 34)
+          drawDot(layerWires, cx - 34, Y_BUS_EN, logic.enable === 1);
+          drawWire(layerWires, [[cx - 34, Y_BUS_EN], [cx - 34, 242]], logic.enable === 1);
+
+          // 3. Shared NOT(enable) bus -> AND #2 left input (cx + 14)
+          drawDot(layerWires, cx + 14, Y_BUS_EN_BAR, logic.notEnable === 1);
+          drawWire(layerWires, [[cx + 14, Y_BUS_EN_BAR], [cx + 14, 242]], logic.notEnable === 1);
+
+          // 4. AND #1 & AND #2 outputs -> OR gate inputs
+          drawWire(layerWires, [
+            [cx - 48, 292],
+            [cx - 48, 314],
+            [cx - 22, 314],
+            [cx - 22, 340]
+          ], a1Val === 1);
+
+          drawWire(layerWires, [
+            [cx + 28, 292],
+            [cx + 28, 314],
+            [cx + 2, 314],
+            [cx + 2, 340]
+          ], a2Val === 1);
+
+          // 5. OR gate output -> Flip-flop D input
+          drawWire(layerWires, [[cx - 10, 392], [cx - 10, 478]], dffVal === 1);
+
+          // 6. Control fan-out taps to Flip-flop CP and CLR
+          if (n < 3) drawDot(layerWires, cx - 88, Y_BUS_CP, cpActive);
+          drawWire(layerWires, [[cx - 88, Y_BUS_CP], [cx - 64, Y_BUS_CP]], cpActive);
+
+          if (n < 3) drawDot(layerWires, cx - 88, Y_BUS_CLR, logic.clrBar === 1);
+          drawWire(layerWires, [[cx - 88, Y_BUS_CLR], [cx - 74, Y_BUS_CLR]], logic.clrBar === 1);
+
+          // 7. Flip-flop Q-bar output pin (unconnected stub)
+          drawWire(layerWires, [[cx - 34, 614], [cx - 34, 638]], qBarVal === 1);
+
+          // 8. Flip-flop Q output -> junction -> feedback to AND #2 & feed to Tristate buffer
+          drawWire(layerWires, [[cx + 22, 614], [cx + 22, 638]], qVal === 1);
+          drawDot(layerWires, cx + 22, 638, qVal === 1);
+
+          // Feedback path back up to MUX AND #2 right input (cx + 42)
+          drawWire(layerWires, [
+            [cx + 22, 638],
+            [cx + 88, 638],
+            [cx + 88, 216],
+            [cx + 42, 216],
+            [cx + 42, 242]
+          ], qVal === 1);
+
+          // Forward path down into Tristate buffer input
+          drawWire(layerWires, [[cx + 22, 638], [cx + 22, 724]], qVal === 1);
+
+          // 9. Tristate enable tap from oe_en bus
+          if (n < 3) drawDot(layerWires, cx - 22, Y_BUS_OE, logic.oeEn === 1);
+          drawWire(layerWires, [[cx - 22, Y_BUS_OE], [cx + 2, Y_BUS_OE]], logic.oeEn === 1);
+
+          // 10. Tristate output wire (dashed when Hi-Z)
+          drawWire(layerWires, [[cx + 22, 774], [cx + 22, 814]], !isHiZ && qVal === 1, isHiZ);
+
+          // Label "Hi-Z" on output symbol's enable state when disabled
+          if (isHiZ) {
+            addText(layerPins, cx + 47, 753, "Hi-Z", "hiz-tag", "start");
+          }
+
+          // Output terminal circle & label On
+          el("circle", {
+            cx: cx + 22,
+            cy: 818,
+            r: 4.5,
+            fill: isHiZ ? "#ffffff" : (qVal ? "#dc2626" : "#64748b"),
+            stroke: "#111827",
+            "stroke-width": 1.6
+          }, layerPins);
+
+          const outText = isHiZ ? `O${n} = Z` : `O${n} = ${qVal}`;
+          addText(layerPins, cx + 22, 839, outText, "pin-label", "middle");
+
+          // Interactive Data Input Pin Dn at top
+          renderInteractivePin({
+            x: cx - 88,
+            y: 94,
+            w: 52,
+            h: 22,
+            label: `D${n}`,
+            overbar: false,
+            val: dVal,
+            onClick: () => {
+              state.D[n] = state.D[n] ? 0 : 1;
+              renderDynamic();
+            }
+          });
+        });
+
+        // ---------------------------------------------------------------------
+        // E. INTERACTIVE LEFT-SIDE CONTROL & ENABLE PINS
+        // ---------------------------------------------------------------------
+        renderInteractivePin({
+          x: 28, y: 107, w: 50, h: 22, label: "IE1", overbar: true, val: state.IE1_bar,
+          onClick: () => { state.IE1_bar = state.IE1_bar ? 0 : 1; renderDynamic(); }
+        });
+
+        renderInteractivePin({
+          x: 28, y: 137, w: 50, h: 22, label: "IE2", overbar: true, val: state.IE2_bar,
+          onClick: () => { state.IE2_bar = state.IE2_bar ? 0 : 1; renderDynamic(); }
+        });
+
+        renderInteractivePin({
+          x: 28, y: Y_BUS_CP - 11, w: 50, h: 22, label: "CP", overbar: false, val: cpActive ? 1 : 0,
+          onClick: triggerClockPulse
+        });
+
+        renderInteractivePin({
+          x: 28, y: Y_BUS_CLR - 11, w: 50, h: 22, label: "MR", overbar: false, val: mrHigh ? 1 : 0,
+          onClick: () => { state.MR = state.MR ? 0 : 1; renderDynamic(); }
+        });
+
+        renderInteractivePin({
+          x: 28, y: 723, w: 50, h: 22, label: "OE1", overbar: true, val: state.OE1_bar,
+          onClick: () => { state.OE1_bar = state.OE1_bar ? 0 : 1; renderDynamic(); }
+        });
+
+        renderInteractivePin({
+          x: 28, y: 753, w: 50, h: 22, label: "OE2", overbar: true, val: state.OE2_bar,
+          onClick: () => { state.OE2_bar = state.OE2_bar ? 0 : 1; renderDynamic(); }
+        });
+
+        // ---------------------------------------------------------------------
+        // F. UPDATE TOP STATUS PANEL
+        // ---------------------------------------------------------------------
+        updateStatusPanel(logic);
+      }
+
+      function renderInteractivePin({ x, y, w, h, label, overbar, val, onClick }) {
+        const g = el("g", { class: "clickable-pin" }, layerPins);
+        g.addEventListener("click", onClick);
+
+        el("rect", { x, y, width: w, height: h, class: "pin-box" }, g);
+
+        const textY = y + 15;
+        const labelX = x + 7;
+        if (overbar) {
+          addOverbarLabel(g, labelX, textY, label, "start");
+        } else {
+          addText(g, labelX, textY, label, "pin-label", "start");
+        }
+
+        const valText = addText(g, x + w - 7, textY, String(val), "pin-val", "end");
+        valText.setAttribute("fill", val ? "#dc2626" : "#475569");
+      }
+
+      function updateStatusPanel(logic) {
+        const qContainer = document.getElementById("status-q");
+        const oContainer = document.getElementById("status-o");
+        const modePill = document.getElementById("status-mode");
+
+        qContainer.innerHTML = state.Q
+          .map((bit, i) => `<span class="bit-badge ${bit ? "bit-1" : "bit-0"}" title="Q${i}">${bit}</span>`)
+          .join("");
+
+        oContainer.innerHTML = logic.out
+          .map((val, i) => {
+            const cls = val === "Z" ? "bit-z" : (val ? "bit-1" : "bit-0");
+            return `<span class="bit-badge ${cls}" title="O${i}">${val}</span>`;
+          })
+          .join("");
+
+        const resetStr = (state.MR || state.resetPulse) ? "RESET (CLR=0)" : (logic.enable ? "LOAD" : "HOLD");
+        const outStr = logic.oeEn ? "OUT ENABLED" : "Hi-Z";
+        modePill.textContent = `${resetStr} | ${outStr}`;
+      }
+
+      // =========================================================================
+      // 6. CLOCK PULSE & ASYNCHRONOUS RESET HANDLERS
+      // =========================================================================
+      let cpTimer = null;
+      function triggerClockPulse() {
+        const logic = evaluateCircuit();
+        // Positive-edge trigger latches D_FF into Q when asynchronous CLR is inactive
+        if (logic.clrBar === 1) {
+          state.Q = [...logic.dFF];
+        }
+        state.cpHigh = true;
+        renderDynamic();
+
+        clearTimeout(cpTimer);
+        cpTimer = setTimeout(() => {
+          state.cpHigh = false;
+          renderDynamic();
+        }, 240);
+      }
+
+      let resetTimer = null;
+      function triggerAsyncReset() {
+        state.Q = [0, 0, 0, 0];
+        state.resetPulse = true;
+        renderDynamic();
+
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          state.resetPulse = false;
+          renderDynamic();
+        }, 320);
+      }
+
+      document.getElementById("btn-cp").addEventListener("click", triggerClockPulse);
+      document.getElementById("btn-reset").addEventListener("click", triggerAsyncReset);
+
+      // Initial render
+      buildStaticSchematic();
+      renderDynamic();
+    })();
+  </script>
+</body>
+</html>

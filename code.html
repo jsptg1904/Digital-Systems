@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>74LS193 — 4-bit Synchronous Up/Down Counter (Logic Schematic)</title>
+  <style>
+    :root {
+      --bg-page: #f3f5f8;
+      --bg-card: #ffffff;
+      --ink-main: #111827;
+      --ink-muted: #4b5563;
+      --border-card: #d1d5db;
+      --wire-high: #dc2626;
+      --wire-low: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg-page);
+      color: var(--ink-main);
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .page-wrapper {
+      max-width: 1380px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+      padding: 18px 20px 22px;
+    }
+
+    /* Top Interactive Control & Status Bar (Section 1 & 2) */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .header-text h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .header-text p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--ink-muted);
+    }
+
+    .actions-and-readout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid #1e293b;
+      background: #1e293b;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.14s, transform 0.05s;
+    }
+
+    button:hover {
+      background: #334155;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.btn-secondary {
+      background: #ffffff;
+      color: #1e293b;
+    }
+
+    button.btn-secondary:hover {
+      background: #f1f5f9;
+    }
+
+    button.btn-danger {
+      background: #ffffff;
+      color: #b91c1c;
+      border-color: #b91c1c;
+    }
+
+    button.btn-danger:hover {
+      background: #fef2f2;
+    }
+
+    /* Live Status Readout Panel */
+    .status-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.84rem;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-key {
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .mono-val {
+      font-family: "Consolas", "Courier New", monospace;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+    }
+
+    .tc-badge {
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .tc-badge.active {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+
+    /* Responsive SVG Viewport with horizontal scroll fallback */
+    .schematic-viewport {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    svg#schematic {
+      display: block;
+      width: 100%;
+      min-width: 980px;
+      height: auto;
+      user-select: none;
+    }
+
+    /* SVG Element Styles (all text >= 12px in viewBox) */
+    .svg-main-title {
+      font-size: 18px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+
+    .section-frame {
+      fill: #fcfcfd;
+      stroke: #94a3b8;
+      stroke-width: 1.4;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      fill: #0f172a;
+    }
+
+    .ic-body {
+      fill: #ffffff;
+      stroke: #111827;
+      stroke-width: 2;
+    }
+
+    .gate-body {
+      fill: #ffffff;
+      stroke: #111827;
+      stroke-width: 1.8;
+      stroke-linejoin: round;
+    }
+
+    .bubble {
+      fill: #ffffff;
+      stroke: #111827;
+      stroke-width: 1.7;
+    }
+
+    .wire {
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .wire-high {
+      stroke: var(--wire-high);
+    }
+
+    .wire-low {
+      stroke: var(--wire-low);
+    }
+
+    .wire-async {
+      stroke-dasharray: 6, 4;
+    }
+
+    .dot-high {
+      fill: var(--wire-high);
+    }
+
+    .dot-low {
+      fill: var(--wire-low);
+    }
+
+    .pin-text {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #111827;
+    }
+
+    .pin-note {
+      font-size: 12px;
+      font-weight: 500;
+      fill: #374151;
+    }
+
+    .block-title {
+      font-size: 13px;
+      font-weight: 700;
+      fill: #111827;
+    }
+
+    .block-sub {
+      font-size: 12px;
+      font-weight: 600;
+      fill: #4b5563;
+    }
+
+    .legend-text {
+      font-size: 12px;
+      font-weight: 600;
+      fill: #1f2937;
+    }
+
+    .clickable-pin {
+      cursor: pointer;
+    }
+
+    .clickable-pin:hover .pin-btn-rect {
+      stroke: #2563eb;
+      stroke-width: 2.2;
+      fill: #eff6ff;
+    }
+
+    .pin-btn-rect {
+      fill: #ffffff;
+      stroke: #334155;
+      stroke-width: 1.5;
+      rx: 4;
+    }
+
+    .svg-btn {
+      cursor: pointer;
+    }
+
+    .svg-btn:hover .svg-btn-bg {
+      fill: #334155;
+    }
+
+    .svg-btn-secondary:hover .svg-btn-bg {
+      fill: #f1f5f9;
+    }
+
+    .pin-val-text {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Mode Select Table Section Below Diagram */
+    .table-section {
+      margin-top: 18px;
+    }
+
+    .table-section h2 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    table.mode-table {
+      width: 100%;
+      max-width: 760px;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: #ffffff;
+    }
+
+    table.mode-table th,
+    table.mode-table td {
+      border: 1px solid #94a3b8;
+      padding: 8px 14px;
+      text-align: center;
+    }
+
+    table.mode-table th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    table.mode-table td:last-child {
+      text-align: left;
+      font-weight: 600;
+    }
+
+    table.mode-table tr.active-mode {
+      background: #fef2f2;
+      color: #991b1b;
+    }
+
+    table.mode-table tr.active-mode td {
+      border-color: #f87171;
+      font-weight: 700;
+    }
+
+    .overbar {
+      text-decoration: overline;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrapper">
+    <!-- Top Interactive Toolbar for Section 1 & Section 2 -->
+    <div class="control-bar">
+      <div class="header-text">
+        <h1>74LS193 — 4-bit Synchronous Up/Down Counter (Logic Schematic)</h1>
+        <p>All 3 sections are interactive: click pins in Section 1 or 2, or use the MOD-40 controls inside Section 3.</p>
+      </div>
+
+      <div class="actions-and-readout">
+        <div class="btn-row">
+          <button id="btn-clk" type="button" title="Positive rising edge on CPU (Count Up)">CLK Up (↑CPU)</button>
+          <button id="btn-clk-down" type="button" class="btn-secondary" title="Positive rising edge on CPD (Count Down)">CLK Down (↑CPD)</button>
+          <button id="btn-reset" type="button" class="btn-danger" title="Assert MR = 1 (async clear to 0000)">Reset</button>
+          <button id="btn-preset" type="button" class="btn-secondary" title="Assert PL = 0 (async load D0-D3)">Preset</button>
+        </div>
+
+        <div class="status-panel" aria-live="polite">
+          <div class="status-group">
+            <span class="status-key">Q3 Q2 Q1 Q0:</span>
+            <span class="mono-val" id="readout-bin">0000</span>
+            <span class="mono-val" id="readout-dec">0</span>
+          </div>
+          <div class="status-group">
+            <span class="status-key">Range:</span>
+            <span class="mono-val">0000–1111 (0–15)</span>
+          </div>
+          <div class="status-group">
+            <span class="status-key">TC:</span>
+            <span class="tc-badge" id="readout-tc">Inactive (HIGH)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Responsive Inline SVG Schematic (All 3 Interactive Sections) -->
+    <div class="schematic-viewport">
+      <svg id="schematic" viewBox="0 0 1320 1515" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="74LS193 4-bit synchronous up/down counter schematic diagram">
+        <g id="layer-static"></g>
+        <g id="layer-wires"></g>
+        <g id="layer-interactive"></g>
+      </svg>
+    </div>
+
+    <!-- Mode Select Table -->
+    <div class="table-section">
+      <h2>MODE SELECT TABLE (74LS193)</h2>
+      <table class="mode-table" id="mode-table">
+        <thead>
+          <tr>
+            <th>MR</th>
+            <th><span class="overbar">PL</span></th>
+            <th>CPU</th>
+            <th>CPD</th>
+            <th>Mode</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-mode="reset">
+            <td>H</td>
+            <td>X</td>
+            <td>X</td>
+            <td>X</td>
+            <td>Reset (async)</td>
+          </tr>
+          <tr data-mode="preset">
+            <td>L</td>
+            <td>L</td>
+            <td>X</td>
+            <td>X</td>
+            <td>Preset (async)</td>
+          </tr>
+          <tr data-mode="hold">
+            <td>L</td>
+            <td>H</td>
+            <td>H</td>
+            <td>H</td>
+            <td>No change</td>
+          </tr>
+          <tr data-mode="up">
+            <td>L</td>
+            <td>H</td>
+            <td>rising edge</td>
+            <td>H</td>
+            <td>Count up</td>
+          </tr>
+          <tr data-mode="down">
+            <td>L</td>
+            <td>H</td>
+            <td>H</td>
+            <td>rising edge</td>
+            <td>Count down</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      // =========================================================================
+      // 1. STATE MODELS (Single-IC for Sections 1 & 2; MOD-40 Cascade for Sec 3)
+      // =========================================================================
+      const state = {
+        D: [1, 0, 1, 0],     // Parallel data inputs [D0, D1, D2, D3] -> default 0101 (5)
+        CPU: 0,              // Count-up clock input
+        CPD: 1,              // Count-down clock input (held HIGH for count-up mode)
+        PL_bar: 1,           // Active-low parallel load (1 = inactive, 0 = async load)
+        MR: 0,               // Active-high master reset (0 = inactive, 1 = async reset)
+        Q: [0, 0, 0, 0],     // Counter outputs [Q0, Q1, Q2, Q3]
+        lastEvent: "hold"    // Tracks active row in Mode Select Table
+      };
+
+      // Independent state for Section 3 (MOD-40 Counter: 50 to 89)
+      const mod40 = {
+        ones: 0,             // U1 decimal value (0..9)
+        tens: 5,             // U2 decimal value (5..8)
+        clk: 0,              // External CLK signal level (0/1)
+        nandFlash: false,    // Briefly highlights U2 reaching 1001 (9) -> NAND PL=0 preset
+        autoTimer: null      // Interval timer for continuous stepping
+      };
+
+      const layerStatic = document.getElementById("layer-static");
+      const layerWires = document.getElementById("layer-wires");
+      const layerInteractive = document.getElementById("layer-interactive");
+
+      // =========================================================================
+      // 2. SVG HELPER FUNCTIONS
+      // =========================================================================
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function addText(parent, x, y, text, cls = "pin-text", anchor = "start") {
+        const t = el("text", { x, y, class: cls, "text-anchor": anchor }, parent);
+        t.textContent = text;
+        return t;
+      }
+
+      // Draw text with a crisp horizontal overbar for active-low pin names
+      function addOverbarText(parent, x, y, text, cls = "pin-text", anchor = "start") {
+        const g = el("g", {}, parent);
+        addText(g, x, y, text, cls, anchor);
+        const w = text.length * 8.2;
+        let x1 = x;
+        let x2 = x + w;
+        if (anchor === "end") {
+          x1 = x - w;
+          x2 = x;
+        } else if (anchor === "middle") {
+          x1 = x - w / 2;
+          x2 = x + w / 2;
+        }
+        el("line", {
+          x1,
+          y1: y - 13,
+          x2,
+          y2: y - 13,
+          stroke: "#111827",
+          "stroke-width": 1.5
+        }, g);
+        return g;
+      }
+
+      function drawWire(parent, points, stateClass = "wire-low", isAsync = false) {
+        const cls = `wire ${stateClass}${isAsync ? " wire-async" : ""}`;
+        return el("polyline", {
+          points: points.map((p) => `${p[0]},${p[1]}`).join(" "),
+          class: cls
+        }, parent);
+      }
+
+      function drawDot(parent, x, y, dotClass = "dot-low") {
+        return el("circle", { cx: x, cy: y, r: 3.4, class: dotClass }, parent);
+      }
+
+      function drawBubble(parent, cx, cy, r = 4.5) {
+        return el("circle", { cx, cy, r, class: "bubble" }, parent);
+      }
+
+      function drawClockTriangle(parent, x, y, dir = "right") {
+        const pts = dir === "right"
+          ? `${x},${y - 6} ${x + 10},${y} ${x},${y + 6}`
+          : `${x},${y - 6} ${x - 10},${y} ${x},${y + 6}`;
+        return el("polygon", {
+          points: pts,
+          fill: "none",
+          stroke: "#111827",
+          "stroke-width": 1.6
+        }, parent);
+      }
+
+      // US/ANSI Right-facing AND gate (flat left, rounded right)
+      function drawAndRight(parent, x, y, w, h) {
+        const r = h / 2;
+        const flatW = w - r;
+        const d = `M ${x},${y} L ${x + flatW},${y} A ${r},${r} 0 0,1 ${x + flatW},${y + h} L ${x},${y + h} Z`;
+        return el("path", { d, class: "gate-body" }, parent);
+      }
+
+      // US/ANSI Left-facing AND/NAND gate (flat right, rounded left)
+      function drawAndLeft(parent, x, y, w, h) {
+        const r = h / 2;
+        const flatStart = x + r;
+        const d = `M ${x + w},${y} L ${flatStart},${y} A ${r},${r} 0 0,0 ${flatStart},${y + h} L ${x + w},${y + h} Z`;
+        return el("path", { d, class: "gate-body" }, parent);
+      }
+
+      function drawGndSymbol(parent, x, y) {
+        const g = el("g", {}, parent);
+        el("line", { x1: x - 14, y1: y, x2: x + 14, y2: y, stroke: "#64748b", "stroke-width": 2 }, g);
+        el("line", { x1: x - 9, y1: y + 5, x2: x + 9, y2: y + 5, stroke: "#64748b", "stroke-width": 1.8 }, g);
+        el("line", { x1: x - 4, y1: y + 10, x2: x + 4, y2: y + 10, stroke: "#64748b", "stroke-width": 1.6 }, g);
+        addText(g, x, y + 25, "GND", "pin-text", "middle");
+      }
+
+      // =========================================================================
+      // 3. BUILD STATIC SCHEMATIC FRAMES & SYMBOLS (SECTIONS 1, 2, 3 & LEGEND)
+      // =========================================================================
+      function buildStaticDiagram() {
+        // -----------------------------------------------------------------------
+        // TITLE & LEGEND (SECTION 5)
+        // -----------------------------------------------------------------------
+        addText(layerStatic, 20, 34, "74LS193 — 4-bit Synchronous Up/Down Counter (Logic Schematic)", "svg-main-title", "start");
+        addText(layerStatic, 20, 56, "Interactive Logic-Symbol Pinout, Internal Block Diagram, and MOD-40 Application Circuit", "pin-note", "start");
+
+        // Legend Box (top-right corner)
+        const leg = el("g", {}, layerStatic);
+        el("rect", {
+          x: 685, y: 10, width: 615, height: 64, rx: 6,
+          fill: "#f8fafc", stroke: "#cbd5e1", "stroke-width": 1.3
+        }, leg);
+        addText(leg, 698, 31, "LEGEND:", "section-title", "start");
+
+        // Bubble = active-low
+        drawBubble(leg, 782, 27, 4.5);
+        addText(leg, 793, 31, "= active-low", "legend-text", "start");
+
+        // Triangle = edge-triggered
+        el("polygon", { points: "892,20 903,27 892,34", fill: "none", stroke: "#111827", "stroke-width": 1.6 }, leg);
+        addText(leg, 910, 31, "at clock pin = edge-triggered", "legend-text", "start");
+
+        // HIGH / LOW wire legend
+        el("line", { x1: 1112, y1: 27, x2: 1140, y2: 27, class: "wire wire-high" }, leg);
+        addText(leg, 1146, 31, "HIGH", "legend-text", "start");
+        el("line", { x1: 1198, y1: 27, x2: 1226, y2: 27, class: "wire wire-low" }, leg);
+        addText(leg, 1232, 31, "LOW", "legend-text", "start");
+
+        // Row 2 of legend: dashed vs solid path
+        el("line", { x1: 775, y1: 54, x2: 815, y2: 54, class: "wire wire-low wire-async" }, leg);
+        addText(leg, 822, 58, "= asynchronous path (PL, MR)", "legend-text", "start");
+
+        el("line", { x1: 1030, y1: 54, x2: 1070, y2: 54, class: "wire wire-high" }, leg);
+        addText(leg, 1077, 58, "= synchronous path (Clock)", "legend-text", "start");
+
+        // -----------------------------------------------------------------------
+        // SECTION 1: IC PIN SYMBOL
+        // -----------------------------------------------------------------------
+        el("rect", { x: 20, y: 86, width: 1280, height: 392, rx: 6, class: "section-frame" }, layerStatic);
+        addText(layerStatic, 34, 110, "1. IC PIN SYMBOL — 74LS193 (Click any input pin to toggle)", "section-title", "start");
+
+        const icX = 530;
+        const icY = 148;
+        const icW = 220;
+        const icH = 282;
+        el("rect", { x: icX, y: icY, width: icW, height: icH, rx: 4, class: "ic-body" }, layerStatic);
+        addText(layerStatic, icX + icW / 2, icY + 26, "74LS193", "svg-main-title", "middle");
+        addText(layerStatic, icX + icW / 2, icY + 44, "4-BIT UP/DOWN COUNTER", "block-sub", "middle");
+
+        // TOP: VCC
+        el("line", { x1: 640, y1: 118, x2: 640, y2: icY, class: "wire wire-high" }, layerStatic);
+        el("circle", { cx: 640, cy: 114, r: 4, fill: "#dc2626", stroke: "#111827", "stroke-width": 1.4 }, layerStatic);
+        addText(layerStatic, 652, 119, "VCC (+5V Power Supply)", "pin-text", "start");
+
+        // BOTTOM: GND
+        el("line", { x1: 640, y1: icY + icH, x2: 640, y2: 454, class: "wire wire-low" }, layerStatic);
+        el("circle", { cx: 640, cy: 458, r: 4, fill: "#64748b", stroke: "#111827", "stroke-width": 1.4 }, layerStatic);
+        addText(layerStatic, 652, 463, "GND (0V Ground Reference)", "pin-text", "start");
+
+        const leftPins = [
+          { y: 198, name: "D0",  overbar: false, clock: false, bubble: false, note: "Data input bit 0 (parallel load, LSB)" },
+          { y: 228, name: "D1",  overbar: false, clock: false, bubble: false, note: "Data input bit 1 (parallel load)" },
+          { y: 258, name: "D2",  overbar: false, clock: false, bubble: false, note: "Data input bit 2 (parallel load)" },
+          { y: 288, name: "D3",  overbar: false, clock: false, bubble: false, note: "Data input bit 3 (parallel load, MSB)" },
+          { y: 322, name: "CPU", overbar: false, clock: true,  bubble: false, note: "Clock up input (rising-edge triggered)" },
+          { y: 352, name: "CPD", overbar: false, clock: true,  bubble: false, note: "Clock down input (rising-edge triggered)" },
+          { y: 384, name: "PL",  overbar: true,  clock: false, bubble: true,  note: "Parallel load (active-low, asynchronous)" },
+          { y: 414, name: "MR",  overbar: false, clock: false, bubble: false, note: "Master reset (active-high, asynchronous)" }
+        ];
+
+        leftPins.forEach((p) => {
+          if (p.clock) drawClockTriangle(layerStatic, icX, p.y, "right");
+          if (p.bubble) drawBubble(layerStatic, icX - 5, p.y, 4.5);
+
+          const innerX = p.clock ? icX + 14 : icX + 10;
+          if (p.overbar) {
+            addOverbarText(layerStatic, innerX, p.y + 4, p.name, "pin-text", "start");
+          } else {
+            addText(layerStatic, innerX, p.y + 4, p.name, "pin-text", "start");
+          }
+          addText(layerStatic, 382, p.y + 4, p.note, "pin-note", "end");
+        });
+
+        const rightPins = [
+          { y: 198, name: "Q0",  overbar: false, bubble: false, note: "Counter output bit 0 (LSB)" },
+          { y: 228, name: "Q1",  overbar: false, bubble: false, note: "Counter output bit 1" },
+          { y: 258, name: "Q2",  overbar: false, bubble: false, note: "Counter output bit 2" },
+          { y: 288, name: "Q3",  overbar: false, bubble: false, note: "Counter output bit 3 (MSB)" },
+          { y: 352, name: "TCU", overbar: true,  bubble: true,  note: "Terminal count up / carry (active-low)" },
+          { y: 384, name: "TCD", overbar: true,  bubble: true,  note: "Terminal count down / borrow (active-low)" }
+        ];
+
+        rightPins.forEach((p) => {
+          if (p.bubble) drawBubble(layerStatic, icX + icW + 5, p.y, 4.5);
+          const innerX = icX + icW - 10;
+          if (p.overbar) {
+            addOverbarText(layerStatic, innerX, p.y + 4, p.name, "pin-text", "end");
+          } else {
+            addText(layerStatic, innerX, p.y + 4, p.name, "pin-text", "end");
+          }
+          addText(layerStatic, 902, p.y + 4, p.note, "pin-note", "start");
+        });
+
+        // -----------------------------------------------------------------------
+        // SECTION 2: SIMPLIFIED INTERNAL BLOCK DIAGRAM (Interactive & Synced)
+        // -----------------------------------------------------------------------
+        el("rect", { x: 20, y: 492, width: 1280, height: 494, rx: 6, class: "section-frame" }, layerStatic);
+        addText(layerStatic, 34, 516, "2. Simplified internal structure (not to gate-level detail) — Interactive Bit-Slices", "section-title", "start");
+
+        // Counting-Direction & Clock Logic Block
+        el("rect", { x: 112, y: 530, width: 184, height: 62, rx: 4, class: "gate-body" }, layerStatic);
+        addText(layerStatic, 204, 557, "Counting-Direction", "block-title", "middle");
+        addText(layerStatic, 204, 575, "& Clock Logic", "block-title", "middle");
+
+        drawClockTriangle(layerStatic, 112, 545, "right");
+        drawClockTriangle(layerStatic, 112, 577, "right");
+
+        // Four Bit-Slices (BIT 0 to BIT 3, left to right)
+        const bitX = [375, 570, 765, 960];
+        bitX.forEach((bx, n) => {
+          addText(layerStatic, bx, 536, `BIT ${n}`, "section-title", "middle");
+
+          // Internal Next-State Logic block feeding MUX input 1
+          el("rect", { x: bx + 6, y: 652, width: 46, height: 24, rx: 3, class: "gate-body" }, layerStatic);
+          addText(layerStatic, bx + 29, 668, "±1", "block-title", "middle");
+
+          // 2:1 Load-Select MUX per bit
+          const muxX = bx - 52;
+          const muxY = 694;
+          const muxW = 104;
+          const muxH = 54;
+          el("rect", { x: muxX, y: muxY, width: muxW, height: muxH, rx: 3, class: "gate-body" }, layerStatic);
+          addText(layerStatic, bx, muxY + 23, "2:1 MUX", "block-title", "middle");
+          addText(layerStatic, bx - 26, muxY + 14, "0", "pin-note", "middle");
+          addText(layerStatic, bx + 29, muxY + 14, "1", "pin-note", "middle");
+          drawBubble(layerStatic, muxX - 5, muxY + 28, 4.2);
+          addOverbarText(layerStatic, muxX + 8, muxY + 32, "PL", "pin-text", "start");
+
+          // Flip-Flop Box ("FF0" to "FF3")
+          const ffX = bx - 46;
+          const ffY = 772;
+          const ffW = 92;
+          const ffH = 84;
+          el("rect", { x: ffX, y: ffY, width: ffW, height: ffH, rx: 3, class: "gate-body" }, layerStatic);
+          addText(layerStatic, bx + 8, ffY + 30, `FF${n}`, "section-title", "middle");
+
+          // FF pins: T top, CP left upper, CLR left lower, Q bottom
+          addText(layerStatic, bx, ffY + 14, "T", "pin-text", "middle");
+          drawClockTriangle(layerStatic, ffX, ffY + 28, "right");
+          addText(layerStatic, ffX + 13, ffY + 32, "CP", "pin-note", "start");
+          addText(layerStatic, ffX + 6, ffY + 68, "CLR", "pin-note", "start");
+          addText(layerStatic, bx, ffY + ffH - 8, "Q", "pin-text", "middle");
+          addText(layerStatic, bx + 16, ffY + ffH + 16, `Q${n}`, "pin-text", "start");
+        });
+
+        // Terminal-Count Gates (TCU and TCD) on right side of Section 2
+        drawAndRight(layerStatic, 1145, 840, 52, 56);
+        drawBubble(layerStatic, 1140, 857, 4);
+        drawBubble(layerStatic, 1140, 868, 4);
+        drawBubble(layerStatic, 1140, 890, 4);
+        drawBubble(layerStatic, 1202, 868, 4.5);
+        addText(layerStatic, 1145, 832, "Count = 9 (1001) & CPU=0", "pin-note", "start");
+
+        drawAndRight(layerStatic, 1145, 912, 52, 56);
+        [918, 929, 940, 951, 962].forEach((iy) => drawBubble(layerStatic, 1140, iy, 4));
+        drawBubble(layerStatic, 1202, 940, 4.5);
+        addText(layerStatic, 1145, 907, "Count = 0 (0000) & CPD=0", "pin-note", "start");
+
+        // -----------------------------------------------------------------------
+        // SECTION 3: APPLICATION CIRCUIT (MOD-40 FROM LECTURE SLIDE)
+        // -----------------------------------------------------------------------
+        el("rect", { x: 20, y: 1002, width: 1280, height: 496, rx: 6, class: "section-frame" }, layerStatic);
+        addText(layerStatic, 34, 1026, "3. Application Circuit: MOD-40 Counter (Interactive 50 to 89 Cascade)", "section-title", "start");
+
+        // Callout & explanation box on right
+        el("rect", {
+          x: 920, y: 1110, width: 356, height: 244, rx: 6,
+          fill: "#f8fafc", stroke: "#cbd5e1", "stroke-width": 1.4
+        }, layerStatic);
+        addText(layerStatic, 938, 1140, "MOD-40, counting 50 to 89", "svg-main-title", "start");
+        addText(layerStatic, 938, 1170, "• U1 (Ones): D3–D0 = 0000, MR = 0, PL = 1;", "pin-note", "start");
+        addText(layerStatic, 950, 1188, "counts 0 to 9 naturally (no reset gate).", "pin-note", "start");
+        addText(layerStatic, 938, 1216, "• Ripple carry: U1 Q3 drives U2 CPU.", "pin-note", "start");
+        addText(layerStatic, 938, 1244, "• U2 (Tens): Preset value D3 D2 D1 D0 = 0101 (5).", "pin-note", "start");
+        addText(layerStatic, 938, 1272, "• When U2 reaches 1001 (9), Q3 = 1 & Q0 = 1", "pin-note", "start");
+        addText(layerStatic, 950, 1290, "drive the NAND output LOW → asserts U2 PL,", "pin-note", "start");
+        addText(layerStatic, 950, 1308, "asynchronously loading 0101 (5) back into U2.", "pin-note", "start");
+
+        // Helper to draw a compact 74LS193 symbol for U1 and U2
+        function drawAppCounterIC(x, y, unitLabel, roleLabel) {
+          const w = 165;
+          const h = 236;
+          addText(layerStatic, x + w / 2, y - 10, `${unitLabel} (${roleLabel})`, "section-title", "middle");
+          el("rect", { x, y, width: w, height: h, rx: 3, class: "ic-body" }, layerStatic);
+          addText(layerStatic, x + w / 2, y + 22, "74LS193", "section-title", "middle");
+
+          const lList = [
+            { py: y + 44,  lbl: "CPU", clock: true,  bubble: false, overbar: false },
+            { py: y + 69,  lbl: "CPD", clock: true,  bubble: false, overbar: false },
+            { py: y + 94,  lbl: "PL",  clock: false, bubble: true,  overbar: true  },
+            { py: y + 119, lbl: "MR",  clock: false, bubble: false, overbar: false },
+            { py: y + 144, lbl: "D3",  clock: false, bubble: false, overbar: false },
+            { py: y + 169, lbl: "D2",  clock: false, bubble: false, overbar: false },
+            { py: y + 194, lbl: "D1",  clock: false, bubble: false, overbar: false },
+            { py: y + 219, lbl: "D0",  clock: false, bubble: false, overbar: false }
+          ];
+          lList.forEach((item) => {
+            if (item.clock) drawClockTriangle(layerStatic, x, item.py, "right");
+            if (item.bubble) drawBubble(layerStatic, x - 4.5, item.py, 4.2);
+            const lx = item.clock ? x + 13 : x + 8;
+            if (item.overbar) addOverbarText(layerStatic, lx, item.py + 4, item.lbl, "pin-text", "start");
+            else addText(layerStatic, lx, item.py + 4, item.lbl, "pin-text", "start");
+          });
+
+          const rList = [
+            { py: y + 94,  lbl: "TCU", bubble: true,  overbar: true  },
+            { py: y + 119, lbl: "TCD", bubble: true,  overbar: true  },
+            { py: y + 144, lbl: "Q3",  bubble: false, overbar: false },
+            { py: y + 169, lbl: "Q2",  bubble: false, overbar: false },
+            { py: y + 194, lbl: "Q1",  bubble: false, overbar: false },
+            { py: y + 219, lbl: "Q0",  bubble: false, overbar: false }
+          ];
+          rList.forEach((item) => {
+            if (item.bubble) drawBubble(layerStatic, x + w + 4.5, item.py, 4.2);
+            const rx = x + w - 8;
+            if (item.overbar) addOverbarText(layerStatic, rx, item.py + 4, item.lbl, "pin-text", "end");
+            else addText(layerStatic, rx, item.py + 4, item.lbl, "pin-text", "end");
+          });
+        }
+
+        // Draw U1 (x=195, y=1132) and U2 (x=590, y=1132)
+        drawAppCounterIC(195, 1132, "U1", "Ones Digit");
+        drawAppCounterIC(590, 1132, "U2", "Tens Digit");
+
+        // Static Power / Ground Rails & Symbols in Section 3
+        // U1 5V (VCC) supply terminal at (135, 1102)
+        el("circle", { cx: 135, cy: 1102, r: 4.5, fill: "#ffffff", stroke: "#dc2626", "stroke-width": 2 }, layerStatic);
+        addText(layerStatic, 135, 1091, "VCC (5V)", "pin-text", "middle");
+        drawWire(layerStatic, [[135, 1107], [135, 1226], [186, 1226]], "wire-high");
+        drawDot(layerStatic, 135, 1201, "dot-high");
+        drawWire(layerStatic, [[135, 1201], [195, 1201]], "wire-high");
+
+        // U1 GND rail at x = 110
+        drawWire(layerStatic, [[110, 1251], [110, 1388]], "wire-low");
+        [1251, 1276, 1301, 1326, 1351].forEach((py, idx) => {
+          if (idx < 4) drawDot(layerStatic, 110, py, "dot-low");
+          drawWire(layerStatic, [[110, py], [195, py]], "wire-low");
+        });
+        drawGndSymbol(layerStatic, 110, 1388);
+
+        // U2 5V (VCC) supply terminal at (505, 1136) -> feeds CPD (1201), D2 (1301), D0 (1351)
+        el("circle", { cx: 505, cy: 1136, r: 4.5, fill: "#ffffff", stroke: "#dc2626", "stroke-width": 2 }, layerStatic);
+        addText(layerStatic, 495, 1140, "VCC (5V)", "pin-text", "end");
+        drawWire(layerStatic, [[505, 1141], [505, 1351], [590, 1351]], "wire-high");
+        drawDot(layerStatic, 505, 1201, "dot-high");
+        drawWire(layerStatic, [[505, 1201], [590, 1201]], "wire-high");
+        drawDot(layerStatic, 505, 1301, "dot-high");
+        drawWire(layerStatic, [[505, 1301], [590, 1301]], "wire-high");
+
+        // U2 GND rail at x = 532 -> feeds MR (1251), D3 (1276), D1 (1326)
+        drawWire(layerStatic, [[532, 1251], [532, 1388]], "wire-low");
+        drawDot(layerStatic, 532, 1251, "dot-low");
+        drawWire(layerStatic, [[532, 1251], [590, 1251]], "wire-low");
+        drawDot(layerStatic, 532, 1276, "dot-low");
+        drawWire(layerStatic, [[532, 1276], [590, 1276]], "wire-low");
+        drawDot(layerStatic, 532, 1326, "dot-low");
+        drawWire(layerStatic, [[532, 1326], [590, 1326]], "wire-low");
+        drawGndSymbol(layerStatic, 532, 1388);
+
+        // U2 NAND Gate symbol (x = 628, y = 1396)
+        drawAndLeft(layerStatic, 628, 1396, 54, 50);
+        drawBubble(layerStatic, 623, 1421, 4.5);
+        addText(layerStatic, 655, 1464, "NAND (U2 = 1001 → PL = 0)", "pin-note", "middle");
+      }
+
+      // =========================================================================
+      // 4. RENDER DYNAMIC WIRES, INTERACTIVE CONTROLS & LIVE READOUTS
+      // =========================================================================
+      function getCountDecimal() {
+        return state.Q[0] + (state.Q[1] << 1) + (state.Q[2] << 2) + (state.Q[3] << 3);
+      }
+
+      function applyAsynchronousRules() {
+        if (state.MR === 1) {
+          state.Q = [0, 0, 0, 0];
+          state.lastEvent = "reset";
+        } else if (state.PL_bar === 0) {
+          state.Q = [...state.D];
+          state.lastEvent = "preset";
+        }
+      }
+
+      function renderDynamic() {
+        applyAsynchronousRules();
+
+        const count = getCountDecimal();
+        const tcuBar = (count === 9 && state.CPU === 0) ? 0 : 1;
+        const tcdBar = (count === 0 && state.CPD === 0) ? 0 : 1;
+
+        layerWires.innerHTML = "";
+        layerInteractive.innerHTML = "";
+
+        const cls = (bit) => (bit ? "wire-high" : "wire-low");
+        const dotCls = (bit) => (bit ? "dot-high" : "dot-low");
+
+        // -----------------------------------------------------------------------
+        // SECTION 1 DYNAMIC WIRES & CLICKABLE PINS
+        // -----------------------------------------------------------------------
+        const icX = 530;
+        const icW = 220;
+
+        const leftSpecs = [
+          { y: 198, label: "D0",  overbar: false, val: state.D[0],   bubble: false, onClick: () => toggleDataBit(0) },
+          { y: 228, label: "D1",  overbar: false, val: state.D[1],   bubble: false, onClick: () => toggleDataBit(1) },
+          { y: 258, label: "D2",  overbar: false, val: state.D[2],   bubble: false, onClick: () => toggleDataBit(2) },
+          { y: 288, label: "D3",  overbar: false, val: state.D[3],   bubble: false, onClick: () => toggleDataBit(3) },
+          { y: 322, label: "CPU", overbar: false, val: state.CPU,    bubble: false, onClick: toggleCPU },
+          { y: 352, label: "CPD", overbar: false, val: state.CPD,    bubble: false, onClick: toggleCPD },
+          { y: 384, label: "PL",  overbar: true,  val: state.PL_bar, bubble: true,  onClick: togglePL },
+          { y: 414, label: "MR",  overbar: false, val: state.MR,     bubble: false, onClick: toggleMR }
+        ];
+
+        leftSpecs.forEach((p) => {
+          const wireEndX = p.bubble ? icX - 10 : icX;
+          drawWire(layerWires, [[466, p.y], [wireEndX, p.y]], cls(p.val));
+          drawInteractivePinBadge(392, p.y - 12, 74, 24, p.label, p.overbar, p.val, p.onClick);
+        });
+
+        const rightSpecs = [
+          { y: 198, label: "Q0",  overbar: false, val: state.Q[0], bubble: false },
+          { y: 228, label: "Q1",  overbar: false, val: state.Q[1], bubble: false },
+          { y: 258, label: "Q2",  overbar: false, val: state.Q[2], bubble: false },
+          { y: 288, label: "Q3",  overbar: false, val: state.Q[3], bubble: false },
+          { y: 352, label: "TCU", overbar: true,  val: tcuBar,     bubble: true  },
+          { y: 384, label: "TCD", overbar: true,  val: tcdBar,     bubble: true  }
+        ];
+
+        rightSpecs.forEach((p) => {
+          const wireStartX = p.bubble ? icX + icW + 10 : icX + icW;
+          drawWire(layerWires, [[wireStartX, p.y], [812, p.y]], cls(p.val));
+          drawOutputReadoutBadge(812, p.y - 12, 78, 24, p.label, p.overbar, p.val);
+        });
+
+        // -----------------------------------------------------------------------
+        // SECTION 2 DYNAMIC WIRES, CLICKABLE PINS & FF STATE BADGES
+        // -----------------------------------------------------------------------
+        const bitX = [375, 570, 765, 960];
+        const lastBx = bitX[3];
+
+        // Interactive CPU, CPD, PL, MR controls on the left of Section 2
+        drawInteractivePinBadge(34, 533, 62, 24, "CPU", false, state.CPU, toggleCPU);
+        drawInteractivePinBadge(34, 565, 62, 24, "CPD", false, state.CPD, toggleCPD);
+        drawInteractivePinBadge(34, 600, 56, 24, "PL",  true,  state.PL_bar, togglePL);
+        drawBubble(layerInteractive, 95, 612, 4.2);
+        drawInteractivePinBadge(34, 628, 62, 24, "MR",  false, state.MR, toggleMR);
+
+        // CPU & CPD solid wires into Counting-Direction & Clock Logic
+        drawWire(layerWires, [[96, 545], [112, 545]], cls(state.CPU), false);
+        drawWire(layerWires, [[96, 577], [112, 577]], cls(state.CPD), false);
+
+        // Synchronous internal clock bus (SOLID line)
+        const syncClkHigh = (state.CPU === 1 || state.CPD === 1) && state.MR === 0 && state.PL_bar === 1;
+        drawWire(layerWires, [[296, 561], [lastBx + 29, 561]], cls(syncClkHigh), false);
+
+        // Asynchronous PL-bar bus (DASHED line)
+        drawWire(layerWires, [[100, 612], [lastBx - 68, 612]], cls(state.PL_bar), true);
+
+        // Asynchronous MR bus (DASHED line)
+        drawWire(layerWires, [[96, 640], [lastBx - 60, 640]], cls(state.MR), true);
+
+        bitX.forEach((bx, n) => {
+          const dVal = state.D[n];
+          const qVal = state.Q[n];
+
+          // Clickable Dn badge above MUX in Section 2
+          drawInteractivePinBadge(bx - 52, 650, 52, 24, `D${n}`, false, dVal, () => toggleDataBit(n));
+
+          // Sync clock tap to Next-State Logic (±1) & FF CP (SOLID)
+          if (n < 3) drawDot(layerWires, bx - 68, 561, dotCls(syncClkHigh));
+          drawWire(layerWires, [[bx - 68, 561], [bx - 68, 800], [bx - 46, 800]], cls(syncClkHigh), false);
+
+          if (n < 3) drawDot(layerWires, bx + 29, 561, dotCls(syncClkHigh));
+          drawWire(layerWires, [[bx + 29, 561], [bx + 29, 652]], cls(syncClkHigh), false);
+
+          // Async PL-bar tap to 2:1 MUX select (DASHED)
+          if (n < 3) drawDot(layerWires, bx - 68, 612, dotCls(state.PL_bar));
+          drawWire(layerWires, [[bx - 68, 612], [bx - 68, 722], [bx - 62, 722]], cls(state.PL_bar), true);
+
+          // Async MR tap to FF CLR (DASHED)
+          if (n < 3) drawDot(layerWires, bx - 60, 640, dotCls(state.MR));
+          drawWire(layerWires, [[bx - 60, 640], [bx - 60, 838], [bx - 46, 838]], cls(state.MR), true);
+
+          // Preset data Dn -> MUX 0 input (DASHED async load data)
+          drawWire(layerWires, [[bx - 26, 674], [bx - 26, 694]], cls(dVal), true);
+
+          // Next-State Logic (±1) -> MUX 1 input (SOLID sync path)
+          drawWire(layerWires, [[bx + 29, 676], [bx + 29, 694]], cls(qVal), false);
+
+          // MUX output -> FF input
+          const muxOutVal = state.PL_bar === 0 ? dVal : qVal;
+          drawWire(layerWires, [[bx, 748], [bx, 772]], cls(muxOutVal), state.PL_bar === 0);
+
+          // Live Q state badge inside each FF box
+          el("rect", {
+            x: bx - 16, y: 812, width: 48, height: 22, rx: 4,
+            fill: qVal ? "#fef2f2" : "#f1f5f9",
+            stroke: qVal ? "#f87171" : "#cbd5e1",
+            "stroke-width": 1.4
+          }, layerInteractive);
+          const qBadge = addText(layerInteractive, bx + 8, 827, `Q = ${qVal}`, "pin-val-text", "middle");
+          qBadge.setAttribute("fill", qVal ? "#dc2626" : "#475569");
+
+          // FF Q output -> Terminal-Count horizontal buses
+          const qBusY = 876 + n * 16;
+          drawWire(layerWires, [[bx, 856], [bx, qBusY]], cls(qVal), false);
+        });
+
+        // Horizontal Q0..Q3, CPU, CPD buses to Terminal-Count Logic on the right
+        drawWire(layerWires, [[bitX[3], 924], [1112, 924], [1112, 846], [1145, 846]], cls(state.Q[3]), false);
+        drawDot(layerWires, 1112, 918, dotCls(state.Q[3]));
+        drawWire(layerWires, [[1112, 918], [1135, 918]], cls(state.Q[3]), false);
+
+        drawWire(layerWires, [[bitX[2], 908], [1102, 908], [1102, 857], [1135, 857]], cls(state.Q[2]), false);
+        drawDot(layerWires, 1102, 908, dotCls(state.Q[2]));
+        drawWire(layerWires, [[1102, 908], [1102, 929], [1135, 929]], cls(state.Q[2]), false);
+
+        drawWire(layerWires, [[bitX[1], 892], [1092, 892], [1092, 868], [1135, 868]], cls(state.Q[1]), false);
+        drawDot(layerWires, 1092, 892, dotCls(state.Q[1]));
+        drawWire(layerWires, [[1092, 892], [1092, 940], [1135, 940]], cls(state.Q[1]), false);
+
+        drawWire(layerWires, [[bitX[0], 876], [1082, 876], [1082, 951], [1135, 951]], cls(state.Q[0]), false);
+        drawDot(layerWires, 1082, 879, dotCls(state.Q[0]));
+        drawWire(layerWires, [[1082, 879], [1145, 879]], cls(state.Q[0]), false);
+
+        drawWire(layerWires, [[104, 545], [104, 890], [1135, 890]], cls(state.CPU), false);
+        drawDot(layerWires, 104, 545, dotCls(state.CPU));
+
+        drawWire(layerWires, [[28, 577], [28, 962], [1135, 962]], cls(state.CPD), false);
+
+        // TCU & TCD output wires & live badges
+        drawWire(layerWires, [[1207, 868], [1222, 868]], cls(tcuBar), false);
+        drawOutputReadoutBadge(1222, 856, 68, 24, "TCU", true, tcuBar);
+
+        drawWire(layerWires, [[1207, 940], [1222, 940]], cls(tcdBar), false);
+        drawOutputReadoutBadge(1222, 928, 68, 24, "TCD", true, tcdBar);
+
+        // -----------------------------------------------------------------------
+        // SECTION 3 DYNAMIC WIRES, CONTROLS & LIVE MOD-40 SIMULATION
+        // -----------------------------------------------------------------------
+        renderMod40Section();
+
+        // -----------------------------------------------------------------------
+        // UPDATE TOP STATUS PANEL & MODE SELECT TABLE HIGHLIGHT
+        // -----------------------------------------------------------------------
+        updateStatusAndTable(count, tcuBar, tcdBar);
+      }
+
+      function renderMod40Section() {
+        const cls = (bit) => (bit ? "wire-high" : "wire-low");
+        const totalDec = mod40.tens * 10 + mod40.ones;
+
+        const u1Q = [
+          mod40.ones & 1,
+          (mod40.ones >> 1) & 1,
+          (mod40.ones >> 2) & 1,
+          (mod40.ones >> 3) & 1
+        ];
+        const u2Q = [
+          mod40.tens & 1,
+          (mod40.tens >> 1) & 1,
+          (mod40.tens >> 2) & 1,
+          (mod40.tens >> 3) & 1
+        ];
+
+        const u1Tcu = (mod40.ones === 9 && mod40.clk === 0) ? 0 : 1;
+        const u1Tcd = 1; // CPD tied HIGH
+        const u2Tcu = (mod40.tens === 9 && u1Q[3] === 0) ? 0 : 1;
+        const u2Tcd = 1; // CPD tied HIGH
+
+        // NAND output driving U2 PL (active-low): drops to 0 when U2 hits 1001 (nandFlash)
+        const nandOut = mod40.nandFlash ? 0 : 1;
+
+        // --- Embedded Section 3 Interactive Toolbar (y = 1040..1072) ---
+        drawSvgButton(34, 1040, 146, 28, "MOD-40 CLK (↑)", false, stepMod40Clock);
+        drawSvgButton(190, 1040, 118, 28, mod40.autoTimer ? "Pause Auto" : "Auto Run", true, toggleMod40Auto);
+        drawSvgButton(318, 1040, 104, 28, "Jump +10", true, jumpMod40Tens);
+        drawSvgButton(432, 1040, 108, 28, "Reset (50)", true, resetMod40);
+
+        // Live MOD-40 Status Pill inside Section 3
+        el("rect", {
+          x: 556, y: 1038, width: 720, height: 32, rx: 5,
+          fill: "#f8fafc", stroke: "#cbd5e1", "stroke-width": 1.3
+        }, layerInteractive);
+
+        const decText = addText(layerInteractive, 570, 1059, `Count: ${totalDec}`, "section-title", "start");
+        decText.setAttribute("fill", "#dc2626");
+
+        addText(
+          layerInteractive,
+          676,
+          1059,
+          `U2 (Tens): ${u2Q[3]}${u2Q[2]}${u2Q[1]}${u2Q[0]} (${mod40.tens})`,
+          "pin-text",
+          "start"
+        );
+        addText(
+          layerInteractive,
+          872,
+          1059,
+          `U1 (Ones): ${u1Q[3]}${u1Q[2]}${u1Q[1]}${u1Q[0]} (${mod40.ones})`,
+          "pin-text",
+          "start"
+        );
+
+        const nandLabel = addText(
+          layerInteractive,
+          1070,
+          1059,
+          mod40.nandFlash ? "NAND → U2 PL = 0 (Reload 5!)" : "NAND → U2 PL = 1 (Count)",
+          "pin-text",
+          "start"
+        );
+        nandLabel.setAttribute("fill", mod40.nandFlash ? "#dc2626" : "#334155");
+
+        // --- Dynamic CLK Wire into U1 CPU (1176) ---
+        drawInteractivePinBadge(34, 1164, 68, 24, "CLK", false, mod40.clk, stepMod40Clock);
+        drawWire(layerWires, [[102, 1176], [195, 1176]], cls(mod40.clk));
+
+        // --- Live Decimal Readouts inside U1 & U2 boxes ---
+        el("rect", {
+          x: 244, y: 1162, width: 68, height: 22, rx: 4,
+          fill: "#fef2f2", stroke: "#fca5a5", "stroke-width": 1.3
+        }, layerInteractive);
+        addText(layerInteractive, 278, 1177, `= ${mod40.ones}`, "pin-val-text", "middle")
+          .setAttribute("fill", "#dc2626");
+
+        el("rect", {
+          x: 639, y: 1162, width: 68, height: 22, rx: 4,
+          fill: "#fef2f2", stroke: "#fca5a5", "stroke-width": 1.3
+        }, layerInteractive);
+        addText(layerInteractive, 673, 1177, `= ${mod40.tens}`, "pin-val-text", "middle")
+          .setAttribute("fill", "#dc2626");
+
+        // --- U1 Output Wires & Bit Readouts ---
+        // TCU (y=1226) & TCD (y=1251)
+        drawWire(layerWires, [[369, 1226], [392, 1226]], cls(u1Tcu));
+        addText(layerInteractive, 398, 1230, String(u1Tcu), "pin-val-text", "start")
+          .setAttribute("fill", u1Tcu ? "#dc2626" : "#475569");
+
+        drawWire(layerWires, [[369, 1251], [392, 1251]], cls(u1Tcd));
+        addText(layerInteractive, 398, 1255, String(u1Tcd), "pin-val-text", "start")
+          .setAttribute("fill", u1Tcd ? "#dc2626" : "#475569");
+
+        // U1 Q2 (1301), Q1 (1326), Q0 (1351) stubs & bit badges
+        [
+          { py: 1301, bit: u1Q[2] },
+          { py: 1326, bit: u1Q[1] },
+          { py: 1351, bit: u1Q[0] }
+        ].forEach((o) => {
+          drawWire(layerWires, [[360, o.py], [386, o.py]], cls(o.bit));
+          addText(layerInteractive, 392, o.py + 4, String(o.bit), "pin-val-text", "start")
+            .setAttribute("fill", o.bit ? "#dc2626" : "#475569");
+        });
+
+        // Ripple carry wire: U1 Q3 (360, 1276) -> U2 CPU (590, 1176)
+        drawWire(layerWires, [
+          [360, 1276],
+          [442, 1276],
+          [442, 1114],
+          [556, 1114],
+          [556, 1176],
+          [590, 1176]
+        ], cls(u1Q[3]));
+        addText(layerInteractive, 372, 1270, `Q3=${u1Q[3]}`, "pin-val-text", "start")
+          .setAttribute("fill", u1Q[3] ? "#dc2626" : "#475569");
+
+        // --- U2 Output Wires & Bit Readouts ---
+        drawWire(layerWires, [[764, 1226], [786, 1226]], cls(u2Tcu));
+        addText(layerInteractive, 792, 1230, String(u2Tcu), "pin-val-text", "start")
+          .setAttribute("fill", u2Tcu ? "#dc2626" : "#475569");
+
+        drawWire(layerWires, [[764, 1251], [786, 1251]], cls(u2Tcd));
+        addText(layerInteractive, 792, 1255, String(u2Tcd), "pin-val-text", "start")
+          .setAttribute("fill", u2Tcd ? "#dc2626" : "#475569");
+
+        // U2 Q2 (1301) & Q1 (1326)
+        [
+          { py: 1301, bit: u2Q[2] },
+          { py: 1326, bit: u2Q[1] }
+        ].forEach((o) => {
+          drawWire(layerWires, [[755, o.py], [780, o.py]], cls(o.bit));
+          addText(layerInteractive, 786, o.py + 4, String(o.bit), "pin-val-text", "start")
+            .setAttribute("fill", o.bit ? "#dc2626" : "#475569");
+        });
+
+        // U2 Q0 (755, 1351) -> top input of NAND (682, 1408)
+        drawWire(layerWires, [[755, 1351], [806, 1351], [806, 1408], [682, 1408]], cls(u2Q[0]));
+        addText(layerInteractive, 766, 1345, `Q0=${u2Q[0]}`, "pin-val-text", "start")
+          .setAttribute("fill", u2Q[0] ? "#dc2626" : "#475569");
+
+        // U2 Q3 (755, 1276) -> bottom input of NAND (682, 1434)
+        drawWire(layerWires, [[755, 1276], [834, 1276], [834, 1434], [682, 1434]], cls(u2Q[3]));
+        addText(layerInteractive, 766, 1270, `Q3=${u2Q[3]}`, "pin-val-text", "start")
+          .setAttribute("fill", u2Q[3] ? "#dc2626" : "#475569");
+
+        // NAND output after bubble (618, 1421) -> U2 PL bubble (581, 1226)
+        drawWire(layerWires, [
+          [618, 1421],
+          [476, 1421],
+          [476, 1226],
+          [581, 1226]
+        ], cls(nandOut));
+      }
+
+      function drawInteractivePinBadge(x, y, w, h, label, overbar, val, onClick) {
+        const g = el("g", { class: "clickable-pin" }, layerInteractive);
+        g.addEventListener("click", onClick);
+        el("rect", { x, y, width: w, height: h, class: "pin-btn-rect" }, g);
+
+        if (overbar) {
+          addOverbarText(g, x + 7, y + 16, label, "pin-text", "start");
+        } else {
+          addText(g, x + 7, y + 16, label, "pin-text", "start");
+        }
+
+        const valTxt = addText(g, x + w - 7, y + 16, String(val), "pin-val-text", "end");
+        valTxt.setAttribute("fill", val ? "#dc2626" : "#475569");
+      }
+
+      function drawOutputReadoutBadge(x, y, w, h, label, overbar, val) {
+        el("rect", {
+          x, y, width: w, height: h, rx: 4,
+          fill: val ? "#fef2f2" : "#f8fafc",
+          stroke: val ? "#fca5a5" : "#cbd5e1",
+          "stroke-width": 1.4
+        }, layerInteractive);
+
+        if (overbar) {
+          addOverbarText(layerInteractive, x + 8, y + 16, label, "pin-text", "start");
+        } else {
+          addText(layerInteractive, x + 8, y + 16, label, "pin-text", "start");
+        }
+        const vNode = addText(layerInteractive, x + w - 8, y + 16, String(val), "pin-val-text", "end");
+        vNode.setAttribute("fill", val ? "#dc2626" : "#475569");
+      }
+
+      function drawSvgButton(x, y, w, h, text, secondary, onClick) {
+        const g = el("g", { class: `svg-btn ${secondary ? "svg-btn-secondary" : ""}` }, layerInteractive);
+        g.addEventListener("click", onClick);
+        el("rect", {
+          x, y, width: w, height: h, rx: 5,
+          fill: secondary ? "#ffffff" : "#1e293b",
+          stroke: "#1e293b",
+          "stroke-width": 1.4,
+          class: "svg-btn-bg"
+        }, g);
+        const t = addText(g, x + w / 2, y + 18, text, "pin-text", "middle");
+        t.setAttribute("fill", secondary ? "#1e293b" : "#ffffff");
+      }
+
+      function updateStatusAndTable(count, tcuBar, tcdBar) {
+        const binStr = `${state.Q[3]}${state.Q[2]}${state.Q[1]}${state.Q[0]}`;
+        document.getElementById("readout-bin").textContent = binStr;
+        document.getElementById("readout-dec").textContent = String(count);
+
+        const tcEl = document.getElementById("readout-tc");
+        if (tcuBar === 0) {
+          tcEl.textContent = "TCU Active (LOW)";
+          tcEl.classList.add("active");
+        } else if (tcdBar === 0) {
+          tcEl.textContent = "TCD Active (LOW)";
+          tcEl.classList.add("active");
+        } else {
+          tcEl.textContent = "Inactive (HIGH)";
+          tcEl.classList.remove("active");
+        }
+
+        let activeKey = "hold";
+        if (state.MR === 1) {
+          activeKey = "reset";
+        } else if (state.PL_bar === 0) {
+          activeKey = "preset";
+        } else if (state.lastEvent === "up" || state.lastEvent === "down") {
+          activeKey = state.lastEvent;
+        } else {
+          activeKey = "hold";
+        }
+
+        document.querySelectorAll("#mode-table tbody tr").forEach((tr) => {
+          tr.classList.toggle("active-mode", tr.dataset.mode === activeKey);
+        });
+      }
+
+      // =========================================================================
+      // 5. SECTION 1 & 2 INTERACTIVE HANDLERS
+      // =========================================================================
+      function toggleDataBit(bitIndex) {
+        state.D[bitIndex] = state.D[bitIndex] ? 0 : 1;
+        renderDynamic();
+      }
+
+      function toggleMR() {
+        state.MR = state.MR ? 0 : 1;
+        state.lastEvent = state.MR ? "reset" : "hold";
+        renderDynamic();
+      }
+
+      function togglePL() {
+        state.PL_bar = state.PL_bar ? 0 : 1;
+        state.lastEvent = state.PL_bar === 0 ? "preset" : "hold";
+        renderDynamic();
+      }
+
+      function toggleCPU() {
+        const prev = state.CPU;
+        state.CPU = prev ? 0 : 1;
+        if (prev === 0 && state.CPU === 1 && state.MR === 0 && state.PL_bar === 1 && state.CPD === 1) {
+          const next = (getCountDecimal() + 1) & 0x0F;
+          state.Q = [next & 1, (next >> 1) & 1, (next >> 2) & 1, (next >> 3) & 1];
+          state.lastEvent = "up";
+        } else if (state.MR === 0 && state.PL_bar === 1) {
+          state.lastEvent = "hold";
+        }
+        renderDynamic();
+      }
+
+      function toggleCPD() {
+        const prev = state.CPD;
+        state.CPD = prev ? 0 : 1;
+        if (prev === 0 && state.CPD === 1 && state.MR === 0 && state.PL_bar === 1 && state.CPU === 1) {
+          const next = (getCountDecimal() + 15) & 0x0F;
+          state.Q = [next & 1, (next >> 1) & 1, (next >> 2) & 1, (next >> 3) & 1];
+          state.lastEvent = "down";
+        } else if (state.MR === 0 && state.PL_bar === 1) {
+          state.lastEvent = "hold";
+        }
+        renderDynamic();
+      }
+
+      let pulseTimer = null;
+
+      document.getElementById("btn-clk").addEventListener("click", () => {
+        clearTimeout(pulseTimer);
+        state.CPD = 1;
+        state.CPU = 1;
+        if (state.MR === 1) {
+          state.Q = [0, 0, 0, 0];
+          state.lastEvent = "reset";
+        } else if (state.PL_bar === 0) {
+          state.Q = [...state.D];
+          state.lastEvent = "preset";
+        } else {
+          const next = (getCountDecimal() + 1) & 0x0F;
+          state.Q = [next & 1, (next >> 1) & 1, (next >> 2) & 1, (next >> 3) & 1];
+          state.lastEvent = "up";
+        }
+        renderDynamic();
+
+        pulseTimer = setTimeout(() => {
+          state.CPU = 0;
+          renderDynamic();
+        }, 250);
+      });
+
+      document.getElementById("btn-clk-down").addEventListener("click", () => {
+        clearTimeout(pulseTimer);
+        state.CPU = 1;
+        state.CPD = 1;
+        if (state.MR === 1) {
+          state.Q = [0, 0, 0, 0];
+          state.lastEvent = "reset";
+        } else if (state.PL_bar === 0) {
+          state.Q = [...state.D];
+          state.lastEvent = "preset";
+        } else {
+          const next = (getCountDecimal() + 15) & 0x0F;
+          state.Q = [next & 1, (next >> 1) & 1, (next >> 2) & 1, (next >> 3) & 1];
+          state.lastEvent = "down";
+        }
+        renderDynamic();
+
+        pulseTimer = setTimeout(() => {
+          state.CPD = 0;
+          renderDynamic();
+        }, 250);
+      });
+
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        clearTimeout(pulseTimer);
+        state.MR = 1;
+        state.Q = [0, 0, 0, 0];
+        state.lastEvent = "reset";
+        renderDynamic();
+
+        pulseTimer = setTimeout(() => {
+          state.MR = 0;
+          renderDynamic();
+        }, 300);
+      });
+
+      document.getElementById("btn-preset").addEventListener("click", () => {
+        clearTimeout(pulseTimer);
+        state.MR = 0;
+        state.PL_bar = 0;
+        state.Q = [...state.D];
+        state.lastEvent = "preset";
+        renderDynamic();
+
+        pulseTimer = setTimeout(() => {
+          state.PL_bar = 1;
+          renderDynamic();
+        }, 300);
+      });
+
+      // =========================================================================
+      // 6. SECTION 3 (MOD-40: 50 to 89) INTERACTIVE HANDLERS
+      // =========================================================================
+      let mod40PulseTimer = null;
+
+      function stepMod40Clock() {
+        clearTimeout(mod40PulseTimer);
+        mod40.clk = 1;
+
+        if (mod40.ones < 9) {
+          mod40.ones += 1;
+          mod40.nandFlash = false;
+        } else {
+          // Ones wraps 9 -> 0, ripple carry advances Tens (U2)
+          mod40.ones = 0;
+          if (mod40.tens < 8) {
+            mod40.tens += 1;
+            mod40.nandFlash = false;
+          } else {
+            // U2 reaches 1001 (9) -> NAND(Q3, Q0) = 0 -> async preset U2 back to 0101 (5)
+            mod40.tens = 5;
+            mod40.nandFlash = true;
+          }
+        }
+
+        renderDynamic();
+
+        mod40PulseTimer = setTimeout(() => {
+          mod40.clk = 0;
+          mod40.nandFlash = false;
+          renderDynamic();
+        }, 240);
+      }
+
+      function jumpMod40Tens() {
+        if (mod40.tens < 8) {
+          mod40.tens += 1;
+          mod40.nandFlash = false;
+        } else {
+          mod40.tens = 5;
+          mod40.nandFlash = true;
+          clearTimeout(mod40PulseTimer);
+          mod40PulseTimer = setTimeout(() => {
+            mod40.nandFlash = false;
+            renderDynamic();
+          }, 320);
+        }
+        renderDynamic();
+      }
+
+      function resetMod40() {
+        if (mod40.autoTimer) {
+          clearInterval(mod40.autoTimer);
+          mod40.autoTimer = null;
+        }
+        mod40.ones = 0;
+        mod40.tens = 5;
+        mod40.clk = 0;
+        mod40.nandFlash = false;
+        renderDynamic();
+      }
+
+      function toggleMod40Auto() {
+        if (mod40.autoTimer) {
+          clearInterval(mod40.autoTimer);
+          mod40.autoTimer = null;
+          renderDynamic();
+        } else {
+          stepMod40Clock();
+          mod40.autoTimer = setInterval(stepMod40Clock, 460);
+        }
+      }
+
+      // Initial build & render
+      buildStaticDiagram();
+      renderDynamic();
+    })();
+  </script>
+</body>
+</html>
