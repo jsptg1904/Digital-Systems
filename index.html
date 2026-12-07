@@ -376,6 +376,8 @@
         <option value="mach-nhap-ban-phim-3d-2d.html">LAB-06: Mạch Nhập Bàn Phím 74LS147</option>
         <option value="74ALS173.html">LAB-07: Thanh ghi 4-bit 74ALS173</option>
         <option value="code.html">LAB-08: Bộ đếm lên/xuống 74LS193</option>
+        <option value="AND%20NOR%20NOT%20....html">LAB-09: Cổng AND, NOR và NOT</option>
+        <option value="khequa%20nha.html">LAB-10: Ghép tầng MUX và giảm kích thước</option>
       </select>
       <button type="button" class="lab-btn" onclick="HTSLab.toggleTheme(this)">Giao diện: Tối</button>
     </div>
@@ -397,7 +399,7 @@
       <div class="bench-specs">
         <div class="spec-cell">
           <div class="spec-label">Modules</div>
-          <div class="spec-val">08</div>
+          <div class="spec-val">10</div>
         </div>
         <div class="spec-cell">
           <div class="spec-label">Engine</div>
@@ -413,7 +415,7 @@
     <!-- Category Filter & Search -->
     <section class="toolbar" aria-label="Bộ lọc mạch mô phỏng">
       <div class="filter-group" role="group" aria-label="Phân loại mạch">
-        <button class="filter-btn active" data-filter="all" onclick="filterModules('all', this)">Tất cả (8)</button>
+        <button class="filter-btn active" data-filter="all" onclick="filterModules('all', this)">Tất cả (10)</button>
         <button class="filter-btn" data-filter="decoder" onclick="filterModules('decoder', this)">Giải mã &amp; Logic IC</button>
         <button class="filter-btn" data-filter="output" onclick="filterModules('output', this)">Tầng Output &amp; Tải</button>
         <button class="filter-btn" data-filter="display" onclick="filterModules('display', this)">Hiển thị &amp; Quang học</button>
@@ -691,6 +693,71 @@
           </a>
         </div>
       </article>
+
+      <!-- LAB-09 -->
+      <article class="module-card" data-category="decoder" data-keywords="and nor not diode logic gate control cổng logic transistor">
+        <div class="module-head">
+          <div class="module-code-group">
+            <span class="module-code">LAB-09</span>
+            <span class="sim-type-badge">Sơ đồ Logic 2D</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" style="color:var(--text-muted);">
+            <path d="M5 5h7a7 7 0 0 1 0 14H5V5zM5 12h14"></path>
+          </svg>
+        </div>
+        <div class="module-body">
+          <h3 class="module-title">Cổng AND, NOR và NOT</h3>
+          <p class="module-desc">
+            Tương tác với mạch diode logic và điều khiển tín hiệu để quan sát hoạt động của các cổng AND, NOR và NOT trên sơ đồ mạch 2D.
+          </p>
+          <div class="ic-tags">
+            <span class="ic-tag">AND Gate</span>
+            <span class="ic-tag">NOR Gate</span>
+            <span class="ic-tag">NOT Gate</span>
+            <span class="ic-tag">Diode Logic</span>
+          </div>
+        </div>
+        <div class="module-foot">
+          <span class="module-meta">Logic: AND • NOR • NOT</span>
+          <a class="launch-btn" href="AND%20NOR%20NOT%20....html">
+            <span>Mở mô phỏng</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+      </article>
+
+      <!-- LAB-10 -->
+      <article class="module-card" data-category="decoder output" data-keywords="mux multiplexer cascading size reduction khe qua nha cascade 16-to-1 8-to-1 4-to-1 2-to-1 logic design">
+        <div class="module-head">
+          <div class="module-code-group">
+            <span class="module-code">LAB-10</span>
+            <span class="sim-type-badge">Sơ đồ MUX 2D</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" style="color:var(--text-muted);">
+            <path d="M7 4h10l3 8-3 8H7l-3-8 3-8z"></path>
+            <path d="M8 9h8M8 15h8M12 4v16"></path>
+          </svg>
+        </div>
+        <div class="module-body">
+          <h3 class="module-title">Ghép Tầng MUX và Giảm Kích Thước</h3>
+          <p class="module-desc">
+            Học cách ghép nhiều bộ chọn kênh (MUX) theo kiểu Morris Mano, phân tích đường tín hiệu và áp dụng kỹ thuật giảm kích thước mạch.
+          </p>
+          <div class="ic-tags">
+            <span class="ic-tag">Multiplexer</span>
+            <span class="ic-tag">MUX Cascading</span>
+            <span class="ic-tag">Size Reduction</span>
+            <span class="ic-tag">Logic Synthesis</span>
+          </div>
+        </div>
+        <div class="module-foot">
+          <span class="module-meta">MUX • Ghép tầng • Kích thước mạch</span>
+          <a class="launch-btn" href="khequa%20nha.html">
+            <span>Mở mô phỏng</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+      </article>
     </section>
 
     <div id="empty-state" class="empty-state">
@@ -700,7 +767,7 @@
 
   <footer class="hub-footer">
     <span>HTS DIGITAL SYSTEMS WORKBENCH • 100% CLIENT-SIDE SIMULATION</span>
-    <span>8 ACTIVE MODULES • THREE.JS + SVG</span>
+    <span>10 ACTIVE MODULES • THREE.JS + SVG</span>
   </footer>
 
   <script>
