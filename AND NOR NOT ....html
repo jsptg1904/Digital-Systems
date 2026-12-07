@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Systems — 2D Circuit Diagrams: Diode Logic and Gate Control</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & TYPOGRAPHY
+       ========================================================================== */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-card: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+
+      /* Semantic Pin & Symbol Colors */
+      --color-input: #1d4ed8;      /* Blue: Data Inputs */
+      --color-control: #d97706;    /* Orange: Control Signals */
+      --color-output: #15803d;     /* Green: Outputs */
+      --color-gate: #1f2937;       /* Dark Gray: Gate & Component Outlines */
+
+      /* Dynamic Logic-Level Wire Colors */
+      --wire-high: #dc2626;        /* Red: Logic 1 (HIGH) */
+      --wire-low: #6b7280;         /* Gray: Logic 0 (LOW) */
+
+      /* Pedagogical Callout Colors */
+      --idea-bg: #eff6ff;
+      --idea-border: #2563eb;
+      --idea-title: #1e40af;
+      --trap-bg: #fffbeb;
+      --trap-border: #d97706;
+      --trap-title: #92400e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 16px 48px;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    /* ==========================================================================
+       2. HEADER & STICKY TABLE OF CONTENTS
+       ========================================================================== */
+    header.page-header {
+      padding: 24px 0 16px;
+      border-bottom: 2px solid #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .course-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-input);
+      margin-bottom: 4px;
+    }
+
+    header.page-header h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .page-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .btn-print {
+      appearance: none;
+      background-color: #0f172a;
+      color: #ffffff;
+      border: 1px solid #0f172a;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .btn-print:hover {
+      background-color: #334155;
+    }
+
+    nav.toc-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(248, 250, 252, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border-card);
+      padding: 10px 0;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .toc-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toc-part-badge {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #334155;
+      background: #e2e8f0;
+      padding: 3px 8px;
+      border-radius: 4px;
+      min-width: 66px;
+      text-align: center;
+    }
+
+    nav.toc-nav a {
+      text-decoration: none;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 999px;
+      padding: 3px 11px;
+      transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+    }
+
+    nav.toc-nav a:hover {
+      border-color: var(--color-input);
+      color: var(--color-input);
+      background: #eff6ff;
+    }
+
+    /* ==========================================================================
+       3. LEGEND BAR & PART HEADINGS
+       ========================================================================== */
+    .legend-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 11px 16px;
+      margin-bottom: 22px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      font-size: 0.83rem;
+    }
+
+    .legend-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .legend-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .dot-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .line-swatch {
+      width: 22px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .bubble-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--color-gate);
+      background: #ffffff;
+      display: inline-block;
+    }
+
+    .part-banner {
+      margin: 26px 0 14px;
+      padding: 8px 14px;
+      background: #e2e8f0;
+      border-left: 5px solid #0f172a;
+      border-radius: 4px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.01em;
+    }
+
+    /* ==========================================================================
+       4. SECTION CARDS & WORKSPACE LAYOUT
+       ========================================================================== */
+    section.circuit-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 20px 22px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      scroll-margin-top: 84px;
+    }
+
+    .section-head {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.18rem;
+      font-weight: 750;
+      color: var(--text-main);
+    }
+
+    .section-desc {
+      margin: 4px 0 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    /* Sub-pattern block (supports single or dual forms in B2, B3, B4) */
+    .subpattern-block + .subpattern-block {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .subpattern-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #334155;
+      margin-bottom: 8px;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.38fr 0.82fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .schematic-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    svg.circuit-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+      background-size: 10px 10px;
+      border-radius: 4px;
+    }
+
+    /* SVG Drawing Styles */
+    .sym-outline {
+      fill: #ffffff;
+      stroke: var(--color-gate);
+      stroke-width: 2.2;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+
+    .sym-diode-fill {
+      fill: #f8fafc;
+      stroke: var(--color-gate);
+      stroke-width: 2.2;
+      stroke-linejoin: round;
+    }
+
+    .sym-bubble {
+      fill: #ffffff;
+      stroke: var(--color-gate);
+      stroke-width: 2;
+    }
+
+    .wire {
+      fill: none;
+      stroke-width: 2.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.12s ease;
+    }
+
+    .wire-1 {
+      stroke: var(--wire-high);
+    }
+
+    .wire-0 {
+      stroke: var(--wire-low);
+    }
+
+    .junc-1 {
+      fill: var(--wire-high);
+    }
+
+    .junc-0 {
+      fill: var(--wire-low);
+    }
+
+    .txt-in {
+      font-size: 13px;
+      font-weight: 700;
+      fill: var(--color-input);
+    }
+
+    .txt-ctrl {
+      font-size: 13px;
+      font-weight: 700;
+      fill: var(--color-control);
+    }
+
+    .txt-out {
+      font-size: 13px;
+      font-weight: 700;
+      fill: var(--color-output);
+    }
+
+    .txt-rail {
+      font-size: 12px;
+      font-weight: 700;
+      fill: var(--color-gate);
+    }
+
+    .txt-bit {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .txt-anno {
+      font-size: 11px;
+      font-weight: 600;
+      fill: #475569;
+    }
+
+    /* Interactive Controls */
+    .toggle-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .toggle-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 3px 6px;
+    }
+
+    .toggle-lbl {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0 4px;
+    }
+
+    .toggle-lbl.role-data {
+      color: var(--color-input);
+    }
+
+    .toggle-lbl.role-ctrl {
+      color: var(--color-control);
+    }
+
+    .btn-bit {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+
+    .btn-bit:hover {
+      border-color: #94a3b8;
+    }
+
+    .btn-bit.is-0 {
+      background: #475569;
+      color: #ffffff;
+      border-color: #475569;
+    }
+
+    .btn-bit.is-1 {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+    }
+
+    /* Boolean Equation Box */
+    .equation-panel {
+      background: var(--bg-subtle);
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 9px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .eq-text {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .eq-status {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.84rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+    }
+
+    .eq-status.val-1 {
+      color: #dc2626;
+      background: #fef2f2;
+      border-color: #fca5a5;
+    }
+
+    .eq-status.val-0 {
+      color: #334155;
+    }
+
+    /* Truth Table */
+    .table-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .table-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .table-ideal-note {
+      font-size: 0.78rem;
+      font-style: italic;
+      color: var(--text-muted);
+    }
+
+    table.truth-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.84rem;
+      background: #ffffff;
+    }
+
+    table.truth-table th,
+    table.truth-table td {
+      border: 1px solid #cbd5e1;
+      padding: 4px 8px;
+      text-align: center;
+    }
+
+    table.truth-table.dense-table th,
+    table.truth-table.dense-table td {
+      padding: 2px 5px;
+      font-size: 0.76rem;
+    }
+
+    table.truth-table th {
+      background: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+    }
+
+    th.hdr-data {
+      color: var(--color-input);
+    }
+
+    th.hdr-ctrl {
+      color: var(--color-control);
+    }
+
+    th.hdr-out {
+      color: var(--color-output);
+    }
+
+    table.truth-table tr.row-highlight {
+      background-color: #fef2f2;
+      font-weight: 700;
+      outline: 2px solid #dc2626;
+      outline-offset: -2px;
+    }
+
+    table.truth-table tr.row-highlight td.cell-y {
+      color: #dc2626;
+    }
+
+    /* ==========================================================================
+       5. TEACHING NOTES & LIMITATION CALLOUTS
+       ========================================================================== */
+    .notes-grid {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 700px) {
+      .notes-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .callout {
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+
+    .callout-idea {
+      background: var(--idea-bg);
+      border-left: 4px solid var(--idea-border);
+    }
+
+    .callout-idea strong {
+      display: block;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--idea-title);
+      margin-bottom: 2px;
+    }
+
+    .callout-trap {
+      background: var(--trap-bg);
+      border-left: 4px solid var(--trap-border);
+    }
+
+    .callout-trap strong {
+      display: block;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--trap-title);
+      margin-bottom: 2px;
+    }
+
+    .limitation-banner {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid #94a3b8;
+      border-left: 4px solid #dc2626;
+      border-radius: 6px;
+      padding: 11px 14px;
+      font-size: 0.88rem;
+    }
+
+    .limitation-banner strong {
+      display: block;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #b91c1c;
+      margin-bottom: 4px;
+    }
+
+    /* ==========================================================================
+       6. PRINT STYLESHEET
+       ========================================================================== */
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+
+      nav.toc-nav,
+      .btn-print,
+      .toggle-toolbar {
+        display: none !important;
+      }
+
+      section.circuit-card {
+        box-shadow: none;
+        border: 1px solid #94a3b8;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 14px;
+        padding: 14px 16px;
+      }
+
+      .subpattern-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      svg.circuit-svg {
+        background-image: none;
+      }
+
+      .legend-bar {
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Page Header -->
+    <header class="page-header">
+      <div>
+        <div class="course-tag">Ho Chi Minh City University of Technology (HCMUT) — Digital Systems</div>
+        <h1>Digital Systems — 2D Circuit Diagrams: Diode Logic and Gate Control</h1>
+        <p class="page-subtitle">Interactive IEEE/ANSI schematics, diode-resistor implementations, truth tables, and Boolean equations.</p>
+      </div>
+      <button type="button" class="btn-print" onclick="window.print()">Print Handout</button>
+    </header>
+
+    <!-- Sticky Table of Contents -->
+    <nav class="toc-nav" aria-label="Section Navigation">
+      <div class="toc-row">
+        <span class="toc-part-badge">Part A</span>
+        <a href="#sec-a1">A1. Diode AND Gate</a>
+        <a href="#sec-a2">A2. Diode OR Gate</a>
+        <a href="#sec-a3">A3. Diode Logic Limitations</a>
+      </div>
+      <div class="toc-row">
+        <span class="toc-part-badge">Part B</span>
+        <a href="#sec-b1">B1. AND (Enable)</a>
+        <a href="#sec-b2">B2. OR (Merge / Disable)</a>
+        <a href="#sec-b3">B3. NAND (Enable / Merge)</a>
+        <a href="#sec-b4">B4. NOR (Disable / Merge)</a>
+        <a href="#sec-b5">B5. XOR (Selectable Inv)</a>
+        <a href="#sec-b6">B6. XNOR (Reverse Polarity)</a>
+      </div>
+    </nav>
+
+    <!-- Color & Symbol Legend -->
+    <div class="legend-bar" role="region" aria-label="Schematic Legend">
+      <div class="legend-group">
+        <span class="legend-title">Pin Colors:</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--color-input);"></span>Data Input</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--color-control);"></span>Control Signal</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: var(--color-output);"></span>Output</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--color-gate);"></span>Gate / Component</span>
+      </div>
+      <div class="legend-group">
+        <span class="legend-title">Wire State &amp; Symbols:</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--wire-high);"></span>Logic 1 (HIGH)</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--wire-low);"></span>Logic 0 (LOW)</span>
+        <span class="legend-item"><span class="dot-swatch" style="background: #1f2937; width: 7px; height: 7px;"></span>Junction Dot</span>
+        <span class="legend-item"><span class="bubble-swatch"></span>Inversion Bubble</span>
+      </div>
+    </div>
+
+    <!-- Root Container for Part A & Part B -->
+    <main id="app-root"></main>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      // ========================================================================
+      // 1. CURRICULUM DATA MODEL (PART A: DIODE LOGIC, PART B: GATE CONTROL)
+      // ========================================================================
+      const SECTIONS = [
+        // ----------------------------------------------------------------------
+        // PART A — DIODE LOGIC
+        // ----------------------------------------------------------------------
+        {
+          part: "Part A — Diode Logic (Positive Logic, Active-High)",
+          id: "sec-a1",
+          title: "A1. Diode AND Gate (Positive Logic, Active-High)",
+          description: "Three diodes connect inputs A, B, and C to output node Y, while a pull-up resistor connects Y to VCC. Output Y is LOW (0) if any input is LOW, and HIGH (1) only when all inputs are HIGH.",
+          patterns: [
+            {
+              subTitle: "Pull-Up Diode AND Network (Y = A · B · C)",
+              kind: "DIODE_AND",
+              inputs: [
+                { name: "A", role: "data" },
+                { name: "B", role: "data" },
+                { name: "C", role: "data" }
+              ],
+              state: { A: 1, B: 1, C: 1 },
+              equation: "Y = A · B · C",
+              idealNote: "Assuming ideal diodes, positive logic (VCC = Logic 1, GND = Logic 0).",
+              evalFn: (s) => (s.A & s.B & s.C ? 1 : 0),
+              liveSummary: (s, y) => {
+                const vOut = y === 1 ? "5.0 V (HIGH)" : "0.7 V (LOW)";
+                return `Y = ${y} [${vOut}]`;
+              }
+            }
+          ],
+          keyIdea: "The pull-up resistor holds node Y HIGH by default, while any LOW input forward-biases its diode and clamps output node Y to LOW.",
+          examTrap: "Diode AND gates cannot invert a signal, and with real silicon diodes a LOW output sits at ~0.7 V (one diode drop above 0 V) rather than 0.0 V."
+        },
+        {
+          id: "sec-a2",
+          title: "A2. Diode OR Gate (Positive Logic, Active-High)",
+          description: "Three diodes have their anodes connected to inputs A, B, and C and their cathodes tied to output node Y, with a pull-down resistor from Y to GND. Output Y is HIGH (1) whenever any input is HIGH.",
+          patterns: [
+            {
+              subTitle: "Pull-Down Diode OR Network (Y = A + B + C)",
+              kind: "DIODE_OR",
+              inputs: [
+                { name: "A", role: "data" },
+                { name: "B", role: "data" },
+                { name: "C", role: "data" }
+              ],
+              state: { A: 0, B: 1, C: 0 },
+              equation: "Y = A + B + C",
+              idealNote: "Assuming ideal diodes, positive logic (VCC = Logic 1, GND = Logic 0).",
+              evalFn: (s) => (s.A | s.B | s.C ? 1 : 0),
+              liveSummary: (s, y) => {
+                const vOut = y === 1 ? "4.3 V (HIGH)" : "0.0 V (LOW)";
+                return `Y = ${y} [${vOut}]`;
+              }
+            }
+          ],
+          keyIdea: "Any HIGH input forward-biases its diode to drive node Y HIGH, while the pull-down resistor returns Y to 0 V when all inputs are LOW.",
+          examTrap: "Diode OR gates cannot invert and suffer a ~0.7 V drop across a forward-biased silicon diode, reducing a 5.0 V HIGH input to ~4.3 V at output Y."
+        },
+        {
+          id: "sec-a3",
+          title: "A3. Diode Logic Limitations (No Inversion & 0.7 V Level Degradation)",
+          description: "Cascading two silicon diode stages (Stage 1 OR followed by Stage 2 OR) demonstrates cumulative 0.7 V forward voltage drops (5.0 V → 4.3 V → 3.6 V) and proves that passive diode networks cannot perform logical inversion.",
+          patterns: [
+            {
+              subTitle: "2-Stage Cascaded Silicon Diode OR (V_D ≈ 0.7 V per stage)",
+              kind: "DIODE_LIMIT",
+              inputs: [
+                { name: "A", role: "data" },
+                { name: "B", role: "data" },
+                { name: "C", role: "data" }
+              ],
+              state: { A: 1, B: 0, C: 0 },
+              equation: "Y = (A + B) + C",
+              idealNote: "Assuming ideal diodes, positive logic (real silicon drops 0.7 V per diode stage).",
+              evalFn: (s) => (s.A | s.B | s.C ? 1 : 0),
+              liveSummary: (s, y) => {
+                const n1 = (s.A | s.B) ? 1 : 0;
+                const v1 = n1 ? "4.3 V" : "0.0 V";
+                let vy = "0.0 V";
+                if (s.C === 1) vy = "4.3 V";
+                else if (n1 === 1) vy = "3.6 V";
+                return `N1=${v1}, Y=${y} (${vy})`;
+              }
+            }
+          ],
+          limitationBox: {
+            title: "Why Real Digital Designs Use Transistor-Based Gates (NAND, NOR, CMOS)",
+            text: "1) No Inversion: Diodes are passive two-terminal rectifiers without gain, so they can never invert a 0 into a 1 (making diode logic functionally incomplete). 2) Cumulative Level Shift: Each silicon diode drops ~0.7 V; cascading stages shifts HIGH levels downward (5.0 V → 4.3 V → 3.6 V) and LOW levels upward, destroying noise margins. Active transistor gates (CMOS/TTL NAND and NOR) restore rail-to-rail voltage levels at every stage and provide inversion."
+          },
+          keyIdea: "Because diodes lack voltage gain, they cannot invert signals and each cascaded diode stage degrades the logic voltage margin by ~0.7 V.",
+          examTrap: "Never cascade multiple diode-logic stages in a design problem without level-restoring transistor buffers, and never try to build NOT, NAND, or NOR using only diodes and resistors."
+        },
+
+        // ----------------------------------------------------------------------
+        // PART B — LOGIC GATE CONTROL PATTERNS
+        // ----------------------------------------------------------------------
+        {
+          part: "Part B — Logic Gate Control Patterns (IEEE/ANSI Standard Symbols)",
+          id: "sec-b1",
+          title: "B1. AND Gate — Enable",
+          description: "Active-high control EN gates data input X: when EN = 1, X passes unchanged to Y (pass-through); when EN = 0, Y is forced LOW (0).",
+          patterns: [
+            {
+              subTitle: "Enable Form: Y = X · EN",
+              kind: "GATE_2",
+              gate: "AND",
+              inputs: [
+                { name: "X", role: "data" },
+                { name: "EN", role: "control" }
+              ],
+              state: { X: 1, EN: 1 },
+              equation: "Y = X · EN",
+              branchNote: (s) => (s.EN === 1 ? "EN=1 → Pass X" : "EN=0 → Forced LOW"),
+              evalFn: (s) => (s.X & s.EN ? 1 : 0),
+              liveSummary: (s, y) => `X=${s.X}, EN=${s.EN} ⇒ Y = ${y}`
+            }
+          ],
+          keyIdea: "Setting EN = 1 makes an AND gate act as a non-inverting pass-through buffer (Y = X), while EN = 0 forces Y = 0.",
+          examTrap: "An AND gate can only gate (enable/disable) a signal; it does not merge signals like an OR gate, and its disabled resting output is always forced LOW (0)."
+        },
+        {
+          id: "sec-b2",
+          title: "B2. OR Gate — Merge / Disable",
+          description: "An OR gate merges multiple active-high sources onto one line (Y = A + B + C + D), or uses an active-high disable line (Y = X + DIS) where DIS = 0 passes X and DIS = 1 forces Y HIGH (1).",
+          patterns: [
+            {
+              subTitle: "Merge Form (Active-High Sources): Y = A + B + C + D",
+              kind: "GATE_OR4",
+              gate: "OR4",
+              inputs: [
+                { name: "A", role: "data" },
+                { name: "B", role: "data" },
+                { name: "C", role: "data" },
+                { name: "D", role: "data" }
+              ],
+              state: { A: 0, B: 1, C: 0, D: 0 },
+              equation: "Y = A + B + C + D",
+              branchNote: (s, y) => (y === 1 ? "Source HIGH → Y=1" : "All LOW → Y=0"),
+              evalFn: (s) => (s.A | s.B | s.C | s.D ? 1 : 0),
+              liveSummary: (s, y) => `ABCD=${s.A}${s.B}${s.C}${s.D} ⇒ Y = ${y}`
+            },
+            {
+              subTitle: "Disable Form (Active-High DIS): Y = X + DIS",
+              kind: "GATE_2",
+              gate: "OR",
+              inputs: [
+                { name: "X", role: "data" },
+                { name: "DIS", role: "control" }
+              ],
+              state: { X: 0, DIS: 0 },
+              equation: "Y = X + DIS",
+              branchNote: (s) => (s.DIS === 0 ? "DIS=0 → Pass X" : "DIS=1 → Forced HIGH"),
+              evalFn: (s) => (s.X | s.DIS ? 1 : 0),
+              liveSummary: (s, y) => `X=${s.X}, DIS=${s.DIS} ⇒ Y = ${y}`
+            }
+          ],
+          keyIdea: "OR merges active-high signals when all inputs are data lines, or passes X when DIS = 0 and forces Y HIGH (1) when DIS = 1.",
+          examTrap: "In the OR disable form Y = X + DIS, asserting DIS = 1 forces the output HIGH (1), NOT LOW (0) — and unused merge inputs must be tied to 0."
+        },
+        {
+          id: "sec-b3",
+          title: "B3. NAND Gate — Enable with Inversion & Active-Low Merge",
+          description: "With control EN, EN = 1 passes the inverted signal (Y = X') and EN = 0 forces Y HIGH (1). By De Morgan's theorem, NAND also merges two active-low signals: NAND(a', b') = a + b.",
+          patterns: [
+            {
+              subTitle: "Enable with Inversion Form: Y = (X · EN)'",
+              kind: "GATE_2",
+              gate: "NAND",
+              inputs: [
+                { name: "X", role: "data" },
+                { name: "EN", role: "control" }
+              ],
+              state: { X: 1, EN: 1 },
+              equation: "Y = (X · EN)'",
+              branchNote: (s) => (s.EN === 1 ? "EN=1 → Y = X'" : "EN=0 → Forced HIGH"),
+              evalFn: (s) => ((s.X & s.EN) ? 0 : 1),
+              liveSummary: (s, y) => `X=${s.X}, EN=${s.EN} ⇒ Y = ${y}`
+            },
+            {
+              subTitle: "Active-Low Merge Form (De Morgan): Y = (a' · b')' = a + b",
+              kind: "GATE_2",
+              gate: "NAND_AL",
+              inputs: [
+                { name: "a'", role: "data" },
+                { name: "b'", role: "data" }
+              ],
+              state: { "a'": 1, "b'": 0 },
+              equation: "Y = (a' · b')' = a + b",
+              branchNote: (s, y) => (y === 1 ? "Active-LOW asserted → Y=1" : "Both HIGH (idle) → Y=0"),
+              evalFn: (s) => ((s["a'"] & s["b'"]) ? 0 : 1),
+              liveSummary: (s, y) => `a'=${s["a'"]}, b'=${s["b'"]} ⇒ Y = ${y}`
+            }
+          ],
+          keyIdea: "A NAND gate inverts X when enabled (EN = 1), rests at forced HIGH (1) when disabled (EN = 0), and acts as an active-low OR merge gate.",
+          examTrap: "Do not confuse NAND and NOR control behavior: disabling a NAND gate (EN = 0) forces Y = 1 (forced HIGH), whereas disabling a NOR gate (DIS = 1) forces Y = 0 (forced LOW)."
+        },
+        {
+          id: "sec-b4",
+          title: "B4. NOR Gate — Disable with Active-High Control & Active-High Merge",
+          description: "With active-high disable DIS, DIS = 0 passes the inverted signal (Y = X') and DIS = 1 forces Y LOW (0). For two active-high inputs, NOR(a, b) = (a + b)' produces an active-low merged output.",
+          patterns: [
+            {
+              subTitle: "Disable with Inversion Form: Y = (X + DIS)'",
+              kind: "GATE_2",
+              gate: "NOR",
+              inputs: [
+                { name: "X", role: "data" },
+                { name: "DIS", role: "control" }
+              ],
+              state: { X: 0, DIS: 0 },
+              equation: "Y = (X + DIS)'",
+              branchNote: (s) => (s.DIS === 0 ? "DIS=0 → Y = X'" : "DIS=1 → Forced LOW"),
+              evalFn: (s) => ((s.X | s.DIS) ? 0 : 1),
+              liveSummary: (s, y) => `X=${s.X}, DIS=${s.DIS} ⇒ Y = ${y}`
+            },
+            {
+              subTitle: "Active-High Merge Form: Y = (a + b)'",
+              kind: "GATE_2",
+              gate: "NOR",
+              inputs: [
+                { name: "a", role: "data" },
+                { name: "b", role: "data" }
+              ],
+              state: { a: 0, b: 1 },
+              equation: "Y = (a + b)'",
+              branchNote: (s, y) => (y === 0 ? "Source HIGH → Y=0" : "All LOW → Y=1"),
+              evalFn: (s) => ((s.a | s.b) ? 0 : 1),
+              liveSummary: (s, y) => `a=${s.a}, b=${s.b} ⇒ Y = ${y}`
+            }
+          ],
+          keyIdea: "A NOR gate acts as an inverter when DIS = 0, forces Y LOW (0) when DIS = 1, and merges active-high lines into an active-low output.",
+          examTrap: "In NOR control logic, the control input is active-high DIS (DIS = 1 disables and forces Y = 0), unlike NAND where EN = 0 disables and forces Y = 1."
+        },
+        {
+          id: "sec-b5",
+          title: "B5. XOR Gate — Selectable Inversion (Pass-Through, Cannot Be Disabled)",
+          description: "Control input C selects signal polarity without ever blocking the signal: C = 0 passes X unchanged (Y = X), while C = 1 inverts X (Y = X').",
+          patterns: [
+            {
+              subTitle: "Controlled Buffer / Inverter: Y = X ⊕ C",
+              kind: "GATE_2",
+              gate: "XOR",
+              inputs: [
+                { name: "X", role: "data" },
+                { name: "C", role: "control" }
+              ],
+              state: { X: 1, C: 1 },
+              equation: "Y = X ⊕ C",
+              branchNote: (s) => (s.C === 0 ? "C=0 → Pass-through (Y=X)" : "C=1 → Inversion (Y=X')"),
+              evalFn: (s) => (s.X ^ s.C ? 1 : 0),
+              liveSummary: (s, y) => `X=${s.X}, C=${s.C} ⇒ Y = ${y}`
+            }
+          ],
+          keyIdea: "XOR provides programmable inversion (C = 0 passes X, C = 1 outputs X') while always keeping the output sensitive to X.",
+          examTrap: "XOR and XNOR gates can NEVER force a constant output (0 or 1), so they cannot disable a line; they only pass or invert."
+        },
+        {
+          id: "sec-b6",
+          title: "B6. XNOR Gate — Selectable Inversion with Reverse Polarity",
+          description: "Control input C selects polarity with opposite control sense to XOR: C = 1 passes X unchanged (Y = X), while C = 0 inverts X (Y = X').",
+          patterns: [
+            {
+              subTitle: "Reverse-Polarity Controlled Buffer / Inverter: Y = X ⊙ C = (X ⊕ C)'",
+              kind: "GATE_2",
+              gate: "XNOR",
+              inputs: [
+                { name: "X", role: "data" },
+                { name: "C", role: "control" }
+              ],
+              state: { X: 1, C: 1 },
+              equation: "Y = X ⊙ C = (X ⊕ C)'",
+              branchNote: (s) => (s.C === 1 ? "C=1 → Pass-through (Y=X)" : "C=0 → Inversion (Y=X')"),
+              evalFn: (s) => (s.X === s.C ? 1 : 0),
+              liveSummary: (s, y) => `X=${s.X}, C=${s.C} ⇒ Y = ${y}`
+            }
+          ],
+          keyIdea: "XNOR passes X uninverted when C = 1 and inverts X when C = 0, functioning both as a reverse-polarity inverter and a 1-bit equality comparator.",
+          examTrap: "Like XOR, an XNOR gate can NEVER clamp Y to a constant 0 or 1 to disable a signal, and its pass-through control level is C = 1 (not C = 0)."
+        }
+      ];
+
+      // ========================================================================
+      // 2. INLINE SVG PRIMITIVE HELPERS (STRICT 10px GRID)
+      // ========================================================================
+      function svgEl(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function addText(parent, x, y, str, cls, anchor = "start") {
+        const t = svgEl("text", { x, y, class: cls, "text-anchor": anchor }, parent);
+        t.textContent = str;
+        return t;
+      }
+
+      function drawWire(parent, points, logicBit) {
+        return svgEl("polyline", {
+          points: points.map((p) => `${p[0]},${p[1]}`).join(" "),
+          class: `wire ${logicBit === 1 ? "wire-1" : "wire-0"}`
+        }, parent);
+      }
+
+      function drawJunction(parent, x, y, logicBit) {
+        return svgEl("circle", {
+          cx: x,
+          cy: y,
+          r: 3,
+          class: logicBit === 1 ? "junc-1" : "junc-0"
+        }, parent);
+      }
+
+      function drawBubble(parent, cx, cy) {
+        return svgEl("circle", { cx, cy, r: 4, class: "sym-bubble" }, parent);
+      }
+
+      // Vertical zigzag resistor centered at x, from yTop to yBottom (40px span)
+      function drawResistorV(parent, x, yTop) {
+        const d = [
+          `M ${x},${yTop}`,
+          `L ${x},${yTop + 6}`,
+          `L ${x - 6},${yTop + 9}`,
+          `L ${x + 6},${yTop + 15}`,
+          `L ${x - 6},${yTop + 21}`,
+          `L ${x + 6},${yTop + 27}`,
+          `L ${x - 6},${yTop + 33}`,
+          `L ${x},${yTop + 36}`,
+          `L ${x},${yTop + 40}`
+        ].join(" ");
+        return svgEl("path", { d, class: "sym-outline" }, parent);
+      }
+
+      // Horizontal diode symbol: dir = "right" (anode x1 -> cathode x2) or "left" (anode x2 -> cathode x1)
+      function drawDiodeH(parent, x1, x2, y, dir = "right") {
+        if (dir === "right") {
+          svgEl("polygon", {
+            points: `${x1},${y - 8} ${x2},${y} ${x1},${y + 8}`,
+            class: "sym-diode-fill"
+          }, parent);
+          svgEl("line", { x1: x2, y1: y - 8, x2: x2, y2: y + 8, class: "sym-outline" }, parent);
+        } else {
+          svgEl("polygon", {
+            points: `${x2},${y - 8} ${x1},${y} ${x2},${y + 8}`,
+            class: "sym-diode-fill"
+          }, parent);
+          svgEl("line", { x1: x1, y1: y - 8, x2: x1, y2: y + 8, class: "sym-outline" }, parent);
+        }
+      }
+
+      // GND symbol centered at (x, y)
+      function drawGround(parent, x, y) {
+        svgEl("line", { x1: x - 12, y1: y, x2: x + 12, y2: y, class: "sym-outline" }, parent);
+        svgEl("line", { x1: x - 8, y1: y + 4, x2: x + 8, y2: y + 4, class: "sym-outline" }, parent);
+        svgEl("line", { x1: x - 4, y1: y + 8, x2: x + 4, y2: y + 8, class: "sym-outline" }, parent);
+        addText(parent, x, y + 20, "GND", "txt-rail", "middle");
+      }
+
+      // Standard IEEE/ANSI Logic Gate Symbols (Consistent 80x80 box: x = 190..270, y = 40..120)
+      function drawGateSymbol(parent, gateType) {
+        switch (gateType) {
+          case "AND":
+            svgEl("path", {
+              d: "M 190,40 L 230,40 A 40,40 0 0,1 230,120 L 190,120 Z",
+              class: "sym-outline"
+            }, parent);
+            break;
+
+          case "NAND":
+            svgEl("path", {
+              d: "M 190,40 L 230,40 A 40,40 0 0,1 230,120 L 190,120 Z",
+              class: "sym-outline"
+            }, parent);
+            drawBubble(parent, 274, 80);
+            break;
+
+          case "NAND_AL":
+            // Active-low input bubbles + NAND body (De Morgan OR-merge representation)
+            drawBubble(parent, 186, 60);
+            drawBubble(parent, 186, 100);
+            svgEl("path", {
+              d: "M 190,40 L 230,40 A 40,40 0 0,1 230,120 L 190,120 Z",
+              class: "sym-outline"
+            }, parent);
+            drawBubble(parent, 274, 80);
+            break;
+
+          case "OR":
+            svgEl("path", {
+              d: "M 190,40 Q 220,40 270,80 Q 220,120 190,120 Q 210,80 190,40 Z",
+              class: "sym-outline"
+            }, parent);
+            break;
+
+          case "OR4":
+            svgEl("path", {
+              d: "M 190,30 Q 225,30 270,80 Q 225,130 190,130 Q 215,80 190,30 Z",
+              class: "sym-outline"
+            }, parent);
+            break;
+
+          case "NOR":
+            svgEl("path", {
+              d: "M 190,40 Q 220,40 270,80 Q 220,120 190,120 Q 210,80 190,40 Z",
+              class: "sym-outline"
+            }, parent);
+            drawBubble(parent, 274, 80);
+            break;
+
+          case "XOR":
+            svgEl("path", {
+              d: "M 180,40 Q 200,80 180,120",
+              class: "sym-outline"
+            }, parent);
+            svgEl("path", {
+              d: "M 190,40 Q 220,40 270,80 Q 220,120 190,120 Q 210,80 190,40 Z",
+              class: "sym-outline"
+            }, parent);
+            break;
+
+          case "XNOR":
+            svgEl("path", {
+              d: "M 180,40 Q 200,80 180,120",
+              class: "sym-outline"
+            }, parent);
+            svgEl("path", {
+              d: "M 190,40 Q 220,40 270,80 Q 220,120 190,120 Q 210,80 190,40 Z",
+              class: "sym-outline"
+            }, parent);
+            drawBubble(parent, 274, 80);
+            break;
+        }
+      }
+
+      // ========================================================================
+      // 3. RENDER SVG SCHEMATICS FOR EACH PATTERN KIND
+      // ========================================================================
+      function renderPatternSvg(svg, pat) {
+        svg.innerHTML = "";
+        const yVal = pat.evalFn(pat.state);
+
+        // ----------------------------------------------------------------------
+        // A1: DIODE AND GATE (Pull-up to VCC, cathodes to inputs, anodes to Y)
+        // ----------------------------------------------------------------------
+        if (pat.kind === "DIODE_AND") {
+          const rows = [
+            { name: "A", y: 50 },
+            { name: "B", y: 80 },
+            { name: "C", y: 110 }
+          ];
+
+          // Input wires & diodes pointing from node Y (anode) toward input (cathode)
+          rows.forEach((r) => {
+            const bit = pat.state[r.name];
+            drawWire(svg, [[70, r.y], [130, r.y]], bit);
+            drawWire(svg, [[150, r.y], [210, r.y]], yVal);
+            drawDiodeH(svg, 130, 150, r.y, "left");
+
+            svgEl("circle", { cx: 70, cy: r.y, r: 3.5, fill: "var(--color-input)" }, svg);
+            addText(svg, 56, r.y + 4, r.name, "txt-in", "end");
+            const bTxt = addText(svg, 34, r.y + 4, `(${bit})`, "txt-bit", "end");
+            bTxt.setAttribute("fill", bit === 1 ? "var(--wire-high)" : "var(--wire-low)");
+          });
+
+          // Vertical common anode bus at x = 210 -> output node Y at (270, 80)
+          drawWire(svg, [[210, 50], [210, 110]], yVal);
+          drawJunction(svg, 210, 80, yVal);
+          drawWire(svg, [[210, 80], [370, 80]], yVal);
+
+          // Pull-up resistor from VCC (270, 20) to node Y (270, 80)
+          drawWire(svg, [[270, 20], [270, 30]], 1);
+          drawWire(svg, [[270, 70], [270, 80]], yVal);
+          drawResistorV(svg, 270, 30);
+          drawJunction(svg, 270, 80, yVal);
+
+          svgEl("circle", { cx: 270, cy: 20, r: 3.5, fill: "var(--wire-high)" }, svg);
+          addText(svg, 282, 24, "VCC (+5V)", "txt-rail", "start");
+          addText(svg, 282, 54, "R_PU", "txt-anno", "start");
+          addText(svg, 140, 134, "Anodes at Y, Cathodes at A/B/C", "txt-anno", "middle");
+
+          // Output terminal & label Y
+          svgEl("circle", { cx: 370, cy: 80, r: 3.5, fill: "var(--color-output)" }, svg);
+          addText(svg, 382, 84, `Y = ${yVal}`, "txt-out", "start");
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // A2: DIODE OR GATE (Pull-down to GND, anodes to inputs, cathodes to Y)
+        // ----------------------------------------------------------------------
+        if (pat.kind === "DIODE_OR") {
+          const rows = [
+            { name: "A", y: 50 },
+            { name: "B", y: 80 },
+            { name: "C", y: 110 }
+          ];
+
+          rows.forEach((r) => {
+            const bit = pat.state[r.name];
+            drawWire(svg, [[70, r.y], [130, r.y]], bit);
+            drawWire(svg, [[150, r.y], [210, r.y]], yVal);
+            drawDiodeH(svg, 130, 150, r.y, "right");
+
+            svgEl("circle", { cx: 70, cy: r.y, r: 3.5, fill: "var(--color-input)" }, svg);
+            addText(svg, 56, r.y + 4, r.name, "txt-in", "end");
+            const bTxt = addText(svg, 34, r.y + 4, `(${bit})`, "txt-bit", "end");
+            bTxt.setAttribute("fill", bit === 1 ? "var(--wire-high)" : "var(--wire-low)");
+          });
+
+          // Vertical common cathode bus at x = 210 -> output node Y at (270, 80)
+          drawWire(svg, [[210, 50], [210, 110]], yVal);
+          drawJunction(svg, 210, 80, yVal);
+          drawWire(svg, [[210, 80], [370, 80]], yVal);
+
+          // Pull-down resistor from node Y (270, 80) to GND (270, 138)
+          drawJunction(svg, 270, 80, yVal);
+          drawWire(svg, [[270, 80], [270, 90]], yVal);
+          drawWire(svg, [[270, 130], [270, 138]], 0);
+          drawResistorV(svg, 270, 90);
+          drawGround(svg, 270, 138);
+
+          addText(svg, 284, 114, "R_PD", "txt-anno", "start");
+          addText(svg, 140, 134, "Anodes at A/B/C, Cathodes at Y", "txt-anno", "middle");
+
+          // Output terminal & label Y
+          svgEl("circle", { cx: 370, cy: 80, r: 3.5, fill: "var(--color-output)" }, svg);
+          addText(svg, 382, 84, `Y = ${yVal}`, "txt-out", "start");
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // A3: DIODE LOGIC LIMITATION (Cascaded 2-Stage Diode OR: 0.7 V Drop)
+        // ----------------------------------------------------------------------
+        if (pat.kind === "DIODE_LIMIT") {
+          const n1Bit = (pat.state.A | pat.state.B) ? 1 : 0;
+          const v1Str = n1Bit === 1 ? "4.3V" : "0.0V";
+          let vyStr = "0.0V";
+          if (pat.state.C === 1) vyStr = "4.3V";
+          else if (n1Bit === 1) vyStr = "3.6V";
+
+          // Stage 1: Inputs A (y=40) and B (y=80) -> diodes -> node N1 (x=190, y=60)
+          [
+            { name: "A", y: 40 },
+            { name: "B", y: 80 }
+          ].forEach((r) => {
+            const bit = pat.state[r.name];
+            drawWire(svg, [[60, r.y], [100, r.y]], bit);
+            drawWire(svg, [[120, r.y], [160, r.y]], n1Bit);
+            drawDiodeH(svg, 100, 120, r.y, "right");
+
+            svgEl("circle", { cx: 60, cy: r.y, r: 3.5, fill: "var(--color-input)" }, svg);
+            addText(svg, 48, r.y + 4, r.name, "txt-in", "end");
+            const bTxt = addText(svg, 28, r.y + 4, `(${bit})`, "txt-bit", "end");
+            bTxt.setAttribute("fill", bit === 1 ? "var(--wire-high)" : "var(--wire-low)");
+          });
+
+          drawWire(svg, [[160, 40], [160, 80]], n1Bit);
+          drawJunction(svg, 160, 60, n1Bit);
+          drawWire(svg, [[160, 60], [230, 60]], n1Bit);
+
+          // Stage 1 pull-down at x = 190
+          drawJunction(svg, 190, 60, n1Bit);
+          drawWire(svg, [[190, 60], [190, 75]], n1Bit);
+          drawWire(svg, [[190, 115], [190, 125]], 0);
+          drawResistorV(svg, 190, 75);
+          drawGround(svg, 190, 125);
+          addText(svg, 190, 26, `N1: ${v1Str}`, "txt-anno", "middle");
+
+          // Stage 2: N1 (y=60) and Input C (y=110) -> diodes -> node Y (x=320, y=80)
+          drawDiodeH(svg, 230, 250, 60, "right");
+          drawWire(svg, [[250, 60], [290, 60], [290, 110]], yVal);
+
+          const cBit = pat.state.C;
+          drawWire(svg, [[60, 110], [230, 110]], cBit);
+          drawDiodeH(svg, 230, 250, 110, "right");
+          drawWire(svg, [[250, 110], [290, 110]], yVal);
+
+          svgEl("circle", { cx: 60, cy: 110, r: 3.5, fill: "var(--color-input)" }, svg);
+          addText(svg, 48, 114, "C", "txt-in", "end");
+          const cTxt = addText(svg, 28, 114, `(${cBit})`, "txt-bit", "end");
+          cTxt.setAttribute("fill", cBit === 1 ? "var(--wire-high)" : "var(--wire-low)");
+
+          // Stage 2 output node Y at (320, 80) + pull-down at x = 320
+          drawJunction(svg, 290, 80, yVal);
+          drawWire(svg, [[290, 80], [370, 80]], yVal);
+          drawJunction(svg, 320, 80, yVal);
+          drawWire(svg, [[320, 80], [320, 90]], yVal);
+          drawWire(svg, [[320, 130], [320, 138]], 0);
+          drawResistorV(svg, 320, 90);
+          drawGround(svg, 320, 138);
+
+          addText(svg, 320, 26, "-0.7 V / stage", "txt-anno", "middle");
+          svgEl("circle", { cx: 370, cy: 80, r: 3.5, fill: "var(--color-output)" }, svg);
+          addText(svg, 382, 84, `Y=${yVal} (${vyStr})`, "txt-out", "start");
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // B2 MERGE FORM: 4-INPUT OR GATE (Y = A + B + C + D)
+        // ----------------------------------------------------------------------
+        if (pat.kind === "GATE_OR4") {
+          const rows = [
+            { name: "A", y: 40, endX: 195 },
+            { name: "B", y: 60, endX: 201 },
+            { name: "C", y: 100, endX: 201 },
+            { name: "D", y: 120, endX: 195 }
+          ];
+
+          rows.forEach((r) => {
+            const bit = pat.state[r.name];
+            drawWire(svg, [[70, r.y], [r.endX, r.y]], bit);
+            svgEl("circle", { cx: 70, cy: r.y, r: 3.5, fill: "var(--color-input)" }, svg);
+            addText(svg, 56, r.y + 4, r.name, "txt-in", "end");
+            const bTxt = addText(svg, 34, r.y + 4, `(${bit})`, "txt-bit", "end");
+            bTxt.setAttribute("fill", bit === 1 ? "var(--wire-high)" : "var(--wire-low)");
+          });
+
+          // Output wire with orthogonal branch tap + junction dot
+          drawWire(svg, [[270, 80], [380, 80]], yVal);
+          drawJunction(svg, 320, 80, yVal);
+          drawWire(svg, [[320, 80], [320, 120], [340, 120]], yVal);
+          addText(svg, 346, 124, pat.branchNote(pat.state, yVal), "txt-anno", "start");
+
+          svgEl("circle", { cx: 380, cy: 80, r: 3.5, fill: "var(--color-output)" }, svg);
+          addText(svg, 392, 84, `Y = ${yVal}`, "txt-out", "start");
+
+          drawGateSymbol(svg, "OR4");
+          return;
+        }
+
+        // ----------------------------------------------------------------------
+        // STANDARD 2-INPUT GATE CONTROL PATTERNS (B1, B2-Disable, B3, B4, B5, B6)
+        // ----------------------------------------------------------------------
+        const in0 = pat.inputs[0];
+        const in1 = pat.inputs[1];
+        const bit0 = pat.state[in0.name];
+        const bit1 = pat.state[in1.name];
+
+        const curvedLeft = ["OR", "NOR", "XOR", "XNOR"].includes(pat.gate);
+        const hasInputBubbles = pat.gate === "NAND_AL";
+        const gateLeftX = hasInputBubbles ? 182 : (curvedLeft ? 198 : 190);
+
+        const hasOutBubble = ["NAND", "NAND_AL", "NOR", "XNOR"].includes(pat.gate);
+        const gateRightX = hasOutBubble ? 278 : 270;
+
+        // Top input wire (y = 60)
+        drawWire(svg, [[70, 60], [gateLeftX, 60]], bit0);
+        svgEl("circle", {
+          cx: 70,
+          cy: 60,
+          r: 3.5,
+          fill: in0.role === "control" ? "var(--color-control)" : "var(--color-input)"
+        }, svg);
+        addText(svg, 56, 64, in0.name, in0.role === "control" ? "txt-ctrl" : "txt-in", "end");
+        const b0 = addText(svg, 34, 64, `(${bit0})`, "txt-bit", "end");
+        b0.setAttribute("fill", bit0 === 1 ? "var(--wire-high)" : "var(--wire-low)");
+
+        // Bottom input wire (y = 100) with orthogonal monitor branch at x = 130
+        drawWire(svg, [[70, 100], [gateLeftX, 100]], bit1);
+        drawJunction(svg, 130, 100, bit1);
+        drawWire(svg, [[130, 100], [130, 130], [150, 130]], bit1);
+        addText(svg, 156, 134, pat.branchNote(pat.state, yVal), "txt-anno", "start");
+
+        svgEl("circle", {
+          cx: 70,
+          cy: 100,
+          r: 3.5,
+          fill: in1.role === "control" ? "var(--color-control)" : "var(--color-input)"
+        }, svg);
+        addText(svg, 56, 104, in1.name, in1.role === "control" ? "txt-ctrl" : "txt-in", "end");
+        const b1 = addText(svg, 34, 104, `(${bit1})`, "txt-bit", "end");
+        b1.setAttribute("fill", bit1 === 1 ? "var(--wire-high)" : "var(--wire-low)");
+
+        // Output wire (y = 80)
+        drawWire(svg, [[gateRightX, 80], [380, 80]], yVal);
+        svgEl("circle", { cx: 380, cy: 80, r: 3.5, fill: "var(--color-output)" }, svg);
+        addText(svg, 392, 84, `Y = ${yVal}`, "txt-out", "start");
+
+        drawGateSymbol(svg, pat.gate);
+      }
+
+      // ========================================================================
+      // 4. TRUTH TABLE GENERATOR (MSB TO LSB AS WRITTEN IN EQUATION)
+      // ========================================================================
+      function createTruthTable(pat) {
+        const n = pat.inputs.length;
+        const rowCount = 1 << n;
+
+        const container = document.createElement("div");
+        container.className = "table-box";
+
+        const caption = document.createElement("div");
+        caption.className = "table-title";
+        caption.textContent = "Truth Table";
+        container.appendChild(caption);
+
+        if (pat.idealNote) {
+          const note = document.createElement("div");
+          note.className = "table-ideal-note";
+          note.textContent = pat.idealNote;
+          container.appendChild(note);
+        }
+
+        const table = document.createElement("table");
+        table.className = `truth-table${n >= 4 ? " dense-table" : ""}`;
+
+        const thead = document.createElement("thead");
+        const headTr = document.createElement("tr");
+        pat.inputs.forEach((inp) => {
+          const th = document.createElement("th");
+          th.textContent = inp.name;
+          th.className = inp.role === "control" ? "hdr-ctrl" : "hdr-data";
+          headTr.appendChild(th);
+        });
+        const thY = document.createElement("th");
+        thY.textContent = "Y";
+        thY.className = "hdr-out";
+        headTr.appendChild(thY);
+        thead.appendChild(headTr);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        const trList = [];
+
+        for (let i = 0; i < rowCount; i++) {
+          const tr = document.createElement("tr");
+          const rowMap = {};
+          const bits = [];
+
+          pat.inputs.forEach((inp, idx) => {
+            const bit = (i >> (n - 1 - idx)) & 1;
+            rowMap[inp.name] = bit;
+            bits.push(bit);
+
+            const td = document.createElement("td");
+            td.textContent = String(bit);
+            tr.appendChild(td);
+          });
+
+          const outBit = pat.evalFn(rowMap);
+          const tdOut = document.createElement("td");
+          tdOut.textContent = String(outBit);
+          tdOut.className = "cell-y";
+          tr.appendChild(tdOut);
+
+          tr.dataset.combo = bits.join("");
+          tbody.appendChild(tr);
+          trList.push(tr);
+        }
+
+        table.appendChild(tbody);
+        container.appendChild(table);
+        return { container, trList };
+      }
+
+      // ========================================================================
+      // 5. RENDER ALL SECTIONS & INTERACTIVE BINDINGS
+      // ========================================================================
+      const appRoot = document.getElementById("app-root");
+
+      SECTIONS.forEach((sec) => {
+        if (sec.part) {
+          const banner = document.createElement("div");
+          banner.className = "part-banner";
+          banner.textContent = sec.part;
+          appRoot.appendChild(banner);
+        }
+
+        const sectionEl = document.createElement("section");
+        sectionEl.className = "circuit-card";
+        sectionEl.id = sec.id;
+
+        const head = document.createElement("div");
+        head.className = "section-head";
+        head.innerHTML = `
+          <h2>${sec.title}</h2>
+          <p class="section-desc">${sec.description}</p>
+        `;
+        sectionEl.appendChild(head);
+
+        // Render one or more sub-patterns (e.g., Merge + Disable forms)
+        sec.patterns.forEach((pat) => {
+          const block = document.createElement("div");
+          block.className = "subpattern-block";
+
+          const subLbl = document.createElement("div");
+          subLbl.className = "subpattern-label";
+          subLbl.textContent = pat.subTitle;
+          block.appendChild(subLbl);
+
+          const grid = document.createElement("div");
+          grid.className = "workspace-grid";
+
+          // Left: SVG Schematic + Toggle Buttons + Boolean Equation Box
+          const leftBox = document.createElement("div");
+          leftBox.className = "schematic-box";
+
+          const svg = svgEl("svg", {
+            viewBox: "0 0 470 162",
+            class: "circuit-svg",
+            role: "img",
+            "aria-label": `${pat.subTitle} circuit diagram`
+          });
+          leftBox.appendChild(svg);
+
+          const toolbar = document.createElement("div");
+          toolbar.className = "toggle-toolbar";
+          const btnMap = {};
+
+          pat.inputs.forEach((inp) => {
+            const grp = document.createElement("div");
+            grp.className = "toggle-group";
+
+            const lbl = document.createElement("span");
+            lbl.className = `toggle-lbl ${inp.role === "control" ? "role-ctrl" : "role-data"}`;
+            lbl.textContent = `${inp.name}:`;
+            grp.appendChild(lbl);
+
+            const b0 = document.createElement("button");
+            b0.type = "button";
+            b0.className = "btn-bit";
+            b0.textContent = `${inp.name} = 0`;
+
+            const b1 = document.createElement("button");
+            b1.type = "button";
+            b1.className = "btn-bit";
+            b1.textContent = `${inp.name} = 1`;
+
+            b0.addEventListener("click", () => {
+              pat.state[inp.name] = 0;
+              refreshPattern();
+            });
+
+            b1.addEventListener("click", () => {
+              pat.state[inp.name] = 1;
+              refreshPattern();
+            });
+
+            grp.appendChild(b0);
+            grp.appendChild(b1);
+            toolbar.appendChild(grp);
+            btnMap[inp.name] = { b0, b1 };
+          });
+
+          leftBox.appendChild(toolbar);
+
+          const eqPanel = document.createElement("div");
+          eqPanel.className = "equation-panel";
+
+          const eqFormula = document.createElement("span");
+          eqFormula.className = "eq-text";
+          eqFormula.textContent = `Boolean Equation: ${pat.equation}`;
+
+          const eqStatus = document.createElement("span");
+          eqStatus.className = "eq-status";
+
+          eqPanel.appendChild(eqFormula);
+          eqPanel.appendChild(eqStatus);
+          leftBox.appendChild(eqPanel);
+
+          grid.appendChild(leftBox);
+
+          // Right: Truth Table
+          const { container: tableBox, trList } = createTruthTable(pat);
+          grid.appendChild(tableBox);
+
+          block.appendChild(grid);
+          sectionEl.appendChild(block);
+
+          function refreshPattern() {
+            renderPatternSvg(svg, pat);
+
+            pat.inputs.forEach((inp) => {
+              const v = pat.state[inp.name];
+              btnMap[inp.name].b0.classList.toggle("is-0", v === 0);
+              btnMap[inp.name].b1.classList.toggle("is-1", v === 1);
+            });
+
+            const y = pat.evalFn(pat.state);
+            eqStatus.textContent = pat.liveSummary(pat.state, y);
+            eqStatus.classList.toggle("val-1", y === 1);
+            eqStatus.classList.toggle("val-0", y === 0);
+
+            const key = pat.inputs.map((inp) => pat.state[inp.name]).join("");
+            trList.forEach((tr) => {
+              tr.classList.toggle("row-highlight", tr.dataset.combo === key);
+            });
+          }
+
+          refreshPattern();
+        });
+
+        // Optional Limitation Explanation Box (for Section A3)
+        if (sec.limitationBox) {
+          const lim = document.createElement("div");
+          lim.className = "limitation-banner";
+          lim.innerHTML = `
+            <strong>${sec.limitationBox.title}</strong>
+            ${sec.limitationBox.text}
+          `;
+          sectionEl.appendChild(lim);
+        }
+
+        // Teaching Notes: Key Idea + Common Exam Trap
+        const notesGrid = document.createElement("div");
+        notesGrid.className = "notes-grid";
+        notesGrid.innerHTML = `
+          <div class="callout callout-idea">
+            <strong>Key Idea</strong>
+            ${sec.keyIdea}
+          </div>
+          <div class="callout callout-trap">
+            <strong>Common Exam Trap</strong>
+            ${sec.examTrap}
+          </div>
+        `;
+        sectionEl.appendChild(notesGrid);
+
+        appRoot.appendChild(sectionEl);
+      });
+    })();
+  </script>
+</body>
+</html>
