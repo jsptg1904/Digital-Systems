@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Systems — MUX Cascading &amp; Size Reduction (Morris Mano Style)</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE LAYOUT
+       ========================================================================== */
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --border-card: #cbd5e1;
+      --border-strong: #1e293b;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+
+      /* Morris Mano Schematic Color Scheme */
+      --color-data: #1d4ed8;       /* Blue = Data signals */
+      --color-select: #dc2626;     /* Red = Select signals */
+      --color-const: #6b7280;      /* Gray = Constant 0 / GND */
+      --color-output: #15803d;     /* Green = Output Y */
+      --color-active: #059669;     /* Emerald = Active routed path */
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 16px 48px;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      line-height: 1.48;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    /* ==========================================================================
+       2. HEADER, STICKY TOC & TOOLBAR
+       ========================================================================== */
+    header.page-header {
+      padding: 22px 0 14px;
+      border-bottom: 2px solid #cbd5e1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .course-kicker {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--color-data);
+      margin-bottom: 4px;
+    }
+
+    header.page-header h1 {
+      margin: 0;
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .page-subtitle {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-action {
+      appearance: none;
+      border: 1px solid #0f172a;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s;
+    }
+
+    .btn-action:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-action.primary {
+      background: #0f172a;
+      color: #ffffff;
+    }
+
+    .btn-action.primary:hover {
+      background: #334155;
+    }
+
+    nav.toc-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(248, 250, 252, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border-card);
+      padding: 9px 0;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .toc-label {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    nav.toc-bar a {
+      text-decoration: none;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 999px;
+      padding: 3px 12px;
+      transition: all 0.15s;
+    }
+
+    nav.toc-bar a:hover {
+      border-color: var(--color-data);
+      color: var(--color-data);
+      background: #eff6ff;
+    }
+
+    /* ==========================================================================
+       3. SHARED LEGEND & VERIFICATION REPORT CARD
+       ========================================================================== */
+    .legend-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 10px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      font-size: 0.83rem;
+    }
+
+    .legend-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .legend-title {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .line-swatch {
+      width: 22px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .dot-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #0f172a;
+      display: inline-block;
+    }
+
+    /* Runtime Verification Table Card */
+    .verify-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .verify-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .verify-header h2 {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+
+    .badge-pass {
+      display: inline-block;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #166534;
+      background: #dcfce7;
+      border: 1px solid #86efac;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    table.verify-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    table.verify-table th,
+    table.verify-table td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 10px;
+      text-align: left;
+    }
+
+    table.verify-table th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+    }
+
+    table.verify-table td.num {
+      text-align: center;
+      font-family: "Consolas", "Courier New", monospace;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       4. CIRCUIT CARDS & 2x2 POSTER MODE
+       ========================================================================== */
+    main.circuits-container {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    main.circuits-container.poster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    @media (max-width: 920px) {
+      main.circuits-container.poster-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    section.circuit-card {
+      background: var(--bg-card);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      scroll-margin-top: 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-top {
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-top h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .btn-example {
+      appearance: none;
+      border: 1px solid #93c5fd;
+      background: #eff6ff;
+      color: #1e40af;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .btn-example:hover {
+      background: #dbeafe;
+    }
+
+    .card-body {
+      display: grid;
+      grid-template-columns: 1.48fr 0.72fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    main.circuits-container.poster-grid .card-body {
+      grid-template-columns: 1fr;
+    }
+
+    @media (max-width: 820px) {
+      .card-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .schematic-wrap {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    svg.mux-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #ffffff;
+    }
+
+    /* Interactive Controls */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-subtle);
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 3px 6px;
+    }
+
+    .ctrl-name {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 0 3px;
+    }
+
+    .ctrl-name.sel {
+      color: var(--color-select);
+    }
+
+    .ctrl-name.dat {
+      color: var(--color-data);
+    }
+
+    .bit-btn {
+      appearance: none;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .bit-btn.active-sel {
+      background: var(--color-select);
+      color: #ffffff;
+      border-color: var(--color-select);
+    }
+
+    .bit-btn.active-dat {
+      background: var(--color-data);
+      color: #ffffff;
+      border-color: var(--color-data);
+    }
+
+    /* Formula, Note & Worked Example Boxes */
+    .meta-boxes {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .box-formula-note {
+      background: #f8fafc;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.83rem;
+    }
+
+    .box-formula-note .formula-line {
+      font-family: "Consolas", "Courier New", monospace;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .box-formula-note .note-line {
+      color: #334155;
+    }
+
+    .box-example {
+      background: #eff6ff;
+      border: 1px solid #93c5fd;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    .card-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .live-readout {
+      font-family: "Consolas", "Courier New", monospace;
+      color: var(--color-output);
+      background: #f0fdf4;
+      border: 1px solid #86efac;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    /* Truth Table */
+    .tt-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tt-caption {
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    table.tt-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 0.8rem;
+    }
+
+    table.tt-table th,
+    table.tt-table td {
+      border: 1px solid #cbd5e1;
+      padding: 3px 6px;
+      text-align: center;
+    }
+
+    table.tt-table.dense th,
+    table.tt-table.dense td {
+      padding: 2px 4px;
+      font-size: 0.73rem;
+    }
+
+    table.tt-table th {
+      background: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-weight: 700;
+    }
+
+    th.th-sel {
+      color: var(--color-select);
+    }
+
+    th.th-out {
+      color: var(--color-output);
+    }
+
+    table.tt-table tbody tr {
+      cursor: pointer;
+    }
+
+    table.tt-table tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    table.tt-table tbody tr.selected-row {
+      background: #fef2f2;
+      font-weight: 700;
+      outline: 2px solid var(--color-select);
+      outline-offset: -2px;
+    }
+
+    table.tt-table tbody tr.selected-row td.y-col {
+      color: var(--color-select);
+    }
+
+    /* ==========================================================================
+       5. GENERAL RULE BANNER & PRINT MEDIA
+       ========================================================================== */
+    .rule-banner {
+      margin-top: 22px;
+      background: #fef3c7;
+      border: 1.5px solid #d97706;
+      border-radius: 8px;
+      padding: 12px 16px;
+      text-align: center;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+
+      nav.toc-bar,
+      .header-actions,
+      .controls-bar,
+      .btn-example {
+        display: none !important;
+      }
+
+      .container {
+        max-width: 100%;
+      }
+
+      main.circuits-container.poster-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      section.circuit-card {
+        box-shadow: none;
+        break-inside: avoid;
+        page-break-inside: avoid;
+        padding: 12px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="page-header">
+      <div>
+        <div class="course-kicker">Ho Chi Minh City University of Technology (HCMUT) — Digital Systems</div>
+        <h1>MUX Cascading &amp; Size Reduction Patterns (Morris Mano Style)</h1>
+        <p class="page-subtitle">Netlist-verified 2D schematics, exhaustive logic verification, structural lint, and interactive truth tables.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-action" id="btn-layout-toggle">Switch to 2×2 Poster Grid</button>
+        <button type="button" class="btn-action primary" onclick="window.print()">Print Handout</button>
+      </div>
+    </header>
+
+    <!-- Sticky Table of Contents -->
+    <nav class="toc-bar" aria-label="Circuit Navigation">
+      <span class="toc-label">Circuits:</span>
+      <a href="#circuit-C1">(1) 8-to-1 from three 4-to-1</a>
+      <a href="#circuit-C2">(2) 16-to-1 from five 4-to-1</a>
+      <a href="#circuit-C3">(3) 16-to-1 as 4-to-1 — Method 1</a>
+      <a href="#circuit-C4">(4) 16-to-1 as 4-to-1 — Method 2</a>
+    </nav>
+
+    <!-- Shared Color & Junction Legend -->
+    <div class="legend-bar" role="region" aria-label="Color and Symbol Legend">
+      <div class="legend-group">
+        <span class="legend-title">Signal Colors:</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--color-data);"></span>Data signal (blue)</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--color-select);"></span>Select signal (red)</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--color-const);"></span>Constant 0 / GND (gray)</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--color-output);"></span>Output Y (green)</span>
+      </div>
+      <div class="legend-group">
+        <span class="legend-title">Routing &amp; Trace:</span>
+        <span class="legend-item"><span class="dot-swatch"></span>Wire junction (no dot = crossing)</span>
+        <span class="legend-item"><span class="line-swatch" style="background: var(--color-active); height: 4px;"></span>Active selected path</span>
+      </div>
+    </div>
+
+    <!-- Live Runtime Netlist Verification & Structural Lint Report -->
+    <section class="verify-card" aria-label="Netlist Verification and Lint Summary">
+      <div class="verify-header">
+        <h2>Runtime Netlist Verification &amp; Structural Lint Report</h2>
+        <span class="badge-pass" id="overall-status-badge">RUNNING CHECKS...</span>
+      </div>
+      <table class="verify-table">
+        <thead>
+          <tr>
+            <th>Circuit</th>
+            <th>Exhaustive Simulation</th>
+            <th>Structural Lint</th>
+            <th style="text-align:center;">#MUX</th>
+            <th style="text-align:center;">Delay Levels</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="verify-tbody"></tbody>
+      </table>
+    </section>
+
+    <!-- Main Container for the Four MUX Circuits -->
+    <main class="circuits-container" id="circuits-root"></main>
+
+    <!-- Bottom General Rule Banner -->
+    <div class="rule-banner">
+      General rule: a 2<sup>n</sup>-to-1 MUX can replace a 2<sup>m</sup>-to-1 MUX (m &lt; n) by tying the extra select lines to constants. Never leave pins floating.
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      // ========================================================================
+      // STEP 1: NETLIST CLASSES (SINGLE SOURCE OF TRUTH)
+      // ========================================================================
+      class Mux {
+        constructor(nSel, name) {
+          this.nSel = nSel;
+          this.nData = 1 << nSel;
+          this.name = name;
+          this.dataPins = Array.from({ length: this.nData }, (_, i) => `I${i}`);
+          this.selectPins = Array.from({ length: this.nSel }, (_, i) => `S${i}`); // S0 = LSB
+        }
+
+        allInputPins() {
+          return [...this.dataPins, ...this.selectPins];
+        }
+
+        eval(pinValues) {
+          let idx = 0;
+          for (let b = 0; b < this.nSel; b++) {
+            idx |= (pinValues[`S${b}`] & 1) << b;
+          }
+          return pinValues[`I${idx}`];
+        }
+      }
+
+      class CircuitNetlist {
+        constructor(cfg) {
+          Object.assign(this, cfg);
+          this.muxMap = Object.fromEntries(this.muxes.map((m) => [m.name, m]));
+        }
+
+        muxLevels() {
+          const destToSrc = new Map();
+          for (const w of this.wires) {
+            destToSrc.set(`${w.dest.mux}.${w.dest.pin}`, w.src);
+          }
+          const memo = {};
+          const depth = (muxName, visiting) => {
+            if (memo[muxName] !== undefined) return memo[muxName];
+            if (visiting.has(muxName)) throw new Error(`Cycle at ${muxName}`);
+            visiting.add(muxName);
+            const m = this.muxMap[muxName];
+            let maxUp = 0;
+            for (const p of m.allInputPins()) {
+              const s = destToSrc.get(`${muxName}.${p}`);
+              if (s && s.type === "mux_out") {
+                maxUp = Math.max(maxUp, depth(s.mux, visiting));
+              }
+            }
+            visiting.delete(muxName);
+            memo[muxName] = 1 + maxUp;
+            return memo[muxName];
+          };
+          for (const m of this.muxes) depth(m.name, new Set());
+          return memo;
+        }
+
+        simulate(env) {
+          const levels = this.muxLevels();
+          const ordered = [...this.muxes].sort((a, b) => levels[a.name] - levels[b.name]);
+          const destToSrc = new Map();
+          for (const w of this.wires) {
+            destToSrc.set(`${w.dest.mux}.${w.dest.pin}`, w.src);
+          }
+          const muxY = {};
+          for (const m of ordered) {
+            const pinVals = {};
+            for (const p of m.allInputPins()) {
+              const src = destToSrc.get(`${m.name}.${p}`);
+              if (src.type === "input") pinVals[p] = env[src.name];
+              else if (src.type === "const") pinVals[p] = src.value;
+              else if (src.type === "mux_out") pinVals[p] = muxY[src.mux];
+            }
+            muxY[m.name] = m.eval(pinVals);
+          }
+          return { y: muxY[this.output.mux], muxY };
+        }
+
+        traceActivePath(selectEnv) {
+          const destToSrc = new Map();
+          for (const w of this.wires) {
+            destToSrc.set(`${w.dest.mux}.${w.dest.pin}`, w.src);
+          }
+          const activeWireKeys = new Set();
+          const steps = [];
+          let curr = { type: "mux_out", mux: this.output.mux, pin: "Y" };
+
+          while (curr && curr.type === "mux_out") {
+            const m = this.muxMap[curr.mux];
+            let selIdx = 0;
+            for (let b = 0; b < m.nSel; b++) {
+              const sSrc = destToSrc.get(`${m.name}.S${b}`);
+              const sVal = sSrc.type === "input" ? selectEnv[sSrc.name] : sSrc.value;
+              selIdx |= (sVal & 1) << b;
+            }
+            const chosenPin = `I${selIdx}`;
+            const nextSrc = destToSrc.get(`${m.name}.${chosenPin}`);
+            activeWireKeys.add(`${m.name}.${chosenPin}`);
+            steps.push(`MUX ${m.name} picks ${chosenPin}`);
+            curr = nextSrc;
+          }
+          const selectedName = curr.type === "input" ? curr.name : String(curr.value);
+          return { selectedName, steps, activeWireKeys };
+        }
+      }
+
+      // Helper constructors for netlist sources & pins
+      const InData = (name) => ({ type: "input", kind: "data", name });
+      const InSel = (name) => ({ type: "input", kind: "select", name });
+      const Const0 = { type: "const", value: 0 };
+      const OutY = (mux) => ({ type: "mux_out", mux, pin: "Y" });
+      const Pin = (mux, pin) => ({ mux, pin });
+
+      function buildCircuits() {
+        // C1: 8-to-1 from three 4-to-1
+        const mA = new Mux(2, "A");
+        const mB = new Mux(2, "B");
+        const mC = new Mux(2, "C");
+        const c1 = new CircuitNetlist({
+          code: "C1",
+          title: "(1) 8-to-1 from three 4-to-1",
+          muxes: [mA, mB, mC],
+          wires: [
+            { src: InData("D0"), dest: Pin("A", "I0") },
+            { src: InData("D1"), dest: Pin("A", "I1") },
+            { src: InData("D2"), dest: Pin("A", "I2") },
+            { src: InData("D3"), dest: Pin("A", "I3") },
+            { src: InSel("S0"), dest: Pin("A", "S0") },
+            { src: InSel("S1"), dest: Pin("A", "S1") },
+
+            { src: InData("D4"), dest: Pin("B", "I0") },
+            { src: InData("D5"), dest: Pin("B", "I1") },
+            { src: InData("D6"), dest: Pin("B", "I2") },
+            { src: InData("D7"), dest: Pin("B", "I3") },
+            { src: InSel("S0"), dest: Pin("B", "S0") },
+            { src: InSel("S1"), dest: Pin("B", "S1") },
+
+            { src: OutY("A"), dest: Pin("C", "I0") },
+            { src: OutY("B"), dest: Pin("C", "I1") },
+            { src: Const0, dest: Pin("C", "I2") },
+            { src: Const0, dest: Pin("C", "I3") },
+            { src: InSel("S2"), dest: Pin("C", "S0") },
+            { src: Const0, dest: Pin("C", "S1") }
+          ],
+          dataInputs: ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"],
+          selectInputs: ["S2", "S1", "S0"],
+          output: OutY("C"),
+          formula: "Y = S2'·YA + S2·YB",
+          note: "Stage 1 (A, B) shares S1S0; Stage 2 (C) selects group via S0 = S2 (S1 = 0, I2 = I3 = 0).",
+          exampleText: "Worked example: S2S1S0 = 110 → Y = D6 (MUX C picks B, MUX B picks I2)",
+          exampleSelect: { S2: 1, S1: 1, S0: 0 }
+        });
+
+        // C2: 16-to-1 from five 4-to-1
+        const m1 = new Mux(2, "M1");
+        const m2 = new Mux(2, "M2");
+        const m3 = new Mux(2, "M3");
+        const m4 = new Mux(2, "M4");
+        const m5 = new Mux(2, "M5");
+        const c2Wires = [];
+        [m1, m2, m3, m4].forEach((m, gIdx) => {
+          for (let i = 0; i < 4; i++) {
+            c2Wires.push({ src: InData(`D${gIdx * 4 + i}`), dest: Pin(m.name, `I${i}`) });
+          }
+          c2Wires.push({ src: InSel("S0"), dest: Pin(m.name, "S0") });
+          c2Wires.push({ src: InSel("S1"), dest: Pin(m.name, "S1") });
+        });
+        c2Wires.push(
+          { src: OutY("M1"), dest: Pin("M5", "I0") },
+          { src: OutY("M2"), dest: Pin("M5", "I1") },
+          { src: OutY("M3"), dest: Pin("M5", "I2") },
+          { src: OutY("M4"), dest: Pin("M5", "I3") },
+          { src: InSel("S2"), dest: Pin("M5", "S0") },
+          { src: InSel("S3"), dest: Pin("M5", "S1") }
+        );
+        const c2 = new CircuitNetlist({
+          code: "C2",
+          title: "(2) 16-to-1 from five 4-to-1",
+          muxes: [m1, m2, m3, m4, m5],
+          wires: c2Wires,
+          dataInputs: Array.from({ length: 16 }, (_, i) => `D${i}`),
+          selectInputs: ["S3", "S2", "S1", "S0"],
+          output: OutY("M5"),
+          formula: "Y = S3'S2'·YM1 + S3'S2·YM2 + S3S2'·YM3 + S3S2·YM4",
+          note: "Stage 1: S1S0 inside a group, Stage 2: S3S2 select the group",
+          exampleText: "Worked example: S3S2S1S0 = 1011 → Y = D11 (MUX M5 picks M3, MUX M3 picks I3)",
+          exampleSelect: { S3: 1, S2: 0, S1: 1, S0: 1 }
+        });
+
+        // C3: one 16-to-1 used as 4-to-1, Method 1
+        const c3Mux = new Mux(4, "M1");
+        const c3Wires = [];
+        for (let i = 0; i < 16; i++) {
+          c3Wires.push({
+            src: i < 4 ? InData(`D${i}`) : Const0,
+            dest: Pin("M1", `I${i}`)
+          });
+        }
+        c3Wires.push(
+          { src: InSel("S0"), dest: Pin("M1", "S0") },
+          { src: InSel("S1"), dest: Pin("M1", "S1") },
+          { src: Const0, dest: Pin("M1", "S2") },
+          { src: Const0, dest: Pin("M1", "S3") }
+        );
+        const c3 = new CircuitNetlist({
+          code: "C3",
+          title: "(3) 16-to-1 as 4-to-1 - Method 1",
+          muxes: [c3Mux],
+          wires: c3Wires,
+          dataInputs: ["D0", "D1", "D2", "D3"],
+          selectInputs: ["S1", "S0"],
+          output: OutY("M1"),
+          formula: "Y = S1'S0'·D0 + S1'S0·D1 + S1S0'·D2 + S1S0·D3",
+          note: "Low selects S1S0 active; high selects S3 = S2 = 0 restrict active inputs to I0..I3.",
+          exampleText: "Worked example: S1S0 = 10 → Y = D2 (via pin I2; S3S2S1S0 = 0010)",
+          exampleSelect: { S1: 1, S0: 0 }
+        });
+
+        // C4: one 16-to-1 used as 4-to-1, Method 2
+        const c4Mux = new Mux(4, "M1");
+        const c4Map = { 0: "D0", 4: "D1", 8: "D2", 12: "D3" };
+        const c4Wires = [];
+        for (let i = 0; i < 16; i++) {
+          c4Wires.push({
+            src: c4Map[i] ? InData(c4Map[i]) : Const0,
+            dest: Pin("M1", `I${i}`)
+          });
+        }
+        c4Wires.push(
+          { src: Const0, dest: Pin("M1", "S0") },
+          { src: Const0, dest: Pin("M1", "S1") },
+          { src: InSel("S0"), dest: Pin("M1", "S2") },
+          { src: InSel("S1"), dest: Pin("M1", "S3") }
+        );
+        const c4 = new CircuitNetlist({
+          code: "C4",
+          title: "(4) 16-to-1 as 4-to-1 - Method 2",
+          muxes: [c4Mux],
+          wires: c4Wires,
+          dataInputs: ["D0", "D1", "D2", "D3"],
+          selectInputs: ["S1", "S0"],
+          output: OutY("M1"),
+          formula: "Y = S1'S0'·D0 + S1'S0·D1 + S1S0'·D2 + S1S0·D3",
+          note: "Selected index = S3S2 00 → 0, 4, 8, 12",
+          exampleText: "Worked example: S1S0 = 10 → Y = D2 (via pin I8)",
+          exampleSelect: { S1: 1, S0: 0 }
+        });
+
+        return [c1, c2, c3, c4];
+      }
+
+      // ========================================================================
+      // STEP 2 & STEP 3: EXHAUSTIVE LOGIC VERIFICATION & STRUCTURAL LINT
+      // ========================================================================
+      function verifyAndLint(circuits) {
+        const expectedMux = { C1: 3, C2: 5, C3: 1, C4: 1 };
+        const expectedDelay = { C1: 2, C2: 2, C3: 1, C4: 1 };
+        const tbody = document.getElementById("verify-tbody");
+        let allPassed = true;
+
+        // Deterministic PRNG for 200 random vectors per select combo
+        let seed = 20261207;
+        const nextBit = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return (seed >>> 31) & 1;
+        };
+
+        for (const c of circuits) {
+          const nSel = c.selectInputs.length;
+          const nCombos = 1 << nSel;
+          const nVecs = 200;
+          let simOk = true;
+
+          for (let combo = 0; combo < nCombos; combo++) {
+            const selEnv = {};
+            c.selectInputs.forEach((sName, idx) => {
+              selEnv[sName] = (combo >> (nSel - 1 - idx)) & 1;
+            });
+            for (let v = 0; v < nVecs; v++) {
+              const env = { ...selEnv };
+              for (const dName of c.dataInputs) env[dName] = nextBit();
+              const { y } = c.simulate(env);
+              if (y !== env[`D${combo}`]) simOk = false;
+            }
+          }
+
+          // Structural lint checks
+          const driverCount = new Map();
+          const muxOutLoads = new Map(c.muxes.map((m) => [m.name, 0]));
+          for (const w of c.wires) {
+            const key = `${w.dest.mux}.${w.dest.pin}`;
+            driverCount.set(key, (driverCount.get(key) || 0) + 1);
+            if (w.src.type === "mux_out") {
+              muxOutLoads.set(w.src.mux, (muxOutLoads.get(w.src.mux) || 0) + 1);
+            }
+          }
+
+          let lintOk = true;
+          for (const m of c.muxes) {
+            for (const p of m.allInputPins()) {
+              if (driverCount.get(`${m.name}.${p}`) !== 1) lintOk = false;
+            }
+            const used = (c.output.mux === m.name ? 1 : 0) + muxOutLoads.get(m.name);
+            if (used !== 1) lintOk = false;
+          }
+
+          const levels = c.muxLevels();
+          const maxLvl = Math.max(...Object.values(levels));
+          if (c.muxes.length !== expectedMux[c.code] || maxLvl !== expectedDelay[c.code]) {
+            lintOk = false;
+          }
+
+          if (!simOk || !lintOk) allPassed = false;
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${c.code}</strong> — ${c.title.replace(/^\(\d+\)\s*/, "")}</td>
+            <td><code>${simOk ? `PASS (${nCombos}/${nCombos} × ${nVecs})` : "FAIL"}</code></td>
+            <td><code>${lintOk ? "LINT PASS (0 floating, 0 shorts)" : "LINT FAIL"}</code></td>
+            <td class="num">${c.muxes.length}</td>
+            <td class="num">${maxLvl}</td>
+            <td><span class="badge-pass">${simOk && lintOk ? "VERIFIED" : "ERROR"}</span></td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        const badge = document.getElementById("overall-status-badge");
+        badge.textContent = allPassed
+          ? "ALL CHECKS PASSED (4/4 CIRCUITS VERIFIED)"
+          : "VERIFICATION FAILED";
+      }
+
+      // ========================================================================
+      // STEP 4: NETLIST-DRIVEN INLINE SVG SCHEMATIC RENDERER
+      // ========================================================================
+      function svgEl(tag, attrs = {}, parent = null) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        if (parent) parent.appendChild(el);
+        return el;
+      }
+
+      function addText(parent, x, y, text, attrs = {}) {
+        const t = svgEl("text", { x, y, ...attrs }, parent);
+        t.textContent = text;
+        return t;
+      }
+
+      function renderCircuitSvg(svg, circuit, selectState, dataState) {
+        svg.innerHTML = "";
+        const { selectedName, activeWireKeys } = circuit.traceActivePath(selectState);
+
+        // Compute deterministic MUX geometry per circuit topology
+        const muxGeom = {};
+        const pinCoords = {};
+        const outCoords = {};
+
+        function registerMux(muxObj, x0, x1, yTop, yBot) {
+          const w = x1 - x0;
+          const hLeft = yBot - yTop;
+          const yc = (yTop + yBot) / 2;
+          const hRight = hLeft * 0.54;
+          const yTr = yc - hRight / 2;
+          const yBr = yc + hRight / 2;
+          muxGeom[muxObj.name] = { muxObj, x0, x1, yTop, yBot, yTr, yBr, yc, w, hLeft };
+
+          // Data pins along left vertical edge
+          const padY = muxObj.nData >= 16 ? 15 : 12;
+          const spanY = hLeft - 2 * padY;
+          muxObj.dataPins.forEach((pName, i) => {
+            const py = muxObj.nData === 1 ? yc : yTop + padY + (i * spanY) / (muxObj.nData - 1);
+            pinCoords[`${muxObj.name}.${pName}`] = { x: x0, y: py };
+          });
+
+          // Select pins along bottom sloped edge (x0, yBot) -> (x1, yBr)
+          muxObj.selectPins.forEach((sName, idx) => {
+            const frac = muxObj.nSel === 1 ? 0.5 : 0.24 + (0.52 * idx) / (muxObj.nSel - 1);
+            const sx = x0 + w * frac;
+            const sy = yBot + frac * (yBr - yBot);
+            pinCoords[`${muxObj.name}.${sName}`] = { x: sx, y: sy };
+          });
+
+          outCoords[muxObj.name] = { x: x1, y: yc };
+        }
+
+        if (circuit.code === "C1") {
+          svg.setAttribute("viewBox", "0 0 640 330");
+          registerMux(circuit.muxMap.A, 150, 240, 26, 118);
+          registerMux(circuit.muxMap.B, 150, 240, 148, 240);
+          registerMux(circuit.muxMap.C, 390, 480, 86, 178);
+        } else if (circuit.code === "C2") {
+          svg.setAttribute("viewBox", "0 0 640 432");
+          registerMux(circuit.muxMap.M1, 145, 230, 18, 88);
+          registerMux(circuit.muxMap.M2, 145, 230, 102, 172);
+          registerMux(circuit.muxMap.M3, 145, 230, 186, 256);
+          registerMux(circuit.muxMap.M4, 145, 230, 270, 340);
+          registerMux(circuit.muxMap.M5, 390, 480, 122, 236);
+        } else {
+          // C3 & C4: single tall 16-to-1 MUX
+          svg.setAttribute("viewBox", "0 0 640 416");
+          registerMux(circuit.muxMap.M1, 240, 365, 22, 322);
+        }
+
+        const wireLayer = svgEl("g", {}, svg);
+        const dotLayer = svgEl("g", {}, svg);
+        const gateLayer = svgEl("g", {}, svg);
+        const labelLayer = svgEl("g", {}, svg);
+
+        function drawPoly(pts, color, isActive = false) {
+          svgEl("polyline", {
+            points: pts.map((p) => `${p[0]},${p[1]}`).join(" "),
+            fill: "none",
+            stroke: isActive ? "var(--color-active)" : color,
+            "stroke-width": isActive ? "3.4" : "1.8",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round"
+          }, wireLayer);
+        }
+
+        function drawDot(x, y, color, isActive = false) {
+          svgEl("circle", {
+            cx: x,
+            cy: y,
+            r: 3.3,
+            fill: isActive ? "var(--color-active)" : color
+          }, dotLayer);
+        }
+
+        // Group netlist wires by source driver so every wire comes directly from netlist
+        const bySource = new Map();
+        for (const w of circuit.wires) {
+          const key =
+            w.src.type === "input"
+              ? `IN:${w.src.name}`
+              : w.src.type === "mux_out"
+              ? `OUT:${w.src.mux}`
+              : "CONST:0";
+          if (!bySource.has(key)) bySource.set(key, { src: w.src, wires: [] });
+          bySource.get(key).wires.push(w);
+        }
+
+        // 1) Route Data Inputs (blue)
+        for (const [key, entry] of bySource.entries()) {
+          if (entry.src.type !== "input" || entry.src.kind !== "data") continue;
+          const w = entry.wires[0];
+          const destPt = pinCoords[`${w.dest.mux}.${w.dest.pin}`];
+          const xStart = circuit.code === "C3" || circuit.code === "C4" ? 110 : 75;
+          const isAct = activeWireKeys.has(`${w.dest.mux}.${w.dest.pin}`);
+          drawPoly([[xStart, destPt.y], [destPt.x, destPt.y]], "var(--color-data)", isAct);
+
+          const bitVal = dataState[entry.src.name];
+          addText(labelLayer, xStart - 6, destPt.y + 4, `${entry.src.name} (${bitVal})`, {
+            fill: isAct ? "var(--color-active)" : "var(--color-data)",
+            "font-size": circuit.dataInputs.length >= 16 ? "10.5" : "11.5",
+            "font-weight": "700",
+            "text-anchor": "end"
+          });
+        }
+
+        // 2) Route Inter-MUX Wires (blue -> emerald when active)
+        let interIdx = 0;
+        for (const [key, entry] of bySource.entries()) {
+          if (entry.src.type !== "mux_out") continue;
+          const w = entry.wires[0];
+          const sPt = outCoords[entry.src.mux];
+          const dPt = pinCoords[`${w.dest.mux}.${w.dest.pin}`];
+          const isAct = activeWireKeys.has(`${w.dest.mux}.${w.dest.pin}`);
+
+          let xMid;
+          if (circuit.code === "C1") {
+            xMid = 315;
+          } else {
+            // C2: M1 & M4 use x=332; M2 & M3 use x=298 (disjoint vertical spans)
+            xMid = interIdx === 0 || interIdx === 3 ? 332 : 298;
+          }
+          interIdx++;
+
+          drawPoly([[sPt.x, sPt.y], [xMid, sPt.y], [xMid, dPt.y], [dPt.x, dPt.y]], "var(--color-data)", isAct);
+          addText(labelLayer, sPt.x + 6, sPt.y - 5, `Y_${entry.src.mux}`, {
+            fill: isAct ? "var(--color-active)" : "var(--color-data)",
+            "font-size": "10.5",
+            "font-weight": "700",
+            "text-anchor": "start"
+          });
+        }
+
+        // 3) Route Constant 0 / GND Ties (gray)
+        if (bySource.has("CONST:0")) {
+          const constWires = bySource.get("CONST:0").wires;
+          const dataTies = constWires
+            .filter((w) => w.dest.pin.startsWith("I"))
+            .map((w) => pinCoords[`${w.dest.mux}.${w.dest.pin}`])
+            .sort((a, b) => a.y - b.y);
+          const selTies = constWires
+            .filter((w) => w.dest.pin.startsWith("S"))
+            .map((w) => pinCoords[`${w.dest.mux}.${w.dest.pin}`])
+            .sort((a, b) => a.x - b.x);
+
+          const xTrunk = circuit.code === "C1" ? 356 : 192;
+          const yRail = circuit.code === "C1" ? 252 : 344;
+          const xOrigin = circuit.code === "C1" ? 326 : 148;
+
+          addText(labelLayer, xOrigin - 5, yRail + 4, "0 / GND", {
+            fill: "var(--color-const)",
+            "font-size": "11",
+            "font-weight": "700",
+            "text-anchor": "end"
+          });
+
+          if (dataTies.length > 0) {
+            const yTopTie = dataTies[0].y;
+            drawPoly([[xOrigin, yRail], [xTrunk, yRail], [xTrunk, yTopTie]], "var(--color-const)");
+            if (selTies.length > 0) drawDot(xTrunk, yRail, "var(--color-const)");
+
+            dataTies.forEach((pt, idx) => {
+              drawPoly([[xTrunk, pt.y], [pt.x, pt.y]], "var(--color-const)");
+              if (idx > 0) drawDot(xTrunk, pt.y, "var(--color-const)");
+            });
+          }
+
+          if (selTies.length > 0) {
+            const xRightSel = selTies[selTies.length - 1].x;
+            drawPoly([[xOrigin, yRail], [xRightSel, yRail]], "var(--color-const)");
+            selTies.forEach((pt, idx) => {
+              drawPoly([[pt.x, yRail], [pt.x, pt.y]], "var(--color-const)");
+              if (idx < selTies.length - 1) drawDot(pt.x, yRail, "var(--color-const)");
+            });
+          }
+        }
+
+        // 4) Route Select Buses (red) from bottom rails up into S pins
+        const nSelSys = circuit.selectInputs.length;
+        // Iterate from S0 (LSB) to highest S (MSB)
+        for (let sBit = 0; sBit < nSelSys; sBit++) {
+          const sName = `S${sBit}`;
+          const entry = bySource.get(`IN:${sName}`);
+          if (!entry) continue;
+
+          const baseBusY =
+            circuit.code === "C1" ? 272 : circuit.code === "C2" ? 358 : 368;
+          const yBus = baseBusY + sBit * 18;
+          const xLeft = 75;
+          const dests = entry.wires
+            .map((w) => pinCoords[`${w.dest.mux}.${w.dest.pin}`])
+            .sort((a, b) => a.x - b.x);
+          const xRight = dests[dests.length - 1].x;
+
+          drawPoly([[xLeft, yBus], [xRight, yBus]], "var(--color-select)");
+          const tag = sBit === 0 ? `${sName} (LSB)` : sBit === nSelSys - 1 ? `${sName} (MSB)` : sName;
+          addText(labelLayer, xLeft - 6, yBus + 4, tag, {
+            fill: "var(--color-select)",
+            "font-size": "11",
+            "font-weight": "700",
+            "text-anchor": "end"
+          });
+
+          dests.forEach((pt) => {
+            drawPoly([[pt.x, yBus], [pt.x, pt.y]], "var(--color-select)");
+          });
+        }
+
+        // 5) Final Output Y Wire (green / active emerald)
+        const finalOut = outCoords[circuit.output.mux];
+        const xOutEnd = finalOut.x + 80;
+        drawPoly([[finalOut.x, finalOut.y], [xOutEnd, finalOut.y]], "var(--color-output)", true);
+        const yVal = circuit.simulate({ ...dataState, ...selectState }).y;
+        addText(labelLayer, xOutEnd + 6, finalOut.y + 4, `Y = ${yVal} (${selectedName})`, {
+          fill: "var(--color-output)",
+          "font-size": "12",
+          "font-weight": "800",
+          "text-anchor": "start"
+        });
+
+        // 6) Draw Opaque White MUX Trapezoids & Pin Labels on Top
+        Object.values(muxGeom).forEach((g) => {
+          const m = g.muxObj;
+          svgEl("polygon", {
+            points: `${g.x0},${g.yTop} ${g.x1},${g.yTr} ${g.x1},${g.yBr} ${g.x0},${g.yBot}`,
+            fill: "#ffffff",
+            stroke: "#0f172a",
+            "stroke-width": "2",
+            "stroke-linejoin": "round"
+          }, gateLayer);
+
+          addText(gateLayer, g.x0 + g.w * 0.54, g.yc - 4, `MUX ${m.name}`, {
+            fill: "#0f172a",
+            "font-size": m.nData >= 16 ? "13" : "11.5",
+            "font-weight": "800",
+            "text-anchor": "middle"
+          });
+          addText(gateLayer, g.x0 + g.w * 0.54, g.yc + 11, `${m.nData}-to-1`, {
+            fill: "#334155",
+            "font-size": "10.5",
+            "font-weight": "700",
+            "text-anchor": "middle"
+          });
+
+          // Inner data pin labels I0..In
+          m.dataPins.forEach((pName) => {
+            const pt = pinCoords[`${m.name}.${pName}`];
+            const isAct = activeWireKeys.has(`${m.name}.${pName}`);
+            addText(gateLayer, pt.x + 5, pt.y + 3.5, pName, {
+              fill: isAct ? "var(--color-active)" : "#1e293b",
+              "font-size": m.nData >= 16 ? "9.5" : "10",
+              "font-weight": isAct ? "800" : "600",
+              "text-anchor": "start"
+            });
+          });
+
+          // Select pin labels along bottom edge
+          m.selectPins.forEach((sName, idx) => {
+            const pt = pinCoords[`${m.name}.${sName}`];
+            const suffix = idx === 0 ? " (LSB)" : idx === m.nSel - 1 ? " (MSB)" : "";
+            addText(gateLayer, pt.x + 2, pt.y - 4, `${sName}${suffix}`, {
+              fill: "var(--color-select)",
+              "font-size": m.nSel >= 4 ? "8.8" : "9.2",
+              "font-weight": "700",
+              "text-anchor": "start"
+            });
+          });
+        });
+
+        // 7) Add Junction Dots on Shared Vertical Select Risers (C1 & C2)
+        if (circuit.code === "C1") {
+          drawDot(180, pinCoords["B.S0"].y, "var(--color-select)");
+          drawDot(210, pinCoords["B.S1"].y, "var(--color-select)");
+        } else if (circuit.code === "C2") {
+          ["M4", "M3", "M2"].forEach((mName) => {
+            drawDot(pinCoords[`${mName}.S0`].x, pinCoords[`${mName}.S0`].y, "var(--color-select)");
+            drawDot(pinCoords[`${mName}.S1`].x, pinCoords[`${mName}.S1`].y, "var(--color-select)");
+          });
+        }
+      }
+
+      // ========================================================================
+      // STEP 5: BUILD INTERACTIVE CARDS & TRUTH TABLES
+      // ========================================================================
+      const circuits = buildCircuits();
+      verifyAndLint(circuits);
+
+      const root = document.getElementById("circuits-root");
+
+      circuits.forEach((c) => {
+        const selectState = { ...c.exampleSelect };
+        const dataState = {};
+        c.dataInputs.forEach((d, idx) => {
+          dataState[d] = idx % 2 === 0 ? 1 : 0;
+        });
+
+        const section = document.createElement("section");
+        section.className = "circuit-card";
+        section.id = `circuit-${c.code}`;
+
+        const top = document.createElement("div");
+        top.className = "card-top";
+        top.innerHTML = `<h2>${c.title}</h2>`;
+
+        const exBtn = document.createElement("button");
+        exBtn.type = "button";
+        exBtn.className = "btn-example";
+        exBtn.textContent = "Load Worked Example";
+        exBtn.addEventListener("click", () => {
+          Object.assign(selectState, c.exampleSelect);
+          updateCard();
+        });
+        top.appendChild(exBtn);
+        section.appendChild(top);
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+
+        // Left Column: SVG + Controls + Formula/Note/Example
+        const leftWrap = document.createElement("div");
+        leftWrap.className = "schematic-wrap";
+
+        const svg = svgEl("svg", {
+          class: "mux-svg",
+          role: "img",
+          "aria-label": `${c.title} schematic diagram`
+        });
+        leftWrap.appendChild(svg);
+
+        const controlsBar = document.createElement("div");
+        controlsBar.className = "controls-bar";
+
+        const selBtns = {};
+        c.selectInputs.forEach((sName) => {
+          const grp = document.createElement("div");
+          grp.className = "ctrl-group";
+          grp.innerHTML = `<span class="ctrl-name sel">${sName}:</span>`;
+          const b0 = document.createElement("button");
+          b0.type = "button";
+          b0.className = "bit-btn";
+          b0.textContent = "0";
+          const b1 = document.createElement("button");
+          b1.type = "button";
+          b1.className = "bit-btn";
+          b1.textContent = "1";
+          b0.addEventListener("click", () => {
+            selectState[sName] = 0;
+            updateCard();
+          });
+          b1.addEventListener("click", () => {
+            selectState[sName] = 1;
+            updateCard();
+          });
+          grp.append(b0, b1);
+          controlsBar.appendChild(grp);
+          selBtns[sName] = { b0, b1 };
+        });
+
+        // Toggle button for currently selected data input D_k
+        const activeDataGrp = document.createElement("div");
+        activeDataGrp.className = "ctrl-group";
+        const activeDataLbl = document.createElement("span");
+        activeDataLbl.className = "ctrl-name dat";
+        const dBtn0 = document.createElement("button");
+        dBtn0.type = "button";
+        dBtn0.className = "bit-btn";
+        dBtn0.textContent = "0";
+        const dBtn1 = document.createElement("button");
+        dBtn1.type = "button";
+        dBtn1.className = "bit-btn";
+        dBtn1.textContent = "1";
+        activeDataGrp.append(activeDataLbl, dBtn0, dBtn1);
+        controlsBar.appendChild(activeDataGrp);
+
+        leftWrap.appendChild(controlsBar);
+
+        const metaBoxes = document.createElement("div");
+        metaBoxes.className = "meta-boxes";
+        metaBoxes.innerHTML = `
+          <div class="box-formula-note">
+            <div class="formula-line">Formula: ${c.formula}</div>
+            <div class="note-line">Note: ${c.note}</div>
+          </div>
+          <div class="box-example">${c.exampleText}</div>
+        `;
+        leftWrap.appendChild(metaBoxes);
+        body.appendChild(leftWrap);
+
+        // Right Column: Truth Table
+        const ttPanel = document.createElement("div");
+        ttPanel.className = "tt-panel";
+        ttPanel.innerHTML = `<div class="tt-caption">Truth Table (Click Row to Select)</div>`;
+
+        const table = document.createElement("table");
+        table.className = `tt-table${c.selectInputs.length >= 4 ? " dense" : ""}`;
+
+        const thead = document.createElement("thead");
+        const hTr = document.createElement("tr");
+        c.selectInputs.forEach((s) => {
+          const th = document.createElement("th");
+          th.className = "th-sel";
+          th.textContent = s;
+          hTr.appendChild(th);
+        });
+        const thPath = document.createElement("th");
+        thPath.textContent = "Active Path";
+        const thY = document.createElement("th");
+        thY.className = "th-out";
+        thY.textContent = "Y";
+        hTr.append(thPath, thY);
+        thead.appendChild(hTr);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        const nSel = c.selectInputs.length;
+        const rowRecords = [];
+
+        for (let combo = 0; combo < 1 << nSel; combo++) {
+          const tr = document.createElement("tr");
+          const rowSel = {};
+          const bits = [];
+          c.selectInputs.forEach((sName, idx) => {
+            const bit = (combo >> (nSel - 1 - idx)) & 1;
+            rowSel[sName] = bit;
+            bits.push(bit);
+            const td = document.createElement("td");
+            td.textContent = String(bit);
+            tr.appendChild(td);
+          });
+
+          const { selectedName, steps } = c.traceActivePath(rowSel);
+          const tdPath = document.createElement("td");
+          tdPath.textContent = steps.join(" → ");
+          const tdY = document.createElement("td");
+          tdY.className = "y-col";
+          tdY.textContent = selectedName;
+          tr.append(tdPath, tdY);
+
+          tr.addEventListener("click", () => {
+            Object.assign(selectState, rowSel);
+            updateCard();
+          });
+
+          tbody.appendChild(tr);
+          rowRecords.push({ tr, key: bits.join("") });
+        }
+
+        table.appendChild(tbody);
+        ttPanel.appendChild(table);
+        body.appendChild(ttPanel);
+        section.appendChild(body);
+
+        // Footer: MUX count + Delay levels + Live Readout
+        const levelsCount = Math.max(...Object.values(c.muxLevels()));
+        const footer = document.createElement("div");
+        footer.className = "card-footer";
+        const countsSpan = document.createElement("span");
+        countsSpan.textContent = `MUX count: ${c.muxes.length}  |  Delay levels: ${levelsCount}`;
+        const liveSpan = document.createElement("span");
+        liveSpan.className = "live-readout";
+        footer.append(countsSpan, liveSpan);
+        section.appendChild(footer);
+
+        root.appendChild(section);
+
+        function updateCard() {
+          renderCircuitSvg(svg, c, selectState, dataState);
+
+          c.selectInputs.forEach((sName) => {
+            const v = selectState[sName];
+            selBtns[sName].b0.classList.toggle("active-sel", v === 0);
+            selBtns[sName].b1.classList.toggle("active-sel", v === 1);
+          });
+
+          const { selectedName, steps } = c.traceActivePath(selectState);
+          const curDataVal = dataState[selectedName];
+          activeDataLbl.textContent = `${selectedName}:`;
+          dBtn0.classList.toggle("active-dat", curDataVal === 0);
+          dBtn1.classList.toggle("active-dat", curDataVal === 1);
+          dBtn0.onclick = () => {
+            dataState[selectedName] = 0;
+            updateCard();
+          };
+          dBtn1.onclick = () => {
+            dataState[selectedName] = 1;
+            updateCard();
+          };
+
+          const activeKey = c.selectInputs.map((s) => selectState[s]).join("");
+          rowRecords.forEach((r) => {
+            r.tr.classList.toggle("selected-row", r.key === activeKey);
+          });
+
+          liveSpan.textContent = `${c.selectInputs.join("")}=${activeKey} → Y = ${selectedName} (${curDataVal}) [${steps.join(", ")}]`;
+        }
+
+        updateCard();
+      });
+
+      // Layout Switcher: Single-column Study View <-> 2x2 Poster Grid View
+      const layoutBtn = document.getElementById("btn-layout-toggle");
+      layoutBtn.addEventListener("click", () => {
+        const isPoster = root.classList.toggle("poster-grid");
+        layoutBtn.textContent = isPoster
+          ? "Switch to Detailed Study View"
+          : "Switch to 2×2 Poster Grid";
+      });
+    })();
+  </script>
+</body>
+</html>
