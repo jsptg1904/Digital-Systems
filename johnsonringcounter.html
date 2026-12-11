@@ -1,0 +1,2677 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mô phỏng Thanh ghi dịch &amp; Bộ đếm vòng — Hệ thống số</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-3: #e2e8f0;
+    --border: #cbd5e1;
+    --border-subtle: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #475569;
+    --text-subtle: #64748b;
+
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-soft: rgba(37, 99, 235, 0.1);
+
+    --sig-1: #16a34a;
+    --sig-1-bg: rgba(22, 163, 74, 0.14);
+    --sig-0: #94a3b8;
+    --sig-0-bg: rgba(148, 163, 184, 0.14);
+
+    --fb-1: #ea580c;
+    --fb-0: #c2855a;
+    --fb-bg: rgba(234, 88, 12, 0.1);
+
+    --danger: #dc2626;
+    --danger-bg: rgba(220, 38, 38, 0.12);
+    --warn: #d97706;
+    --warn-bg: rgba(217, 119, 6, 0.12);
+
+    --ff-fill: #ffffff;
+    --ff-stroke: #1e293b;
+    --gate-fill: #fffbeb;
+    --gate-stroke: #b45309;
+    --clk-color: #334155;
+
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --surface-3: #334155;
+      --border: #334155;
+      --border-subtle: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-subtle: #94a3b8;
+
+      --primary: #3b82f6;
+      --primary-hover: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.16);
+
+      --sig-1: #22c55e;
+      --sig-1-bg: rgba(34, 197, 94, 0.18);
+      --sig-0: #475569;
+      --sig-0-bg: rgba(71, 85, 105, 0.22);
+
+      --fb-1: #fb923c;
+      --fb-0: #9a5b32;
+      --fb-bg: rgba(251, 146, 60, 0.14);
+
+      --danger: #f87171;
+      --danger-bg: rgba(248, 113, 113, 0.16);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.15);
+
+      --ff-fill: #1e293b;
+      --ff-stroke: #cbd5e1;
+      --gate-fill: #291d12;
+      --gate-stroke: #fb923c;
+      --clk-color: #94a3b8;
+
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 18px 20px 44px;
+  }
+
+  .container {
+    max-width: 1320px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  header h1 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  header .subtitle {
+    font-size: 0.88rem;
+    color: var(--text-muted);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: var(--surface);
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .tab-btn {
+    flex: 1 1 auto;
+    min-width: 155px;
+    padding: 9px 14px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--sans);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+  }
+
+  .tab-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .tab-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(37, 99, 235, 0.35);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    font-size: 1rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Controls toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .ctrl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface-2);
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
+  }
+
+  .ctrl-label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  button.btn {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  button.btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+
+  button.btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  button.btn-primary:hover {
+    background: var(--primary-hover);
+    color: #fff;
+  }
+
+  button.btn-active {
+    background: var(--sig-1);
+    border-color: var(--sig-1);
+    color: #fff;
+  }
+
+  button.btn-active:hover {
+    opacity: 0.92;
+    color: #fff;
+  }
+
+  button.btn-sm {
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+
+  select, input[type="text"] {
+    font-family: var(--mono);
+    font-size: 0.88rem;
+    padding: 5px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  input[type="text"] {
+    width: 96px;
+    letter-spacing: 0.12em;
+    font-weight: 700;
+  }
+
+  input[type="range"] {
+    width: 90px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+
+  .segmented {
+    display: inline-flex;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .segmented button {
+    border: none;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 4px 9px;
+    cursor: pointer;
+  }
+
+  .segmented button:last-child {
+    border-right: none;
+  }
+
+  .segmented button.active {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .tap-checks {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tap-checks label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+
+  .tap-checks input[type="checkbox"] {
+    accent-color: var(--fb-1);
+    cursor: pointer;
+  }
+
+  /* Mode info banner */
+  .mode-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border-left: 4px solid var(--primary);
+    font-size: 0.88rem;
+    margin-bottom: 12px;
+  }
+
+  .mode-banner .formula {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--fb-1);
+    background: var(--fb-bg);
+    padding: 2px 8px;
+    border-radius: 5px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .swatch {
+    width: 18px;
+    height: 4px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* SVG Schematic Wrapper */
+  .schematic-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    background: var(--bg);
+    padding: 8px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .schematic-wrap svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    user-select: none;
+  }
+
+  .q-toggle-group {
+    cursor: pointer;
+  }
+
+  .q-toggle-group:hover rect.q-badge-box {
+    stroke-width: 2.2;
+    filter: brightness(1.08);
+  }
+
+  .xin-toggle-group {
+    cursor: pointer;
+  }
+
+  .xin-toggle-group:hover rect {
+    stroke-width: 2.2;
+  }
+
+  /* Grid for History + Analysis */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.05fr 1.25fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 980px) {
+    .two-col {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Tables */
+  .table-scroll {
+    max-height: 310px;
+    overflow: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+  }
+
+  th, td {
+    padding: 7px 10px;
+    text-align: center;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  th {
+    background: var(--surface-2);
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    color: var(--text);
+  }
+
+  td.mono, th.mono {
+    font-family: var(--mono);
+  }
+
+  tr.in-loop {
+    background: var(--sig-1-bg);
+  }
+
+  tr.loop-repeat {
+    background: var(--primary-soft);
+    font-weight: 700;
+  }
+
+  .bit-1 {
+    color: var(--sig-1);
+    font-weight: 700;
+  }
+
+  .bit-0 {
+    color: var(--text-subtle);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+
+  .badge-green {
+    background: var(--sig-1-bg);
+    color: var(--sig-1);
+  }
+
+  .badge-blue {
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+
+  .badge-red {
+    background: var(--danger-bg);
+    color: var(--danger);
+  }
+
+  .badge-orange {
+    background: var(--fb-bg);
+    color: var(--fb-1);
+  }
+
+  /* Sequence 2x display */
+  .seq-2x {
+    font-family: var(--mono);
+    font-size: 0.84rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  .seq-unit {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 4px;
+    border-bottom: 2px solid var(--primary);
+  }
+
+  .seq-sep {
+    color: var(--fb-1);
+    font-weight: 700;
+    margin: 0 3px;
+  }
+
+  /* Timing diagram */
+  .wave-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--bg);
+    padding: 6px;
+  }
+
+  /* Self-start Graph */
+  .self-start-box {
+    margin-top: 12px;
+    border-top: 1px dashed var(--border);
+    padding-top: 12px;
+  }
+
+  .verdict-banner {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .verdict-ok {
+    background: var(--sig-1-bg);
+    border: 1px solid var(--sig-1);
+    color: var(--text);
+  }
+
+  .verdict-no {
+    background: var(--danger-bg);
+    border: 1px solid var(--danger);
+    color: var(--text);
+  }
+
+  .graph-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    background: var(--bg);
+    padding: 8px;
+    display: flex;
+    justify-content: center;
+  }
+
+  /* Summary Reference Table */
+  .ref-table th, .ref-table td {
+    text-align: left;
+    padding: 9px 12px;
+  }
+
+  .ref-table th {
+    position: static;
+  }
+
+  .overline {
+    text-decoration: overline;
+  }
+
+  .msg-error {
+    color: var(--danger);
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Mô phỏng Thanh ghi dịch &amp; Bộ đếm đồng bộ (Hệ thống số)</h1>
+      <div class="subtitle">Sơ đồ nguyên lý D Flip-Flop kích cạnh lên, phân tích chu kỳ 2 vòng &amp; kiểm tra tự khởi động</div>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background: var(--sig-1);"></span> Mức 1 (HIGH)</span>
+      <span class="legend-item"><span class="swatch" style="background: var(--sig-0);"></span> Mức 0 (LOW)</span>
+      <span class="legend-item"><span class="swatch" style="background: var(--fb-1);"></span> Đường hồi tiếp</span>
+      <span class="legend-item">💡 Bấm trực tiếp vào ô <strong>Q</strong> trên mạch để đổi 0/1</span>
+    </div>
+  </header>
+
+  <!-- 5 Circuit Tabs -->
+  <nav class="tabs" id="circuitTabs">
+    <button class="tab-btn active" data-mode="shift">1. Thanh ghi dịch thường</button>
+    <button class="tab-btn" data-mode="ring">2. Bộ đếm vòng (Ring)</button>
+    <button class="tab-btn" data-mode="johnson">3. Bộ đếm Johnson</button>
+    <button class="tab-btn" data-mode="self_ring">4. Vòng tự sửa lỗi</button>
+    <button class="tab-btn" data-mode="lfsr">5. LFSR (XOR)</button>
+  </nav>
+
+  <!-- Main Schematic & Controls Card -->
+  <section class="card">
+    <div class="card-header">
+      <div class="toolbar">
+        <div class="ctrl-group">
+          <button class="btn btn-primary" id="btnClock">Clock ▶</button>
+          <button class="btn" id="btnAuto">⏯ Tự chạy</button>
+          <span class="ctrl-label">Tốc độ:</span>
+          <input type="range" id="speedRange" min="150" max="1400" step="50" value="650" />
+          <span class="ctrl-label" id="speedLabel" style="font-family: var(--mono); min-width: 52px;">650ms</span>
+          <button class="btn" id="btnReset">↺ Reset</button>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Số tầng n:</span>
+          <div class="segmented" id="nSelector">
+            <button data-n="3">3</button>
+            <button data-n="4" class="active">4</button>
+            <button data-n="5">5</button>
+            <button data-n="6">6</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">Mẫu nạp:</span>
+          <input type="text" id="patternInput" value="1000" maxlength="6" placeholder="1000" />
+          <button class="btn btn-sm" id="btnLoad">Nạp</button>
+          <div id="presetBtns" style="display:inline-flex; gap:4px;"></div>
+        </div>
+
+        <!-- Mode-specific controls -->
+        <div class="ctrl-group" id="ctrlShiftIn" style="display: none;">
+          <span class="ctrl-label">Ngõ vào X<sub>in</sub>:</span>
+          <button class="btn btn-sm" id="btnToggleXin">X<sub>in</sub> = 1</button>
+        </div>
+
+        <div class="ctrl-group" id="ctrlJohnsonDir" style="display: none;">
+          <span class="ctrl-label">Chiều dịch:</span>
+          <div class="segmented" id="dirSelector">
+            <button data-dir="forward" class="active">Đi tới (→ MSB)</button>
+            <button data-dir="reverse">Đi lùi (← LSB)</button>
+          </div>
+        </div>
+
+        <div class="ctrl-group" id="ctrlLfsrTaps" style="display: none;">
+          <span class="ctrl-label">Taps XOR:</span>
+          <div class="tap-checks" id="tapCheckboxes"></div>
+        </div>
+      </div>
+      <div id="inputError" class="msg-error"></div>
+    </div>
+
+    <!-- Formula & Theory Note Banner -->
+    <div class="mode-banner" id="modeBanner"></div>
+
+    <!-- 2D SVG Schematic -->
+    <div class="schematic-wrap" id="schematicContainer"></div>
+  </section>
+
+  <!-- Timing Diagram Card -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">📈 Biểu đồ dạng sóng (Timing Diagram)</div>
+      <div style="font-size: 0.82rem; color: var(--text-muted);">
+        Kích cạnh lên CLK (↑) • Trạng thái kế tiếp cập nhật đồng thời cho mọi FF
+      </div>
+    </div>
+    <div class="wave-scroll" id="waveformContainer"></div>
+  </section>
+
+  <!-- State History & Output Period/Frequency Analysis -->
+  <div class="two-col">
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">📋 Bảng lịch sử trạng thái</div>
+        <div id="loopBadge"></div>
+      </div>
+      <div class="table-scroll" id="historyScroll">
+        <table id="historyTable"></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🔍 Phân tích chu kỳ &amp; tần số từng ngõ ra Q<sub>i</sub></div>
+        <span class="badge badge-blue" id="cycleSummaryBadge">MOD = 4</span>
+      </div>
+      <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 10px;">
+        Phương pháp viết 2 vòng liền nhau (<strong>vòng 1 | vòng 2</strong>) để bắt cả chỗ nối cuối → đầu vòng, tìm đoạn lặp ngắn nhất <strong>T</strong>: <code>f = f<sub>CLK</sub> / T</code>, <code>duty = số bit 1 / T</code>.
+      </p>
+      <div class="table-scroll" style="max-height: none;">
+        <table id="analysisTable"></table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Self-Starting Check & Full State Transition Graph -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">🧭 Kiểm tra tính tự khởi động (Toàn bộ 2<sup>n</sup> trạng thái)</div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background: var(--sig-1); height: 10px; width: 10px; border-radius: 50%;"></span> Vòng chính</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--primary); height: 10px; width: 10px; border-radius: 50%;"></span> Nhánh hội tụ vào vòng chính</span>
+          <span class="legend-item"><span class="swatch" style="background: var(--danger); height: 10px; width: 10px; border-radius: 50%;"></span> Vòng phụ / Trạng thái treo</span>
+        </div>
+        <button class="btn btn-primary" id="btnSelfStart">🔎 Kiểm tra tự khởi động</button>
+      </div>
+    </div>
+    <div id="selfStartResult">
+      <div style="font-size: 0.86rem; color: var(--text-muted);">
+        Bấm <strong>"Kiểm tra tự khởi động"</strong> để cho mạch chạy thử từ tất cả 2<sup>n</sup> trạng thái ban đầu và vẽ giản đồ chuyển trạng thái đầy đủ (bấm vào bất kỳ nút trạng thái nào trên giản đồ để nạp trực tiếp vào mạch).
+      </div>
+    </div>
+  </section>
+
+  <!-- Fixed Reference Summary Table -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title">📚 Bảng tổng hợp so sánh các mạch thanh ghi dịch &amp; bộ đếm (n Flip-Flop)</div>
+    </div>
+    <div class="table-scroll" style="max-height: none;">
+      <table class="ref-table">
+        <thead>
+          <tr>
+            <th>Loại (n FF)</th>
+            <th>Hồi tiếp vào Q<sub>0</sub></th>
+            <th>MOD</th>
+            <th>Không dùng</th>
+            <th>Ngõ ra</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Vòng</strong></td>
+            <td class="mono">Q<sub>n−1</sub></td>
+            <td class="mono">n</td>
+            <td class="mono">2<sup>n</sup> − n</td>
+            <td class="mono">f/n, duty 1/n</td>
+          </tr>
+          <tr>
+            <td><strong>Johnson</strong></td>
+            <td class="mono"><span class="overline">Q</span><sub>n−1</sub></td>
+            <td class="mono">2n</td>
+            <td class="mono">2<sup>n</sup> − 2n</td>
+            <td class="mono">f/(2n), duty 50%</td>
+          </tr>
+          <tr>
+            <td><strong>LFSR</strong></td>
+            <td class="mono">XOR các tầng chọn</td>
+            <td class="mono">tối đa 2<sup>n</sup> − 1</td>
+            <td class="mono">00...0 (treo)</td>
+            <td class="mono">không đều</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-top: 10px; font-size: 0.82rem; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 6px 20px;">
+      <span>• <strong>Thanh ghi dịch thường:</strong> D<sub>0</sub> = X<sub>in</sub> (vào nối tiếp), bit ở Q<sub>n−1</sub> bị đẩy ra ngoài và mất đi.</span>
+      <span>• <strong>Bộ đếm vòng tự sửa lỗi:</strong> D<sub>0</sub> = NOR(Q<sub>0</sub>, Q<sub>1</sub>, ..., Q<sub>n−2</sub>), MOD = n, mọi trạng thái đều tự hội tụ về vòng chính.</span>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== APPLICATION STATE ====================
+  const state = {
+    mode: 'shift',       // 'shift' | 'ring' | 'johnson' | 'self_ring' | 'lfsr'
+    n: 4,                // 3..6
+    bits: [1, 0, 0, 0],  // Q0 .. Q(n-1)
+    xIn: 1,              // For 'shift'
+    direction: 'forward',// For 'johnson': 'forward' | 'reverse'
+    taps: [2, 3],        // For 'lfsr': sorted indices in 0..n-1
+    history: [],         // Array of { t, bits: [...], xIn }
+    autoTimer: null,
+    speedMs: 650,
+    selfStartShown: false,
+    animating: false
+  };
+
+  // ==================== DEFAULT CONFIGS ====================
+  function getDefaultTaps(n) {
+    // Maximal-length primitive polynomials for n = 3..6
+    const map = {
+      3: [1, 2], // x^3 + x^2 + 1 -> MOD 7
+      4: [2, 3], // x^4 + x^3 + 1 -> MOD 15
+      5: [2, 4], // x^5 + x^3 + 1 -> MOD 31
+      6: [4, 5]  // x^6 + x^5 + 1 -> MOD 63
+    };
+    return [...(map[n] || [n - 2, n - 1])];
+  }
+
+  function getDefaultPattern(mode, n) {
+    if (mode === 'johnson') {
+      return new Array(n).fill(0);
+    }
+    const arr = new Array(n).fill(0);
+    arr[0] = 1;
+    return arr;
+  }
+
+  function getPresets(mode, n) {
+    const zeros = '0'.repeat(n);
+    const ones = '1'.repeat(n);
+    const oneHot = '1' + '0'.repeat(n - 1);
+    const alt = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? '1' : '0')).join('');
+    const twoBits = n >= 4 ? '10100'.slice(0, n) : '110';
+    if (mode === 'shift') return [oneHot, alt, zeros];
+    if (mode === 'ring') return [oneHot, alt, twoBits, zeros];
+    if (mode === 'johnson') return [zeros, alt, oneHot];
+    if (mode === 'self_ring') return [oneHot, zeros, ones, alt];
+    if (mode === 'lfsr') return [oneHot, alt, zeros];
+    return [oneHot];
+  }
+
+  // ==================== SYNCHRONOUS NEXT-STATE LOGIC ====================
+  // Strictly synchronous: computes ALL next FF outputs simultaneously from current `bits` snapshot
+  function computeNextState(currBits, mode = state.mode, opts = {}) {
+    const n = currBits.length;
+    const next = new Array(n).fill(0);
+    const xIn = opts.xIn !== undefined ? opts.xIn : state.xIn;
+    const direction = opts.direction || state.direction;
+    const taps = opts.taps || state.taps;
+
+    if (mode === 'shift') {
+      next[0] = xIn & 1;
+      for (let i = 1; i < n; i++) next[i] = currBits[i - 1];
+    } else if (mode === 'ring') {
+      next[0] = currBits[n - 1];
+      for (let i = 1; i < n; i++) next[i] = currBits[i - 1];
+    } else if (mode === 'johnson') {
+      if (direction === 'forward') {
+        // Shift toward MSB (Q0 -> Q1 -> ... -> Q(n-1)), Q0 <- ~Q(n-1)
+        next[0] = currBits[n - 1] ^ 1;
+        for (let i = 1; i < n; i++) next[i] = currBits[i - 1];
+      } else {
+        // Shift toward LSB (Q(n-1) -> ... -> Q1 -> Q0), Q(n-1) <- ~Q0
+        next[n - 1] = currBits[0] ^ 1;
+        for (let i = 0; i < n - 1; i++) next[i] = currBits[i + 1];
+      }
+    } else if (mode === 'self_ring') {
+      // D0 = NOR(Q0, Q1, ..., Q(n-2))
+      let anyHigh = 0;
+      for (let i = 0; i <= n - 2; i++) {
+        if (currBits[i] === 1) {
+          anyHigh = 1;
+          break;
+        }
+      }
+      next[0] = anyHigh ? 0 : 1;
+      for (let i = 1; i < n; i++) next[i] = currBits[i - 1];
+    } else if (mode === 'lfsr') {
+      let xorSum = 0;
+      for (const idx of taps) {
+        if (idx >= 0 && idx < n) xorSum ^= currBits[idx];
+      }
+      next[0] = xorSum & 1;
+      for (let i = 1; i < n; i++) next[i] = currBits[i - 1];
+    }
+    return next;
+  }
+
+  function computeFeedbackBit(currBits) {
+    const n = currBits.length;
+    if (state.mode === 'shift') return state.xIn & 1;
+    if (state.mode === 'ring') return currBits[n - 1];
+    if (state.mode === 'johnson') {
+      return state.direction === 'forward' ? (currBits[n - 1] ^ 1) : (currBits[0] ^ 1);
+    }
+    if (state.mode === 'self_ring') {
+      for (let i = 0; i <= n - 2; i++) if (currBits[i] === 1) return 0;
+      return 1;
+    }
+    if (state.mode === 'lfsr') {
+      let x = 0;
+      for (const idx of state.taps) if (idx >= 0 && idx < n) x ^= currBits[idx];
+      return x & 1;
+    }
+    return 0;
+  }
+
+  function getFeedbackLabel() {
+    const n = state.n;
+    if (state.mode === 'shift') return `D0 = Xin (${state.xIn})`;
+    if (state.mode === 'ring') return `D0 = Q${n - 1}`;
+    if (state.mode === 'johnson') {
+      return state.direction === 'forward'
+        ? `D0 = Q̄${n - 1}`
+        : `D${n - 1} = Q̄0`;
+    }
+    if (state.mode === 'self_ring') {
+      const terms = [];
+      for (let i = 0; i <= n - 2; i++) terms.push(`Q${i}`);
+      return `D0 = (${terms.join(' + ')})'`;
+    }
+    if (state.mode === 'lfsr') {
+      if (state.taps.length === 0) return 'D0 = 0';
+      return `D0 = ${state.taps.map(i => `Q${i}`).join(' ⊕ ')}`;
+    }
+    return '';
+  }
+
+  // ==================== HISTORY & CYCLE ANALYSIS ====================
+  function resetHistory(initialBits) {
+    state.bits = [...initialBits];
+    state.history = [{
+      t: 0,
+      bits: [...state.bits],
+      xIn: state.xIn
+    }];
+    document.getElementById('patternInput').value = state.bits.join('');
+    document.getElementById('inputError').textContent = '';
+  }
+
+  function findHistoryLoop() {
+    // Check if any state repeats in history (for shift mode, only meaningful if xIn remained constant)
+    const seen = new Map();
+    for (let i = 0; i < state.history.length; i++) {
+      const key = state.history[i].bits.join('');
+      if (seen.has(key)) {
+        const startIdx = seen.get(key);
+        return {
+          found: true,
+          startIdx,
+          endIdx: i,
+          mod: i - startIdx
+        };
+      }
+      seen.set(key, i);
+    }
+    return { found: false };
+  }
+
+  // Compute exact deterministic cycle starting from current state (for Qi period/frequency analysis)
+  function getSteadyCycleFromCurrent() {
+    const visited = new Map();
+    const seq = [];
+    let curr = [...state.bits];
+    const maxSteps = (1 << state.n) + 2;
+    for (let step = 0; step <= maxSteps; step++) {
+      const key = curr.join('');
+      if (visited.has(key)) {
+        const loopStart = visited.get(key);
+        return {
+          transient: seq.slice(0, loopStart),
+          cycle: seq.slice(loopStart)
+        };
+      }
+      visited.set(key, step);
+      seq.push([...curr]);
+      curr = computeNextState(curr);
+    }
+    return { transient: [], cycle: seq };
+  }
+
+  // Find shortest repeating period T across "cycle1 | cycle2"
+  function analyzeBitSequence(bitArr) {
+    const M = bitArr.length;
+    const str = bitArr.join('');
+    const doubled = str + str;
+    let T = M;
+    for (let len = 1; len <= M; len++) {
+      if (M % len !== 0) continue;
+      let ok = true;
+      for (let i = 0; i < 2 * M - len; i++) {
+        if (doubled[i] !== doubled[i + len]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        T = len;
+        break;
+      }
+    }
+    const unit = str.slice(0, T);
+    const ones = unit.split('').filter(c => c === '1').length;
+    const isConstant = (T === 1);
+    return {
+      M,
+      str,
+      T,
+      unit,
+      ones,
+      isConstant,
+      freqText: isConstant ? `0 (mức hằng ${unit})` : `f_CLK / ${T}`,
+      dutyText: `${ones}/${T} (${((ones / T) * 100).toFixed(1).replace(/\.0$/, '')}%)`
+    };
+  }
+
+  // ==================== SVG SCHEMATIC RENDERER ====================
+  function svgEl(tag, attrs = {}, textContent = null) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, String(v));
+    }
+    if (textContent !== null) el.textContent = textContent;
+    return el;
+  }
+
+  function renderSchematic() {
+    const container = document.getElementById('schematicContainer');
+    const n = state.n;
+    const isRevJohnson = (state.mode === 'johnson' && state.direction === 'reverse');
+    const hasGate = (state.mode === 'self_ring') || (state.mode === 'lfsr' && state.taps.length >= 2);
+
+    const FF_W = 84;
+    const FF_H = 102;
+    const FF_GAP = isRevJohnson ? 68 : 54;
+    const leftMargin = state.mode === 'shift' ? 116 : (hasGate ? 156 : 74);
+    const rightMargin = state.mode === 'shift' ? 105 : 68;
+
+    const topPad = hasGate ? Math.max(122, 64 + n * 12) : (isRevJohnson ? 84 : 68);
+    const ffTop = topPad;
+    const yD = ffTop + 26;
+    const yQ = ffTop + 26;
+    const yClkPin = ffTop + 76;
+    const yQbar = ffTop + 76;
+    const yClkBus = ffTop + FF_H + 40;
+    const svgH = yClkBus + 26;
+    const svgW = leftMargin + n * FF_W + (n - 1) * FF_GAP + rightMargin;
+
+    const ffX = (i) => leftMargin + i * (FF_W + FF_GAP);
+
+    const svg = svgEl('svg', {
+      viewBox: `0 0 ${svgW} ${svgH}`,
+      width: svgW,
+      height: svgH,
+      id: 'schematicSvg'
+    });
+
+    // Defs for crisp arrowheads
+    const defs = svgEl('defs');
+    const addMarker = (id, color) => {
+      const m = svgEl('marker', {
+        id,
+        viewBox: '0 0 10 10',
+        refX: '8',
+        refY: '5',
+        markerWidth: '6',
+        markerHeight: '6',
+        orient: 'auto-start-reverse'
+      });
+      m.appendChild(svgEl('path', { d: 'M 1 1.5 L 9 5 L 1 8.5 z', fill: color }));
+      defs.appendChild(m);
+    };
+    addMarker('arrow-1', 'var(--sig-1)');
+    addMarker('arrow-0', 'var(--sig-0)');
+    addMarker('arrow-fb1', 'var(--fb-1)');
+    addMarker('arrow-fb0', 'var(--fb-0)');
+    addMarker('arrow-clk', 'var(--clk-color)');
+    svg.appendChild(defs);
+
+    const wireColor = (val) => (val === 1 ? 'var(--sig-1)' : 'var(--sig-0)');
+    const fbColor = (val) => (val === 1 ? 'var(--fb-1)' : 'var(--fb-0)');
+    const wireArrow = (val) => (val === 1 ? 'url(#arrow-1)' : 'url(#arrow-0)');
+    const fbArrow = (val) => (val === 1 ? 'url(#arrow-fb1)' : 'url(#arrow-fb0)');
+
+    const animPaths = []; // Store paths for clock slide animation: { points, val, isFb }
+
+    // 1. Common CLK horizontal bus & vertical branches
+    const clkStartX = 24;
+    const clkEndX = ffX(n - 1) - 16;
+    svg.appendChild(svgEl('text', {
+      x: clkStartX,
+      y: yClkBus - 7,
+      fill: 'var(--clk-color)',
+      'font-family': 'var(--mono)',
+      'font-size': '12',
+      'font-weight': '700'
+    }, 'CLK'));
+    // Rising edge symbol near CLK label
+    svg.appendChild(svgEl('polyline', {
+      points: `${clkStartX + 30},${yClkBus - 6} ${clkStartX + 36},${yClkBus - 6} ${clkStartX + 36},${yClkBus - 14} ${clkStartX + 43},${yClkBus - 14}`,
+      fill: 'none',
+      stroke: 'var(--clk-color)',
+      'stroke-width': '1.6'
+    }));
+
+    svg.appendChild(svgEl('line', {
+      x1: clkStartX,
+      y1: yClkBus,
+      x2: clkEndX,
+      y2: yClkBus,
+      stroke: 'var(--clk-color)',
+      'stroke-width': '2',
+      id: 'clkBusLine'
+    }));
+
+    for (let i = 0; i < n; i++) {
+      const tapX = ffX(i) - 16;
+      svg.appendChild(svgEl('polyline', {
+        points: `${tapX},${yClkBus} ${tapX},${yClkPin} ${ffX(i)},${yClkPin}`,
+        fill: 'none',
+        stroke: 'var(--clk-color)',
+        'stroke-width': '1.8'
+      }));
+      if (i < n - 1) {
+        svg.appendChild(svgEl('circle', {
+          cx: tapX,
+          cy: yClkBus,
+          r: '3.6',
+          fill: 'var(--clk-color)'
+        }));
+      }
+    }
+
+    // 2. Inter-FF Data Shift Wires
+    if (!isRevJohnson) {
+      // Forward shift: Q[i] -> D[i+1]
+      for (let i = 0; i < n - 1; i++) {
+        const val = state.bits[i];
+        const x1 = ffX(i) + FF_W;
+        const x2 = ffX(i + 1);
+        svg.appendChild(svgEl('line', {
+          x1,
+          y1: yQ,
+          x2: x2 - 2,
+          y2: yD,
+          stroke: wireColor(val),
+          'stroke-width': val === 1 ? '2.8' : '2.2',
+          'marker-end': wireArrow(val)
+        }));
+        animPaths.push({
+          pts: [[x1, yQ], [x2, yD]],
+          val,
+          isFb: false
+        });
+      }
+    } else {
+      // Reverse Johnson: Q[i+1] -> D[i] via Manhattan loop above FF gap
+      const yRevChannel = ffTop - 22;
+      for (let i = 0; i < n - 1; i++) {
+        const val = state.bits[i + 1];
+        const xSrc = ffX(i + 1) + FF_W;
+        const xDst = ffX(i);
+        // Stub right from Q[i+1], go up to yRevChannel, go left past D[i], go down to yD, go right into D[i]
+        const xRightTurn = xSrc + 14;
+        const xLeftTurn = xDst - 16;
+        const pts = [
+          [xSrc, yQ],
+          [xRightTurn, yQ],
+          [xRightTurn, yRevChannel],
+          [xLeftTurn, yRevChannel],
+          [xLeftTurn, yD],
+          [xDst - 2, yD]
+        ];
+        svg.appendChild(svgEl('polyline', {
+          points: pts.map(p => p.join(',')).join(' '),
+          fill: 'none',
+          stroke: wireColor(val),
+          'stroke-width': val === 1 ? '2.6' : '2.1',
+          'marker-end': wireArrow(val)
+        }));
+        animPaths.push({ pts, val, isFb: false });
+      }
+    }
+
+    // 3. Feedback / Input / Output Wires per Mode
+    const fbVal = computeFeedbackBit(state.bits);
+    const fbExpr = getFeedbackLabel();
+
+    if (state.mode === 'shift') {
+      // Left input Xin -> D0
+      const xInBoxX = 20;
+      const xInBoxY = yD - 15;
+      const valIn = state.xIn & 1;
+      const wireStart = xInBoxX + 54;
+      const wireEnd = ffX(0);
+
+      svg.appendChild(svgEl('line', {
+        x1: wireStart,
+        y1: yD,
+        x2: wireEnd - 2,
+        y2: yD,
+        stroke: fbColor(valIn),
+        'stroke-width': valIn === 1 ? '3' : '2.3',
+        'marker-end': fbArrow(valIn)
+      }));
+      animPaths.push({ pts: [[wireStart, yD], [wireEnd, yD]], val: valIn, isFb: true });
+
+      // Clickable Xin box
+      const gIn = svgEl('g', { class: 'xin-toggle-group', id: 'svgXinToggle' });
+      gIn.appendChild(svgEl('rect', {
+        x: xInBoxX,
+        y: xInBoxY,
+        width: '54',
+        height: '30',
+        rx: '6',
+        fill: valIn === 1 ? 'var(--fb-bg)' : 'var(--surface-2)',
+        stroke: fbColor(valIn),
+        'stroke-width': '1.8'
+      }));
+      gIn.appendChild(svgEl('text', {
+        x: xInBoxX + 27,
+        y: xInBoxY + 19,
+        'text-anchor': 'middle',
+        fill: fbColor(valIn),
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, `Xin=${valIn}`));
+      gIn.appendChild(svgEl('text', {
+        x: xInBoxX + 27,
+        y: xInBoxY - 6,
+        'text-anchor': 'middle',
+        fill: 'var(--text-subtle)',
+        'font-size': '10'
+      }, 'Bấm đổi'));
+      svg.appendChild(gIn);
+
+      // Right output Q(n-1) -> "mất" arrow
+      const lastVal = state.bits[n - 1];
+      const outX1 = ffX(n - 1) + FF_W;
+      const outX2 = outX1 + 64;
+      svg.appendChild(svgEl('line', {
+        x1: outX1,
+        y1: yQ,
+        x2: outX2,
+        y2: yQ,
+        stroke: wireColor(lastVal),
+        'stroke-width': lastVal === 1 ? '2.8' : '2.2',
+        'marker-end': wireArrow(lastVal)
+      }));
+      svg.appendChild(svgEl('text', {
+        x: outX1 + 34,
+        y: yQ - 9,
+        'text-anchor': 'middle',
+        fill: 'var(--danger)',
+        'font-size': '11',
+        'font-weight': '700'
+      }, 'Đẩy ra (mất)'));
+      animPaths.push({ pts: [[outX1, yQ], [outX2, yQ]], val: lastVal, isFb: false });
+    }
+
+    if (state.mode === 'ring') {
+      // Q(n-1) -> top rail -> D0
+      const xSrc = ffX(n - 1) + FF_W;
+      const xRight = xSrc + 28;
+      const yTop = 24;
+      const xLeft = ffX(0) - 24;
+      const pts = [
+        [xSrc, yQ],
+        [xRight, yQ],
+        [xRight, yTop],
+        [xLeft, yTop],
+        [xLeft, yD],
+        [ffX(0) - 2, yD]
+      ];
+      svg.appendChild(svgEl('polyline', {
+        points: pts.map(p => p.join(',')).join(' '),
+        fill: 'none',
+        stroke: fbColor(fbVal),
+        'stroke-width': fbVal === 1 ? '3' : '2.3',
+        'marker-end': fbArrow(fbVal)
+      }));
+      svg.appendChild(svgEl('text', {
+        x: (xLeft + xRight) / 2,
+        y: yTop - 7,
+        'text-anchor': 'middle',
+        fill: fbColor(fbVal),
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, `${fbExpr} = ${fbVal}`));
+      animPaths.push({ pts, val: fbVal, isFb: true });
+    }
+
+    if (state.mode === 'johnson') {
+      if (state.direction === 'forward') {
+        // Qbar(n-1) -> top rail -> D0
+        const xSrc = ffX(n - 1) + FF_W;
+        const xRight = xSrc + 28;
+        const yTop = 24;
+        const xLeft = ffX(0) - 24;
+        const pts = [
+          [xSrc, yQbar],
+          [xRight, yQbar],
+          [xRight, yTop],
+          [xLeft, yTop],
+          [xLeft, yD],
+          [ffX(0) - 2, yD]
+        ];
+        svg.appendChild(svgEl('polyline', {
+          points: pts.map(p => p.join(',')).join(' '),
+          fill: 'none',
+          stroke: fbColor(fbVal),
+          'stroke-width': fbVal === 1 ? '3' : '2.3',
+          'marker-end': fbArrow(fbVal)
+        }));
+        svg.appendChild(svgEl('text', {
+          x: (xLeft + xRight) / 2,
+          y: yTop - 7,
+          'text-anchor': 'middle',
+          fill: fbColor(fbVal),
+          'font-family': 'var(--mono)',
+          'font-size': '12',
+          'font-weight': '700'
+        }, `${fbExpr} = ${fbVal}`));
+        animPaths.push({ pts, val: fbVal, isFb: true });
+      } else {
+        // Reverse Johnson: Qbar0 -> top rail -> D(n-1)
+        const xSrc = ffX(0) + FF_W;
+        const xRiser = xSrc + 8; // Cleanly left of xSrc + 14 used by Q1->D0
+        const yTop = 22;
+        const xDrop = ffX(n - 1) - 24;
+        const pts = [
+          [xSrc, yQbar],
+          [xRiser, yQbar],
+          [xRiser, yTop],
+          [xDrop, yTop],
+          [xDrop, yD],
+          [ffX(n - 1) - 2, yD]
+        ];
+        svg.appendChild(svgEl('polyline', {
+          points: pts.map(p => p.join(',')).join(' '),
+          fill: 'none',
+          stroke: fbColor(fbVal),
+          'stroke-width': fbVal === 1 ? '3' : '2.3',
+          'marker-end': fbArrow(fbVal)
+        }));
+        svg.appendChild(svgEl('text', {
+          x: (xRiser + xDrop) / 2,
+          y: yTop - 7,
+          'text-anchor': 'middle',
+          fill: fbColor(fbVal),
+          'font-family': 'var(--mono)',
+          'font-size': '12',
+          'font-weight': '700'
+        }, `${fbExpr} = ${fbVal}`));
+        animPaths.push({ pts, val: fbVal, isFb: true });
+      }
+    }
+
+    if (state.mode === 'self_ring' || state.mode === 'lfsr') {
+      const tapIndices = state.mode === 'self_ring'
+        ? Array.from({ length: n - 1 }, (_, i) => i)
+        : [...state.taps];
+
+      if (tapIndices.length === 0) {
+        // Constant 0 into D0
+        const xZero = ffX(0) - 52;
+        svg.appendChild(svgEl('line', {
+          x1: xZero + 22,
+          y1: yD,
+          x2: ffX(0) - 2,
+          y2: yD,
+          stroke: fbColor(0),
+          'stroke-width': '2.3',
+          'marker-end': fbArrow(0)
+        }));
+        svg.appendChild(svgEl('text', {
+          x: xZero + 10,
+          y: yD + 4,
+          'text-anchor': 'middle',
+          fill: fbColor(0),
+          'font-family': 'var(--mono)',
+          'font-size': '12',
+          'font-weight': '700'
+        }, '0'));
+      } else if (tapIndices.length === 1) {
+        // Single tap direct wire to D0
+        const k = tapIndices[0];
+        const val = state.bits[k];
+        const xSrc = ffX(k) + FF_W + 14;
+        const yTop = 26;
+        const xLeft = ffX(0) - 24;
+        const pts = [
+          [xSrc, yQ],
+          [xSrc, yTop],
+          [xLeft, yTop],
+          [xLeft, yD],
+          [ffX(0) - 2, yD]
+        ];
+        svg.appendChild(svgEl('circle', { cx: xSrc, cy: yQ, r: '3.6', fill: wireColor(val) }));
+        svg.appendChild(svgEl('polyline', {
+          points: pts.map(p => p.join(',')).join(' '),
+          fill: 'none',
+          stroke: fbColor(val),
+          'stroke-width': val === 1 ? '3' : '2.3',
+          'marker-end': fbArrow(val)
+        }));
+        svg.appendChild(svgEl('text', {
+          x: (xLeft + xSrc) / 2,
+          y: yTop - 7,
+          'text-anchor': 'middle',
+          fill: fbColor(val),
+          'font-family': 'var(--mono)',
+          'font-size': '12',
+          'font-weight': '700'
+        }, `${fbExpr} = ${val}`));
+        animPaths.push({ pts, val, isFb: true });
+      } else {
+        // Multi-input ANSI NOR or XOR Gate positioned above-left of FF0
+        const numIn = tapIndices.length;
+        const gateH = Math.max(44, numIn * 14 + 14);
+        const gateW = 46;
+        const gateX = 56;
+        const gateY = Math.max(24, (ffTop - gateH) / 2 + 4);
+        const gateCy = gateY + gateH / 2;
+        const isNor = (state.mode === 'self_ring');
+
+        // Draw wires from each tapped Q[k] to left pins of gate
+        tapIndices.forEach((k, idx) => {
+          const val = state.bits[k];
+          const xTap = ffX(k) + FF_W + 12 + idx * 5;
+          const yTrack = 14 + idx * 10;
+          const xDrop = gateX - 10 - (numIn - 1 - idx) * 6;
+          const yPin = gateY + ((idx + 1) * gateH) / (numIn + 1);
+          // For ANSI curved left edge, extend slightly inside shield to meet curve cleanly
+          const xPinIntoGate = isNor ? gateX + 6 : gateX + 2;
+
+          const pts = [
+            [xTap, yQ],
+            [xTap, yTrack],
+            [xDrop, yTrack],
+            [xDrop, yPin],
+            [xPinIntoGate, yPin]
+          ];
+
+          svg.appendChild(svgEl('polyline', {
+            points: pts.map(p => p.join(',')).join(' '),
+            fill: 'none',
+            stroke: wireColor(val),
+            'stroke-width': val === 1 ? '2.4' : '1.9'
+          }));
+          // Junction dot on Q wire
+          svg.appendChild(svgEl('circle', {
+            cx: xTap,
+            cy: yQ,
+            r: '3.5',
+            fill: wireColor(val)
+          }));
+          animPaths.push({ pts, val, isFb: false });
+        });
+
+        // Draw ANSI Gate Body (NOR or XOR)
+        const gGate = svgEl('g');
+        if (isNor) {
+          // ANSI OR shield + output bubble
+          const d = `M ${gateX} ${gateY} Q ${gateX + gateW * 0.55} ${gateY} ${gateX + gateW} ${gateCy} Q ${gateX + gateW * 0.55} ${gateY + gateH} ${gateX} ${gateY + gateH} Q ${gateX + 12} ${gateCy} ${gateX} ${gateY} Z`;
+          gGate.appendChild(svgEl('path', {
+            d,
+            fill: 'var(--gate-fill)',
+            stroke: 'var(--gate-stroke)',
+            'stroke-width': '2'
+          }));
+          // Negation bubble
+          gGate.appendChild(svgEl('circle', {
+            cx: gateX + gateW + 5,
+            cy: gateCy,
+            r: '4.5',
+            fill: 'var(--gate-fill)',
+            stroke: 'var(--gate-stroke)',
+            'stroke-width': '2'
+          }));
+          gGate.appendChild(svgEl('text', {
+            x: gateX + gateW * 0.45,
+            y: gateCy + 4,
+            'text-anchor': 'middle',
+            fill: 'var(--gate-stroke)',
+            'font-family': 'var(--mono)',
+            'font-size': '10',
+            'font-weight': '700'
+          }, 'NOR'));
+        } else {
+          // ANSI XOR shield + extra curved input bar on left
+          const d = `M ${gateX + 6} ${gateY} Q ${gateX + 6 + gateW * 0.55} ${gateY} ${gateX + 6 + gateW} ${gateCy} Q ${gateX + 6 + gateW * 0.55} ${gateY + gateH} ${gateX + 6} ${gateY + gateH} Q ${gateX + 18} ${gateCy} ${gateX + 6} ${gateY} Z`;
+          const bar = `M ${gateX} ${gateY} Q ${gateX + 12} ${gateCy} ${gateX} ${gateY + gateH}`;
+          gGate.appendChild(svgEl('path', {
+            d: bar,
+            fill: 'none',
+            stroke: 'var(--gate-stroke)',
+            'stroke-width': '2'
+          }));
+          gGate.appendChild(svgEl('path', {
+            d,
+            fill: 'var(--gate-fill)',
+            stroke: 'var(--gate-stroke)',
+            'stroke-width': '2'
+          }));
+          gGate.appendChild(svgEl('text', {
+            x: gateX + 6 + gateW * 0.45,
+            y: gateCy + 4,
+            'text-anchor': 'middle',
+            fill: 'var(--gate-stroke)',
+            'font-family': 'var(--mono)',
+            'font-size': '10',
+            'font-weight': '700'
+          }, 'XOR'));
+        }
+        svg.appendChild(gGate);
+
+        // Output of gate -> D0 (Manhattan)
+        const gateOutX = isNor ? (gateX + gateW + 9.5) : (gateX + 6 + gateW);
+        const xToD0 = ffX(0) - 22;
+        const outPts = [
+          [gateOutX, gateCy],
+          [xToD0, gateCy],
+          [xToD0, yD],
+          [ffX(0) - 2, yD]
+        ];
+        svg.appendChild(svgEl('polyline', {
+          points: outPts.map(p => p.join(',')).join(' '),
+          fill: 'none',
+          stroke: fbColor(fbVal),
+          'stroke-width': fbVal === 1 ? '3' : '2.3',
+          'marker-end': fbArrow(fbVal)
+        }));
+        svg.appendChild(svgEl('text', {
+          x: gateOutX + 6,
+          y: gateCy - 7,
+          fill: fbColor(fbVal),
+          'font-family': 'var(--mono)',
+          'font-size': '11.5',
+          'font-weight': '700'
+        }, `${fbExpr} = ${fbVal}`));
+        animPaths.push({ pts: outPts, val: fbVal, isFb: true });
+      }
+    }
+
+    // 4. Draw D Flip-Flop Blocks & Interactive Q Value Badges
+    for (let i = 0; i < n; i++) {
+      const x = ffX(i);
+      const y = ffTop;
+      const qVal = state.bits[i];
+      const qBarVal = qVal ^ 1;
+
+      const gFF = svgEl('g');
+
+      // Main FF rectangle
+      gFF.appendChild(svgEl('rect', {
+        x,
+        y,
+        width: FF_W,
+        height: FF_H,
+        rx: '4',
+        fill: 'var(--ff-fill)',
+        stroke: 'var(--ff-stroke)',
+        'stroke-width': '2'
+      }));
+
+      // Pin labels inside FF: D (top-left), CLK triangle (bottom-left), Q (top-right), Qbar (bottom-right)
+      gFF.appendChild(svgEl('text', {
+        x: x + 10,
+        y: yD + 4,
+        fill: 'var(--text)',
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, 'D'));
+
+      // Clock triangle ▷
+      gFF.appendChild(svgEl('polyline', {
+        points: `${x},${yClkPin - 6} ${x + 10},${yClkPin} ${x},${yClkPin + 6}`,
+        fill: 'none',
+        stroke: 'var(--ff-stroke)',
+        'stroke-width': '1.8'
+      }));
+      gFF.appendChild(svgEl('text', {
+        x: x + 14,
+        y: yClkPin + 4,
+        fill: 'var(--text-muted)',
+        'font-family': 'var(--mono)',
+        'font-size': '10.5',
+        'font-weight': '700'
+      }, 'CLK'));
+
+      // Q label
+      gFF.appendChild(svgEl('text', {
+        x: x + FF_W - 11,
+        y: yQ + 4,
+        'text-anchor': 'end',
+        fill: 'var(--text)',
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, 'Q'));
+
+      // Qbar label with crisp SVG overline
+      gFF.appendChild(svgEl('text', {
+        x: x + FF_W - 11,
+        y: yQbar + 4,
+        'text-anchor': 'end',
+        fill: 'var(--text-muted)',
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, 'Q'));
+      gFF.appendChild(svgEl('line', {
+        x1: x + FF_W - 19,
+        y1: yQbar - 7,
+        x2: x + FF_W - 10,
+        y2: yQbar - 7,
+        stroke: 'var(--text-muted)',
+        'stroke-width': '1.4'
+      }));
+
+      // Center subtle Q_i subscript inside block
+      gFF.appendChild(svgEl('text', {
+        x: x + FF_W / 2,
+        y: y + FF_H / 2 + 4,
+        'text-anchor': 'middle',
+        fill: 'var(--text-subtle)',
+        'font-family': 'var(--mono)',
+        'font-size': '11'
+      }, `Q${i}`));
+
+      // FF Name BELOW the block (FF0, FF1, ...)
+      gFF.appendChild(svgEl('text', {
+        x: x + FF_W / 2,
+        y: y + FF_H + 17,
+        'text-anchor': 'middle',
+        fill: 'var(--text)',
+        'font-family': 'var(--mono)',
+        'font-size': '12.5',
+        'font-weight': '700'
+      }, `FF${i}`));
+
+      // Small Qbar value indicator near bottom-right pin (helpful for Johnson)
+      if (state.mode === 'johnson') {
+        gFF.appendChild(svgEl('text', {
+          x: x + FF_W + 7,
+          y: yQbar + 14,
+          fill: qBarVal === 1 ? 'var(--fb-1)' : 'var(--text-subtle)',
+          'font-family': 'var(--mono)',
+          'font-size': '10.5',
+          'font-weight': '700'
+        }, `Q̄=${qBarVal}`));
+      }
+
+      // Interactive Q value box near Q output pin
+      const badgeX = x + FF_W + 6;
+      const badgeY = yQ - 26;
+      const gBadge = svgEl('g', {
+        class: 'q-toggle-group',
+        'data-idx': i
+      });
+      gBadge.appendChild(svgEl('title', `Bấm để đổi bit Q${i} (0 ↔ 1)`));
+      gBadge.appendChild(svgEl('rect', {
+        class: 'q-badge-box',
+        x: badgeX,
+        y: badgeY,
+        width: '22',
+        height: '20',
+        rx: '5',
+        fill: qVal === 1 ? 'var(--sig-1)' : 'var(--surface-2)',
+        stroke: qVal === 1 ? 'var(--sig-1)' : 'var(--border)',
+        'stroke-width': '1.5'
+      }));
+      gBadge.appendChild(svgEl('text', {
+        x: badgeX + 11,
+        y: badgeY + 14,
+        'text-anchor': 'middle',
+        fill: qVal === 1 ? '#ffffff' : 'var(--text)',
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, String(qVal)));
+
+      gFF.appendChild(gBadge);
+      svg.appendChild(gFF);
+    }
+
+    // Store animation paths on SVG element for clock pulse animation
+    svg._animPaths = animPaths;
+
+    container.innerHTML = '';
+    container.appendChild(svg);
+
+    // Attach click handlers for Q badges & Xin toggle
+    svg.querySelectorAll('.q-toggle-group').forEach(el => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.getAttribute('data-idx'));
+        const newBits = [...state.bits];
+        newBits[idx] ^= 1;
+        resetHistory(newBits);
+        renderAll();
+      });
+    });
+
+    const svgXin = svg.getElementById('svgXinToggle');
+    if (svgXin) {
+      svgXin.addEventListener('click', () => {
+        state.xIn ^= 1;
+        renderAll();
+      });
+    }
+  }
+
+  // Short signal slide animation when CLK fires
+  function playClockPulseAnimation(oldBits) {
+    const svg = document.getElementById('schematicSvg');
+    if (!svg || !svg._animPaths) return;
+
+    const duration = Math.min(280, Math.max(110, state.speedMs * 0.45));
+    const pulses = [];
+
+    svg._animPaths.forEach(item => {
+      const pts = item.pts;
+      if (!pts || pts.length < 2) return;
+      // Compute total Manhattan length
+      let totalLen = 0;
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const dx = pts[i + 1][0] - pts[i][0];
+        const dy = pts[i + 1][1] - pts[i][1];
+        const len = Math.hypot(dx, dy);
+        segs.push({ x1: pts[i][0], y1: pts[i][1], dx, dy, len, start: totalLen });
+        totalLen += len;
+      }
+      if (totalLen <= 0) return;
+
+      const dot = svgEl('circle', {
+        cx: pts[0][0],
+        cy: pts[0][1],
+        r: item.val === 1 ? '5.2' : '4',
+        fill: item.isFb
+          ? (item.val === 1 ? 'var(--fb-1)' : 'var(--fb-0)')
+          : (item.val === 1 ? 'var(--sig-1)' : 'var(--text-subtle)'),
+        stroke: 'var(--surface)',
+        'stroke-width': '1.5'
+      });
+      svg.appendChild(dot);
+      pulses.push({ dot, segs, totalLen });
+    });
+
+    const startTime = performance.now();
+    function tick(now) {
+      const t = Math.min(1, (now - startTime) / duration);
+      // Ease out cubic
+      const ease = 1 - Math.pow(1 - t, 3);
+      for (const p of pulses) {
+        const targetDist = ease * p.totalLen;
+        let seg = p.segs[p.segs.length - 1];
+        for (const s of p.segs) {
+          if (targetDist <= s.start + s.len) {
+            seg = s;
+            break;
+          }
+        }
+        const localT = seg.len > 0 ? (targetDist - seg.start) / seg.len : 1;
+        p.dot.setAttribute('cx', seg.x1 + seg.dx * localT);
+        p.dot.setAttribute('cy', seg.y1 + seg.dy * localT);
+      }
+      if (t < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        for (const p of pulses) {
+          if (p.dot.parentNode) p.dot.parentNode.removeChild(p.dot);
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ==================== TIMING DIAGRAM (SVG) ====================
+  function renderWaveform() {
+    const container = document.getElementById('waveformContainer');
+    const hist = state.history;
+    const n = state.n;
+    const showXin = (state.mode === 'shift');
+
+    const signals = [];
+    if (showXin) {
+      signals.push({ name: 'Xin', color: 'var(--fb-1)', values: hist.map(h => h.xIn) });
+    }
+    for (let i = 0; i < n; i++) {
+      signals.push({
+        name: `Q${i}`,
+        color: 'var(--sig-1)',
+        values: hist.map(h => h.bits[i])
+      });
+    }
+
+    const labelW = 62;
+    const stepW = 54;
+    const cols = Math.max(hist.length, 8);
+    const svgW = labelW + cols * stepW + 24;
+    const rowH = 38;
+    const topPad = 24;
+    const svgH = topPad + (signals.length + 1) * rowH + 10;
+
+    const svg = svgEl('svg', {
+      width: svgW,
+      height: svgH,
+      viewBox: `0 0 ${svgW} ${svgH}`
+    });
+
+    // Vertical dashed gridlines at each active rising clock edge t = 0, 1, 2...
+    for (let t = 0; t < hist.length; t++) {
+      const x = labelW + t * stepW;
+      svg.appendChild(svgEl('line', {
+        x1: x,
+        y1: topPad - 6,
+        x2: x,
+        y2: svgH - 8,
+        stroke: 'var(--border)',
+        'stroke-dasharray': '3,3',
+        'stroke-width': '1'
+      }));
+      svg.appendChild(svgEl('text', {
+        x: x + stepW / 2,
+        y: 14,
+        'text-anchor': 'middle',
+        fill: 'var(--text-subtle)',
+        'font-family': 'var(--mono)',
+        'font-size': '10.5'
+      }, `t=${t}`));
+    }
+
+    // Row 0: CLK square wave (rising edge at x = labelW + t * stepW)
+    const clkYHi = topPad + 6;
+    const clkYLo = topPad + 26;
+    svg.appendChild(svgEl('text', {
+      x: 10,
+      y: topPad + 20,
+      fill: 'var(--clk-color)',
+      'font-family': 'var(--mono)',
+      'font-size': '12',
+      'font-weight': '700'
+    }, 'CLK'));
+
+    let clkPts = `${labelW - 14},${clkYLo} `;
+    for (let t = 0; t < hist.length; t++) {
+      const x0 = labelW + t * stepW;
+      const xMid = x0 + stepW * 0.5;
+      const x1 = x0 + stepW;
+      clkPts += `${x0},${clkYLo} ${x0},${clkYHi} ${xMid},${clkYHi} ${xMid},${clkYLo} ${x1},${clkYLo} `;
+      // Rising edge small arrow marker on t >= 1
+      if (t >= 1) {
+        svg.appendChild(svgEl('polygon', {
+          points: `${x0},${clkYHi + 5} ${x0 - 3.5},${clkYHi + 12} ${x0 + 3.5},${clkYHi + 12}`,
+          fill: 'var(--primary)'
+        }));
+      }
+    }
+    svg.appendChild(svgEl('polyline', {
+      points: clkPts.trim(),
+      fill: 'none',
+      stroke: 'var(--clk-color)',
+      'stroke-width': '1.8'
+    }));
+
+    // Data Signal Rows
+    signals.forEach((sig, sIdx) => {
+      const rowTop = topPad + (sIdx + 1) * rowH;
+      const yHi = rowTop + 6;
+      const yLo = rowTop + 26;
+
+      svg.appendChild(svgEl('text', {
+        x: 10,
+        y: rowTop + 20,
+        fill: 'var(--text)',
+        'font-family': 'var(--mono)',
+        'font-size': '12',
+        'font-weight': '700'
+      }, sig.name));
+
+      // Baseline guide
+      svg.appendChild(svgEl('line', {
+        x1: labelW,
+        y1: yLo,
+        x2: labelW + hist.length * stepW,
+        y2: yLo,
+        stroke: 'var(--border-subtle)',
+        'stroke-width': '1'
+      }));
+
+      for (let t = 0; t < hist.length; t++) {
+        const val = sig.values[t];
+        const x0 = labelW + t * stepW;
+        const x1 = x0 + stepW;
+        const y = val === 1 ? yHi : yLo;
+
+        // Vertical transition edge from previous sample
+        if (t > 0 && sig.values[t - 1] !== val) {
+          svg.appendChild(svgEl('line', {
+            x1: x0,
+            y1: sig.values[t - 1] === 1 ? yHi : yLo,
+            x2: x0,
+            y2: y,
+            stroke: sig.color,
+            'stroke-width': '2.2'
+          }));
+        }
+
+        // Horizontal level segment
+        svg.appendChild(svgEl('line', {
+          x1: x0,
+          y1: y,
+          x2: x1,
+          y2: y,
+          stroke: val === 1 ? sig.color : 'var(--sig-0)',
+          'stroke-width': val === 1 ? '2.6' : '1.8'
+        }));
+
+        // Bit value label inside waveform
+        svg.appendChild(svgEl('text', {
+          x: x0 + stepW / 2,
+          y: yHi + 14,
+          'text-anchor': 'middle',
+          fill: val === 1 ? sig.color : 'var(--text-subtle)',
+          'font-family': 'var(--mono)',
+          'font-size': '10.5',
+          'font-weight': val === 1 ? '700' : '400'
+        }, String(val)));
+      }
+    });
+
+    container.innerHTML = '';
+    container.appendChild(svg);
+    container.scrollLeft = container.scrollWidth;
+  }
+
+  // ==================== STATE HISTORY & ANALYSIS TABLES ====================
+  function renderTables() {
+    const n = state.n;
+    const hist = state.history;
+    const loopInfo = findHistoryLoop();
+
+    // Loop Badge
+    const loopBadge = document.getElementById('loopBadge');
+    if (loopInfo.found && !(state.mode === 'shift' && hist.some(h => h.xIn !== hist[0].xIn))) {
+      loopBadge.innerHTML = `<span class="badge badge-green">Vòng lặp phát hiện: MOD = ${loopInfo.mod}</span>`;
+    } else {
+      loopBadge.innerHTML = `<span class="badge badge-blue">Đã chạy: ${hist.length - 1} xung CLK</span>`;
+    }
+
+    // History Table
+    const hTable = document.getElementById('historyTable');
+    let thead = '<thead><tr><th>Xung (t)</th>';
+    if (state.mode === 'shift') thead += '<th>X<sub>in</sub></th>';
+    for (let i = 0; i < n; i++) thead += `<th>Q<sub>${i}</sub></th>`;
+    thead += '<th>Trạng thái</th><th>Thập phân</th></tr></thead>';
+
+    let tbody = '<tbody>';
+    hist.forEach((row, idx) => {
+      let trClass = '';
+      let tag = '';
+      if (loopInfo.found && !(state.mode === 'shift' && hist.some(h => h.xIn !== hist[0].xIn))) {
+        if (idx >= loopInfo.startIdx && idx < loopInfo.endIdx) {
+          trClass = 'in-loop';
+        } else if (idx === loopInfo.endIdx) {
+          trClass = 'loop-repeat';
+          tag = ` ↺ lặp t=${loopInfo.startIdx}`;
+        }
+      }
+      const binStr = row.bits.join('');
+      const decVal = parseInt(binStr, 2);
+      tbody += `<tr class="${trClass}">`;
+      tbody += `<td class="mono">${row.t}${tag}</td>`;
+      if (state.mode === 'shift') {
+        tbody += `<td class="mono ${row.xIn ? 'bit-1' : 'bit-0'}">${row.xIn}</td>`;
+      }
+      for (let i = 0; i < n; i++) {
+        const b = row.bits[i];
+        tbody += `<td class="mono ${b ? 'bit-1' : 'bit-0'}">${b}</td>`;
+      }
+      tbody += `<td class="mono">${binStr}</td>`;
+      tbody += `<td class="mono">${decVal}</td>`;
+      tbody += '</tr>';
+    });
+    tbody += '</tbody>';
+    hTable.innerHTML = thead + tbody;
+
+    const hScroll = document.getElementById('historyScroll');
+    hScroll.scrollTop = hScroll.scrollHeight;
+
+    // Output Period & Frequency Analysis (2x Cycle Concatenation)
+    const { transient, cycle } = getSteadyCycleFromCurrent();
+    const M = cycle.length;
+    document.getElementById('cycleSummaryBadge').textContent =
+      transient.length > 0
+        ? `Quá độ ${transient.length} xung → Vòng MOD = ${M}`
+        : `Vòng hiện tại: MOD = ${M}`;
+
+    const aTable = document.getElementById('analysisTable');
+    let aHtml = `<thead><tr>
+      <th>Ngõ ra</th>
+      <th style="text-align:left;">Viết 2 lần (vòng 1 | vòng 2)</th>
+      <th>T (CLK)</th>
+      <th>Tần số</th>
+      <th>Duty cycle</th>
+    </tr></thead><tbody>`;
+
+    for (let i = 0; i < n; i++) {
+      const bitSeq = cycle.map(s => s[i]);
+      const res = analyzeBitSequence(bitSeq);
+      // Highlight first repeating unit of length T in cycle 1
+      const c1Head = res.str.slice(0, res.T);
+      const c1Tail = res.str.slice(res.T);
+      const twoCycleHtml = `<span class="seq-unit" title="Chu kỳ cơ sở T = ${res.T}">${c1Head}</span>${c1Tail}<span class="seq-sep">|</span>${res.str}`;
+
+      aHtml += `<tr>
+        <td class="mono"><strong>Q<sub>${i}</sub></strong></td>
+        <td style="text-align:left;"><span class="seq-2x">${twoCycleHtml}</span></td>
+        <td class="mono"><strong>${res.T}</strong></td>
+        <td class="mono">${res.freqText}</td>
+        <td class="mono">${res.dutyText}</td>
+      </tr>`;
+    }
+    aHtml += '</tbody>';
+    aTable.innerHTML = aHtml;
+  }
+
+  // ==================== SELF-STARTING ANALYSIS & 2^n STATE GRAPH ====================
+  function analyzeSelfStarting() {
+    const n = state.n;
+    const total = 1 << n;
+    const nextOf = new Array(total);
+
+    for (let s = 0; s < total; s++) {
+      const bits = Array.from({ length: n }, (_, i) => (s >> (n - 1 - i)) & 1);
+      const nxtBits = computeNextState(bits);
+      nextOf[s] = parseInt(nxtBits.join(''), 2);
+    }
+
+    // Find all directed cycles using standard functional graph traversal
+    const visitState = new Array(total).fill(0); // 0=unvisited, 1=visiting, 2=visited
+    const cycles = []; // Array of arrays of state ints
+    const inCycle = new Array(total).fill(false);
+
+    for (let start = 0; start < total; start++) {
+      if (visitState[start] !== 0) continue;
+      const path = [];
+      const pathPos = new Map();
+      let curr = start;
+      while (visitState[curr] === 0) {
+        visitState[curr] = 1;
+        pathPos.set(curr, path.length);
+        path.push(curr);
+        curr = nextOf[curr];
+      }
+      if (visitState[curr] === 1) {
+        const cStart = pathPos.get(curr);
+        const cyc = path.slice(cStart);
+        cycles.push(cyc);
+        for (const node of cyc) inCycle[node] = true;
+      }
+      for (const node of path) visitState[node] = 2;
+    }
+
+    // Identify Main Cycle
+    let mainCycle = cycles[0];
+    if (state.mode === 'ring' || state.mode === 'self_ring') {
+      // Standard 1-hot cycle containing 100..0 = (1 << (n - 1))
+      const target = 1 << (n - 1);
+      mainCycle = cycles.find(c => c.includes(target)) || cycles.reduce((a, b) => (b.length > a.length ? b : a), cycles[0]);
+    } else if (state.mode === 'johnson') {
+      // Standard 2n cycle containing 000..0 = 0
+      mainCycle = cycles.find(c => c.includes(0)) || cycles.reduce((a, b) => (b.length > a.length ? b : a), cycles[0]);
+    } else if (state.mode === 'lfsr') {
+      // Longest non-zero cycle
+      const nonZero = cycles.filter(c => !(c.length === 1 && c[0] === 0));
+      mainCycle = nonZero.length > 0
+        ? nonZero.reduce((a, b) => (b.length > a.length ? b : a), nonZero[0])
+        : cycles[0];
+    } else if (state.mode === 'shift') {
+      // With constant Xin, converges to all-Xin state
+      const target = state.xIn === 1 ? (total - 1) : 0;
+      mainCycle = cycles.find(c => c.includes(target)) || cycles[0];
+    }
+
+    const mainSet = new Set(mainCycle);
+    // Determine which states converge into mainCycle vs trapped in other cycles
+    const reachesMain = new Array(total).fill(false);
+    for (let s = 0; s < total; s++) {
+      let curr = s;
+      for (let step = 0; step <= total; step++) {
+        if (mainSet.has(curr)) {
+          reachesMain[s] = true;
+          break;
+        }
+        curr = nextOf[curr];
+      }
+    }
+
+    const isSelfStarting = reachesMain.every(Boolean);
+    const otherCycles = cycles.filter(c => c !== mainCycle);
+
+    renderSelfStartUI({
+      n,
+      total,
+      nextOf,
+      mainCycle,
+      otherCycles,
+      mainSet,
+      reachesMain,
+      isSelfStarting
+    });
+  }
+
+  function renderSelfStartUI(info) {
+    const { n, total, nextOf, mainCycle, otherCycles, mainSet, reachesMain, isSelfStarting } = info;
+    const resultDiv = document.getElementById('selfStartResult');
+
+    let verdictHtml = '';
+    if (state.mode === 'shift') {
+      verdictHtml = `<div class="verdict-banner verdict-ok">
+        <span>ℹ️ <strong>Thanh ghi dịch thường (giữ cố định X<sub>in</sub> = ${state.xIn}):</strong> Sau tối đa ${n} xung, mọi trạng thái đều bị đẩy hết ra ngoài và hội tụ về <code>${String(state.xIn).repeat(n)}</code> (trạng thái thực tế phụ thuộc chuỗi dữ liệu X<sub>in</sub> đưa vào).</span>
+      </div>`;
+    } else if (isSelfStarting) {
+      verdictHtml = `<div class="verdict-banner verdict-ok">
+        <span>✅ <strong>KẾT LUẬN: Mạch CÓ TỰ KHỞI ĐỘNG!</strong> Tất cả ${total}/${total} trạng thái đều hội tụ về vòng đếm chính <strong>MOD = ${mainCycle.length}</strong>.</span>
+        <span class="badge badge-green">Tự khởi động: CÓ</span>
+      </div>`;
+    } else {
+      const trappedCount = reachesMain.filter(v => !v).length;
+      const extraDesc = state.mode === 'lfsr'
+        ? `Trạng thái <code>${'0'.repeat(n)}</code> bị treo (lock-up)${otherCycles.length > 1 ? ` và còn ${otherCycles.length - 1} vòng phụ khác` : ''}.`
+        : `Có ${trappedCount} trạng thái (${total} − ${mainCycle.length}) nằm ở ${otherCycles.length} vòng phụ / trạng thái treo ngoài vòng chính.`;
+      verdictHtml = `<div class="verdict-banner verdict-no">
+        <span>❌ <strong>KẾT LUẬN: Mạch KHÔNG TỰ KHỞI ĐỘNG!</strong> ${extraDesc}</span>
+        <span class="badge badge-red">Tự khởi động: KHÔNG</span>
+      </div>`;
+    }
+
+    // Build SVG State Transition Diagram for all 2^n states
+    const pos = new Map();
+    const nodeR = n <= 4 ? 22 : (n === 5 ? 19 : 16);
+
+    // Position Main Cycle on the left/center
+    const mLen = mainCycle.length;
+    const mainRadius = mLen === 1 ? 0 : Math.min(210, Math.max(75, mLen * (nodeR * 0.92)));
+    const mainCx = mainRadius + nodeR + 68;
+    const mainCy = mainRadius + nodeR + 58;
+
+    mainCycle.forEach((s, idx) => {
+      if (mLen === 1) {
+        pos.set(s, { x: mainCx, y: mainCy });
+      } else {
+        const ang = -Math.PI / 2 + (2 * Math.PI * idx) / mLen;
+        pos.set(s, {
+          x: mainCx + mainRadius * Math.cos(ang),
+          y: mainCy + mainRadius * Math.sin(ang)
+        });
+      }
+    });
+
+    // Position transient nodes feeding into mainCycle in radial layers outside their root
+    const childrenOf = Array.from({ length: total }, () => []);
+    for (let s = 0; s < total; s++) {
+      if (!mainSet.has(s) && reachesMain[s]) {
+        childrenOf[nextOf[s]].push(s);
+      }
+    }
+
+    function layoutTree(root, baseAngle, spreadAngle, depth) {
+      const kids = childrenOf[root];
+      if (!kids || kids.length === 0) return;
+      const dist = nodeR * 2.75;
+      kids.forEach((kid, idx) => {
+        const offset = kids.length === 1 ? 0 : ((idx / (kids.length - 1)) - 0.5) * spreadAngle;
+        const ang = baseAngle + offset;
+        const pParent = pos.get(root);
+        pos.set(kid, {
+          x: pParent.x + dist * Math.cos(ang),
+          y: pParent.y + dist * Math.sin(ang)
+        });
+        layoutTree(kid, ang, spreadAngle * 0.7, depth + 1);
+      });
+    }
+
+    mainCycle.forEach((s, idx) => {
+      const ang = mLen === 1 ? -Math.PI / 2 : (-Math.PI / 2 + (2 * Math.PI * idx) / mLen);
+      layoutTree(s, ang, Math.PI / 3, 1);
+    });
+
+    // Position Other Cycles (unused loops & lock-up states) in a neat grid on the right
+    const leftAreaRight = mainCx + mainRadius + nodeR + 95;
+    let maxSubX = leftAreaRight;
+    let maxSubY = mainCy + mainRadius + nodeR + 60;
+
+    if (otherCycles.length > 0) {
+      // Group each otherCycle along with any transient nodes feeding into it
+      const subClusters = otherCycles.map(cyc => {
+        const cSet = new Set(cyc);
+        const members = [...cyc];
+        for (let s = 0; s < total; s++) {
+          if (!reachesMain[s] && !cSet.has(s)) {
+            let curr = s;
+            for (let step = 0; step <= total; step++) {
+              if (cSet.has(curr)) {
+                members.push(s);
+                break;
+              }
+              curr = nextOf[curr];
+            }
+          }
+        }
+        return { cyc, members };
+      });
+
+      const cols = subClusters.length <= 2 ? 1 : (subClusters.length <= 6 ? 2 : 3);
+      const cellW = n <= 4 ? 165 : 185;
+      const cellH = n <= 4 ? 150 : 175;
+
+      subClusters.forEach((cl, cIdx) => {
+        const col = cIdx % cols;
+        const row = Math.floor(cIdx / cols);
+        const cx = leftAreaRight + cellW * 0.5 + col * cellW;
+        const cy = 68 + row * cellH + cellH * 0.35;
+        const cLen = cl.cyc.length;
+        const r = cLen === 1 ? 0 : Math.min(48, Math.max(28, cLen * (nodeR * 0.65)));
+
+        cl.cyc.forEach((s, idx) => {
+          const ang = -Math.PI / 2 + (2 * Math.PI * idx) / cLen;
+          pos.set(s, {
+            x: cx + r * Math.cos(ang),
+            y: cy + r * Math.sin(ang)
+          });
+        });
+
+        // Any transient nodes attached to this unused cycle
+        const extra = cl.members.filter(m => !cl.cyc.includes(m));
+        extra.forEach((s, idx) => {
+          const target = pos.get(nextOf[s]) || { x: cx, y: cy };
+          const ang = Math.PI / 4 + idx * 0.7;
+          pos.set(s, {
+            x: target.x + nodeR * 2.5 * Math.cos(ang),
+            y: target.y + nodeR * 2.5 * Math.sin(ang)
+          });
+        });
+
+        maxSubX = Math.max(maxSubX, cx + r + nodeR + 50);
+        maxSubY = Math.max(maxSubY, cy + r + nodeR + 50);
+      });
+    }
+
+    // Compute bounding box of all positioned nodes
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of pos.values()) {
+      minX = Math.min(minX, p.x - nodeR - 28);
+      minY = Math.min(minY, p.y - nodeR - 28);
+      maxX = Math.max(maxX, p.x + nodeR + 28);
+      maxY = Math.max(maxY, p.y + nodeR + 28);
+    }
+    const shiftX = minX < 16 ? (16 - minX) : 0;
+    const shiftY = minY < 16 ? (16 - minY) : 0;
+    const svgW = Math.max(420, maxX + shiftX + 16);
+    const svgH = Math.max(240, maxY + shiftY + 16);
+
+    const svg = svgEl('svg', {
+      width: svgW,
+      height: svgH,
+      viewBox: `0 0 ${svgW} ${svgH}`
+    });
+
+    const defs = svgEl('defs');
+    const addGMarker = (id, color) => {
+      const m = svgEl('marker', {
+        id,
+        viewBox: '0 0 10 10',
+        refX: '8.5',
+        refY: '5',
+        markerWidth: '5.5',
+        markerHeight: '5.5',
+        orient: 'auto'
+      });
+      m.appendChild(svgEl('path', { d: 'M 1 1.5 L 9 5 L 1 8.5 z', fill: color }));
+      defs.appendChild(m);
+    };
+    addGMarker('g-arrow-main', 'var(--sig-1)');
+    addGMarker('g-arrow-conv', 'var(--primary)');
+    addGMarker('g-arrow-bad', 'var(--danger)');
+    svg.appendChild(defs);
+
+    // Draw edges first
+    for (let s = 0; s < total; s++) {
+      const t = nextOf[s];
+      const p1 = pos.get(s);
+      const p2 = pos.get(t);
+      if (!p1 || !p2) continue;
+      const x1 = p1.x + shiftX;
+      const y1 = p1.y + shiftY;
+      const x2 = p2.x + shiftX;
+      const y2 = p2.y + shiftY;
+
+      const isMainEdge = mainSet.has(s) && mainSet.has(t);
+      const isConvEdge = !isMainEdge && reachesMain[s];
+      const stroke = isMainEdge ? 'var(--sig-1)' : (isConvEdge ? 'var(--primary)' : 'var(--danger)');
+      const marker = isMainEdge ? 'url(#g-arrow-main)' : (isConvEdge ? 'url(#g-arrow-conv)' : 'url(#g-arrow-bad)');
+
+      if (s === t) {
+        // Self-loop arc at top of circle
+        const loopR = nodeR * 0.72;
+        const sx = x1 - nodeR * 0.55;
+        const sy = y1 - nodeR * 0.82;
+        const ex = x1 + nodeR * 0.55;
+        const ey = y1 - nodeR * 0.82;
+        svg.appendChild(svgEl('path', {
+          d: `M ${sx} ${sy} A ${loopR} ${loopR} 0 1 1 ${ex} ${ey}`,
+          fill: 'none',
+          stroke,
+          'stroke-width': '1.8',
+          'marker-end': marker
+        }));
+      } else {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1) continue;
+        const ux = dx / dist;
+        const uy = dy / dist;
+
+        // Slight quadratic curve if 2-cycle (mutual edges) so arrows don't overlap
+        const isMutual = (nextOf[t] === s);
+        if (isMutual) {
+          const nx = -uy * 14;
+          const ny = ux * 14;
+          const midX = (x1 + x2) / 2 + nx;
+          const midY = (y1 + y2) / 2 + ny;
+          const angStart = Math.atan2(midY - y1, midX - x1);
+          const angEnd = Math.atan2(y2 - midY, x2 - midX);
+          const sx = x1 + nodeR * Math.cos(angStart);
+          const sy = y1 + nodeR * Math.sin(angStart);
+          const ex = x2 - (nodeR + 2) * Math.cos(angEnd);
+          const ey = y2 - (nodeR + 2) * Math.sin(angEnd);
+          svg.appendChild(svgEl('path', {
+            d: `M ${sx} ${sy} Q ${midX} ${midY} ${ex} ${ey}`,
+            fill: 'none',
+            stroke,
+            'stroke-width': '1.8',
+            'marker-end': marker
+          }));
+        } else {
+          const sx = x1 + ux * nodeR;
+          const sy = y1 + uy * nodeR;
+          const ex = x2 - ux * (nodeR + 2);
+          const ey = y2 - uy * (nodeR + 2);
+          svg.appendChild(svgEl('line', {
+            x1: sx,
+            y1: sy,
+            x2: ex,
+            y2: ey,
+            stroke,
+            'stroke-width': isMainEdge ? '2' : '1.6',
+            'marker-end': marker
+          }));
+        }
+      }
+    }
+
+    // Draw state nodes
+    for (let s = 0; s < total; s++) {
+      const p = pos.get(s);
+      if (!p) continue;
+      const cx = p.x + shiftX;
+      const cy = p.y + shiftY;
+      const binStr = s.toString(2).padStart(n, '0');
+
+      const isMain = mainSet.has(s);
+      const isConv = !isMain && reachesMain[s];
+      const fill = isMain ? 'var(--sig-1-bg)' : (isConv ? 'var(--primary-soft)' : 'var(--danger-bg)');
+      const stroke = isMain ? 'var(--sig-1)' : (isConv ? 'var(--primary)' : 'var(--danger)');
+
+      const gNode = svgEl('g', { style: 'cursor: pointer;' });
+      gNode.appendChild(svgEl('title', `Bấm để nạp trạng thái ${binStr} (${s}) vào mạch`));
+      gNode.appendChild(svgEl('circle', {
+        cx,
+        cy,
+        r: nodeR,
+        fill: 'var(--surface)',
+        stroke,
+        'stroke-width': '2'
+      }));
+      gNode.appendChild(svgEl('circle', {
+        cx,
+        cy,
+        r: nodeR - 1,
+        fill
+      }));
+      gNode.appendChild(svgEl('text', {
+        x: cx,
+        y: cy + 1,
+        'text-anchor': 'middle',
+        fill: 'var(--text)',
+        'font-family': 'var(--mono)',
+        'font-size': n >= 5 ? '9.5' : '11',
+        'font-weight': '700'
+      }, binStr));
+      gNode.appendChild(svgEl('text', {
+        x: cx,
+        y: cy + (n >= 5 ? 11 : 12.5),
+        'text-anchor': 'middle',
+        fill: 'var(--text-subtle)',
+        'font-family': 'var(--mono)',
+        'font-size': '8.5'
+      }, `(${s})`));
+
+      gNode.addEventListener('click', () => {
+        const newBits = binStr.split('').map(Number);
+        resetHistory(newBits);
+        renderAll();
+      });
+
+      svg.appendChild(gNode);
+    }
+
+    const graphWrap = document.createElement('div');
+    graphWrap.className = 'graph-scroll';
+    graphWrap.appendChild(svg);
+
+    resultDiv.innerHTML = verdictHtml;
+    resultDiv.appendChild(graphWrap);
+  }
+
+  // ==================== UI CONTROLS & MODE BANNER ====================
+  function updateModeControls() {
+    const n = state.n;
+    document.getElementById('ctrlShiftIn').style.display = state.mode === 'shift' ? 'inline-flex' : 'none';
+    document.getElementById('ctrlJohnsonDir').style.display = state.mode === 'johnson' ? 'inline-flex' : 'none';
+    document.getElementById('ctrlLfsrTaps').style.display = state.mode === 'lfsr' ? 'inline-flex' : 'none';
+
+    document.getElementById('btnToggleXin').innerHTML = `X<sub>in</sub> = ${state.xIn}`;
+    document.getElementById('btnToggleXin').className = state.xIn === 1 ? 'btn btn-sm btn-active' : 'btn btn-sm';
+
+    // Update n selector buttons
+    document.querySelectorAll('#nSelector button').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.dataset.n) === n);
+    });
+
+    // Update Johnson direction buttons
+    document.querySelectorAll('#dirSelector button').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.dir === state.direction);
+    });
+
+    // Update pattern input maxlength & presets
+    const pInput = document.getElementById('patternInput');
+    pInput.maxLength = n;
+    const presetContainer = document.getElementById('presetBtns');
+    presetContainer.innerHTML = '';
+    getPresets(state.mode, n).forEach(pat => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-sm';
+      b.style.fontFamily = 'var(--mono)';
+      b.textContent = pat;
+      b.title = `Nạp nhanh mẫu ${pat}`;
+      b.addEventListener('click', () => {
+        resetHistory(pat.split('').map(Number));
+        renderAll();
+      });
+      presetContainer.appendChild(b);
+    });
+
+    // Update LFSR tap checkboxes
+    if (state.mode === 'lfsr') {
+      const tapBox = document.getElementById('tapCheckboxes');
+      tapBox.innerHTML = '';
+      for (let i = 0; i < n; i++) {
+        const lbl = document.createElement('label');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = state.taps.includes(i);
+        cb.addEventListener('change', () => {
+          if (cb.checked) {
+            if (!state.taps.includes(i)) state.taps.push(i);
+          } else {
+            state.taps = state.taps.filter(t => t !== i);
+          }
+          state.taps.sort((a, b) => a - b);
+          resetHistory([...state.bits]);
+          renderAll();
+        });
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(`Q${i}`));
+        tapBox.appendChild(lbl);
+      }
+    }
+
+    // Mode explanatory banner
+    const banner = document.getElementById('modeBanner');
+    const expr = getFeedbackLabel();
+    const notes = {
+      shift: `<span><strong>Thanh ghi dịch thường (${n} bit):</strong> Dữ liệu nối tiếp vào ở D<sub>0</sub>, dịch sang phải mỗi xung CLK; bit ở Q<sub>${n - 1}</sub> bị đẩy ra ngoài và <strong>mất</strong> (không thể đi lùi khôi phục).</span><span class="formula">${expr}</span>`,
+      ring: `<span><strong>Bộ đếm vòng (Ring Counter):</strong> Chuẩn <code>MOD = ${n}</code>, tần số ngõ ra <code>f<sub>CLK</sub>/${n}</code>, <code>duty = 1/${n}</code>, số trạng thái không dùng = <code>2<sup>${n}</sup> − ${n} = ${(1 << n) - n}</code>. Không tự khởi động.</span><span class="formula">${expr}</span>`,
+      johnson: `<span><strong>Bộ đếm Johnson (Twisted-Ring):</strong> Chuẩn <code>MOD = 2n = ${2 * n}</code>, tần số ngõ ra <code>f<sub>CLK</sub>/${2 * n}</code>, <code>duty = 50%</code>, không dùng = <code>2<sup>${n}</sup> − ${2 * n} = ${(1 << n) - 2 * n}</code>. ${state.direction === 'forward' ? 'Đi tới: dịch về MSB.' : 'Đi lùi: dịch về LSB.'}</span><span class="formula">${expr}</span>`,
+      self_ring: `<span><strong>Bộ đếm vòng tự sửa lỗi:</strong> Cổng NOR nhiều đầu vào kiểm tra Q<sub>0</sub>..Q<sub>${n - 2}</sub>. Chuẩn <code>MOD = ${n}</code>, ngõ ra <code>f<sub>CLK</sub>/${n}</code>, <code>duty = 1/${n}</code>. <strong>Tự khởi động</strong> từ mọi trạng thái!</span><span class="formula">${expr}</span>`,
+      lfsr: `<span><strong>LFSR (Thanh ghi dịch hồi tiếp tuyến tính XOR):</strong> <code>MOD</code> tối đa <code>2<sup>${n}</sup> − 1 = ${(1 << n) - 1}</code> (đa thức nguyên thủy). Trạng thái <code>${'0'.repeat(n)}</code> là <strong>trạng thái treo</strong>!</span><span class="formula">${expr}</span>`
+    };
+    banner.innerHTML = notes[state.mode];
+  }
+
+  function renderAll() {
+    updateModeControls();
+    renderSchematic();
+    renderWaveform();
+    renderTables();
+    if (state.selfStartShown) {
+      analyzeSelfStarting();
+    }
+  }
+
+  // ==================== CLOCK STEP & AUTO-RUN ====================
+  function stepClock() {
+    const oldBits = [...state.bits];
+    const nextBits = computeNextState(oldBits);
+    const nextT = state.history[state.history.length - 1].t + 1;
+
+    state.bits = nextBits;
+    state.history.push({
+      t: nextT,
+      bits: [...nextBits],
+      xIn: state.xIn
+    });
+
+    // Keep history bounded to avoid massive DOM slowdown if auto-running long time
+    if (state.history.length > 80) {
+      state.history.shift();
+    }
+
+    renderSchematic();
+    playClockPulseAnimation(oldBits);
+    renderWaveform();
+    renderTables();
+  }
+
+  function stopAutoRun() {
+    if (state.autoTimer) {
+      clearInterval(state.autoTimer);
+      state.autoTimer = null;
+    }
+    const btn = document.getElementById('btnAuto');
+    btn.textContent = '⏯ Tự chạy';
+    btn.classList.remove('btn-active');
+  }
+
+  function toggleAutoRun() {
+    if (state.autoTimer) {
+      stopAutoRun();
+    } else {
+      const btn = document.getElementById('btnAuto');
+      btn.textContent = '⏸ Tạm dừng';
+      btn.classList.add('btn-active');
+      stepClock();
+      state.autoTimer = setInterval(stepClock, state.speedMs);
+    }
+  }
+
+  // ==================== EVENT LISTENERS ====================
+  document.querySelectorAll('#circuitTabs .tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopAutoRun();
+      document.querySelectorAll('#circuitTabs .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.mode = btn.dataset.mode;
+      if (state.mode === 'lfsr') {
+        state.taps = getDefaultTaps(state.n);
+      }
+      resetHistory(getDefaultPattern(state.mode, state.n));
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('#nSelector button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopAutoRun();
+      state.n = Number(btn.dataset.n);
+      state.taps = getDefaultTaps(state.n);
+      resetHistory(getDefaultPattern(state.mode, state.n));
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll('#dirSelector button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopAutoRun();
+      state.direction = btn.dataset.dir;
+      resetHistory([...state.bits]);
+      renderAll();
+    });
+  });
+
+  document.getElementById('btnClock').addEventListener('click', () => {
+    stopAutoRun();
+    stepClock();
+  });
+
+  document.getElementById('btnAuto').addEventListener('click', toggleAutoRun);
+
+  document.getElementById('speedRange').addEventListener('input', (e) => {
+    state.speedMs = Number(e.target.value);
+    document.getElementById('speedLabel').textContent = `${state.speedMs}ms`;
+    if (state.autoTimer) {
+      clearInterval(state.autoTimer);
+      state.autoTimer = setInterval(stepClock, state.speedMs);
+    }
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    stopAutoRun();
+    resetHistory(getDefaultPattern(state.mode, state.n));
+    renderAll();
+  });
+
+  document.getElementById('btnToggleXin').addEventListener('click', () => {
+    state.xIn ^= 1;
+    renderAll();
+  });
+
+  function loadPatternFromInput() {
+    const raw = document.getElementById('patternInput').value.trim();
+    const err = document.getElementById('inputError');
+    if (raw.length !== state.n || !/^[01]+$/.test(raw)) {
+      err.textContent = `Vui lòng nhập đúng ${state.n} bit (chỉ gồm 0 và 1).`;
+      return;
+    }
+    err.textContent = '';
+    stopAutoRun();
+    resetHistory(raw.split('').map(Number));
+    renderAll();
+  }
+
+  document.getElementById('btnLoad').addEventListener('click', loadPatternFromInput);
+  document.getElementById('patternInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') loadPatternFromInput();
+  });
+
+  document.getElementById('btnSelfStart').addEventListener('click', () => {
+    state.selfStartShown = true;
+    analyzeSelfStarting();
+  });
+
+  // ==================== INITIAL BOOT ====================
+  resetHistory(getDefaultPattern(state.mode, state.n));
+  renderAll();
+})();
+</script>
+</body>
+</html>
