@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng Tần Số Clock Tối Đa (f_max) - Kỹ Thuật Số</title>
+  <style>
+    /* =====================================================================
+       1. BIẾN MÀU SẮC & THIẾT LẬP CHUNG
+       ===================================================================== */
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border-color: #dce3ec;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+
+      /* Bảng màu kỹ thuật nhất quán */
+      --color-tpd: #f97316;
+      --color-tpd-bg: #ffedd5;
+      --color-tcomb: #3b82f6;
+      --color-tcomb-bg: #dbeafe;
+      --color-tsu: #ef4444;
+      --color-tsu-bg: #fee2e2;
+      --color-stable: #10b981;
+      --color-stable-bg: #d1fae5;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 18px;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* =====================================================================
+       2. HEADER & BẢNG CHÚ THÍCH MÀU SẮC (LEGEND)
+       ===================================================================== */
+    .header-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-group h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .legend-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      display: inline-block;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    /* =====================================================================
+       3. BỐ CỤC LƯỚI PHẦN 1 (SƠ ĐỒ MẠCH + BẢNG ĐIỀU KHIỂN & KẾT QUẢ)
+       ===================================================================== */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 980px) {
+      .top-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .card-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #1e293b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-step {
+      background: #0f172a;
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+    }
+
+    .preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-preset {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-preset:hover {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+    }
+
+    .btn-preset.danger-preset {
+      border-color: #fca5a5;
+      color: #b91c1c;
+      background: #fef2f2;
+    }
+
+    .btn-preset.danger-preset:hover {
+      background: #fee2e2;
+    }
+
+    .schematic-wrapper {
+      width: 100%;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+
+    .schematic-wrapper svg {
+      width: 100%;
+      min-width: 520px;
+      height: auto;
+      display: block;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 640px) {
+      .controls-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .input-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .input-box label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .input-box input,
+    .input-box select {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 5px 8px;
+      width: 100%;
+      outline: none;
+    }
+
+    .input-box input:focus,
+    .input-box select:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    }
+
+    .dot-tag {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* =====================================================================
+       4. BẢNG TÍNH TOÁN CÔNG THỨC & CẢNH BÁO VI PHẠM (PHẦN 3)
+       ===================================================================== */
+    .formula-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+    }
+
+    .formula-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 4px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .formula-line:last-child {
+      border-bottom: none;
+    }
+
+    .formula-highlight {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .clock-control-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .clock-control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .clock-control-header label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    .clock-input-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .clock-input-inline input[type="number"] {
+      width: 84px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 700;
+      border: 1px solid #93c5fd;
+      border-radius: 6px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+      accent-color: #2563eb;
+    }
+
+    .clock-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: #1e40af;
+      margin-top: 6px;
+    }
+
+    .status-banner {
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.45;
+      border: 1.5px solid;
+      transition: all 0.2s ease;
+    }
+
+    .status-safe {
+      background: var(--color-stable-bg);
+      border-color: var(--color-stable);
+      color: #065f46;
+    }
+
+    @keyframes pulseViolation {
+      0%, 100% {
+        background-color: #fee2e2;
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35);
+      }
+      50% {
+        background-color: #fecaca;
+        box-shadow: 0 0 0 6px rgba(239, 68, 68, 0);
+      }
+    }
+
+    .status-violation {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #991b1b;
+      animation: pulseViolation 1.4s infinite ease-in-out;
+    }
+
+    /* =====================================================================
+       5. PHẦN 2 - TIMING DIAGRAM (BIỂU ĐỒ DẠNG SÓNG SVG)
+       ===================================================================== */
+    .timing-wrapper {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow-x: auto;
+      padding: 6px;
+    }
+
+    .timing-wrapper svg {
+      width: 100%;
+      min-width: 780px;
+      height: auto;
+      display: block;
+    }
+
+    .pedagogy-note {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-left: 3px solid #3b82f6;
+      padding: 8px 12px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ===================================================================
+         HEADER & LEGEND (CHÚ THÍCH MÀU SẮC NHẤT QUÁN)
+         =================================================================== -->
+    <header class="header-bar">
+      <div class="title-group">
+        <h1>Phân Tích Thời Gian Mạch Tuần Tự: Maximum Clock Frequency (f<sub>max</sub>)</h1>
+        <p>Đường truyền dữ liệu đồng bộ: <strong>FF1 &rarr; Mạch tổ hợp &rarr; FF2</strong> (Kích cạnh lên)</p>
+      </div>
+
+      <div class="legend-box" aria-label="Chú thích màu sắc">
+        <div class="legend-item">
+          <span class="swatch" style="background: var(--color-tpd);"></span>
+          <span>t<sub>pd</sub> (Clock-to-Q)</span>
+        </div>
+        <div class="legend-item">
+          <span class="swatch" style="background: var(--color-tcomb);"></span>
+          <span>t<sub>comb</sub> (Trễ tổ hợp)</span>
+        </div>
+        <div class="legend-item">
+          <span class="swatch" style="background: var(--color-tsu);"></span>
+          <span>t<sub>su</sub> (Setup window)</span>
+        </div>
+        <div class="legend-item">
+          <span class="swatch" style="background: var(--color-stable);"></span>
+          <span>Tín hiệu ổn định</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================
+         PHẦN 1 & PHẦN 3: SƠ ĐỒ MẠCH + THÔNG SỐ + TÍNH TOÁN & CẢNH BÁO
+         =================================================================== -->
+    <section class="top-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span class="badge-step">PHẦN 1</span> Sơ Đồ Mạch &amp; Tham Số Trễ
+          </div>
+          <div class="preset-group">
+            <button type="button" class="btn-preset" onclick="loadPreset(5, 2, 8, 3, 50)">
+              Mẫu 1: Chuẩn (62.5 MHz)
+            </button>
+            <button type="button" class="btn-preset danger-preset" onclick="loadPreset(5, 2, 8, 3, 75)">
+              Mẫu 2: Vi phạm Setup!
+            </button>
+            <button type="button" class="btn-preset" onclick="loadPreset(10, 3, 18, 4, 30)">
+              Mẫu 3: 3 cổng nối tiếp
+            </button>
+          </div>
+        </div>
+
+        <div class="schematic-wrapper">
+          <svg id="circuitSvg" viewBox="0 0 680 230" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+
+        <div class="controls-grid">
+          <div class="input-box">
+            <label for="inputTpd">
+              <span>t<sub>pd</sub> (ns)</span>
+              <span class="dot-tag" style="background: var(--color-tpd);"></span>
+            </label>
+            <input type="number" id="inputTpd" value="5" min="0" max="100" step="0.5" />
+          </div>
+
+          <div class="input-box">
+            <label for="inputGates">
+              <span>Số cổng tổ hợp</span>
+              <span class="mono" style="font-size:0.7rem; color:#3b82f6;">1–3 cổng</span>
+            </label>
+            <select id="inputGates">
+              <option value="1">1 cổng (AND)</option>
+              <option value="2" selected>2 cổng (AND→OR)</option>
+              <option value="3">3 cổng nối tiếp</option>
+            </select>
+          </div>
+
+          <div class="input-box">
+            <label for="inputTcomb">
+              <span>t<sub>comb</sub> tổng (ns)</span>
+              <span class="dot-tag" style="background: var(--color-tcomb);"></span>
+            </label>
+            <input type="number" id="inputTcomb" value="8" min="0" max="200" step="0.5" />
+          </div>
+
+          <div class="input-box">
+            <label for="inputTsu">
+              <span>t<sub>su</sub> (ns)</span>
+              <span class="dot-tag" style="background: var(--color-tsu);"></span>
+            </label>
+            <input type="number" id="inputTsu" value="3" min="0" max="100" step="0.5" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card formula-panel">
+        <div>
+          <div class="card-header">
+            <div class="card-title">
+              <span class="badge-step">PHẦN 3</span> Tính Toán &amp; Kiểm Tra Setup
+            </div>
+          </div>
+
+          <div class="formula-box">
+            <div class="formula-line">
+              <span>T<sub>clk(min)</sub> = t<sub>pd</sub> + t<sub>comb</sub> + t<sub>su</sub></span>
+              <span id="calcTminBreakdown" class="mono">5 + 8 + 3 = <strong>16.0 ns</strong></span>
+            </div>
+            <div class="formula-line">
+              <span>f<sub>max</sub> = 1 / T<sub>clk(min)</sub></span>
+              <span id="calcFmax" class="formula-highlight" style="color: #2563eb;">62.50 MHz</span>
+            </div>
+            <div class="formula-line">
+              <span>Độ dự trữ (Slack = T<sub>clk</sub> &minus; T<sub>clk(min)</sub>)</span>
+              <span id="calcSlack" class="mono" style="font-weight: 700; color: #059669;">+4.00 ns</span>
+            </div>
+          </div>
+
+          <div class="clock-control-box" style="margin-top: 12px;">
+            <div class="clock-control-header">
+              <label for="inputFclk">Tần số clock thực tế f<sub>clk</sub>:</label>
+              <div class="clock-input-inline">
+                <input type="number" id="inputFclk" value="50" min="1" max="1000" step="1" />
+                <span>MHz</span>
+              </div>
+            </div>
+            <input type="range" id="sliderFclk" value="50" min="5" max="200" step="1" />
+            <div class="clock-meta">
+              <span>Chu kỳ thực tế: <strong id="displayTclk">20.00 ns</strong></span>
+              <span>Giới hạn an toàn: <strong id="displayFmaxRef">&le; 62.50 MHz</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="statusBanner" class="status-banner status-safe">
+          ✅ <strong>HOẠT ĐỘNG AN TOÀN (Đạt chuẩn Setup Time)</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         PHẦN 2: TIMING DIAGRAM (BIỂU ĐỒ DẠNG SÓNG THỜI GIAN)
+         =================================================================== -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <span class="badge-step">PHẦN 2</span> Giản Đồ Thời Gian (Timing Diagram)
+        </div>
+        <span class="mono" style="font-size: 0.8rem; color: var(--text-muted);">
+          Trục ngang: Thời gian t (ns) | Cạnh lên CLK 1 tại t = 0 ns
+        </span>
+      </div>
+
+      <div class="timing-wrapper">
+        <svg id="timingSvg" viewBox="0 0 980 480" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+
+      <div class="pedagogy-note">
+        <strong>Cách đọc giản đồ vùng Setup:</strong> Vùng màu hồng từ <span class="mono" style="color:#b91c1c;font-weight:700;">T<sub>clk</sub> &minus; t<sub>su</sub></span> đến <span class="mono" style="color:#b91c1c;font-weight:700;">T<sub>clk</sub></span> là <em>"vùng cấm biến đổi"</em> (cửa sổ setup) trước cạnh lên CLK 2. Đường tín hiệu <strong>D</strong> bắt buộc phải chuyển sang màu xanh lá (ổn định) <strong>trước</strong> khi chạm vào vạch nét đứt đỏ bắt đầu vùng này.
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /* =====================================================================
+       PHẦN JAVASCRIPT: LOGIC TÍNH TOÁN & VẼ SVG REAL-TIME
+       ===================================================================== */
+    const elTpd = document.getElementById("inputTpd");
+    const elGates = document.getElementById("inputGates");
+    const elTcomb = document.getElementById("inputTcomb");
+    const elTsu = document.getElementById("inputTsu");
+    const elFclk = document.getElementById("inputFclk");
+    const elSliderFclk = document.getElementById("sliderFclk");
+
+    const elCalcTminBreakdown = document.getElementById("calcTminBreakdown");
+    const elCalcFmax = document.getElementById("calcFmax");
+    const elCalcSlack = document.getElementById("calcSlack");
+    const elDisplayTclk = document.getElementById("displayTclk");
+    const elDisplayFmaxRef = document.getElementById("displayFmaxRef");
+    const elStatusBanner = document.getElementById("statusBanner");
+
+    const circuitSvg = document.getElementById("circuitSvg");
+    const timingSvg = document.getElementById("timingSvg");
+
+    let perGateDelay = 4;
+
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    function loadPreset(tpd, gates, tcomb, tsu, fclk) {
+      elTpd.value = tpd;
+      elGates.value = gates;
+      elTcomb.value = tcomb;
+      perGateDelay = gates > 0 ? tcomb / gates : 0;
+      elTsu.value = tsu;
+      elFclk.value = fclk;
+      elSliderFclk.value = Math.min(200, Math.max(5, fclk));
+      updateAll();
+    }
+
+    elGates.addEventListener("change", () => {
+      const gates = parseInt(elGates.value, 10) || 1;
+      elTcomb.value = +(perGateDelay * gates).toFixed(2);
+      updateAll();
+    });
+
+    elTcomb.addEventListener("input", () => {
+      const gates = parseInt(elGates.value, 10) || 1;
+      const tcomb = Math.max(0, parseFloat(elTcomb.value) || 0);
+      perGateDelay = tcomb / gates;
+      updateAll();
+    });
+
+    elFclk.addEventListener("input", () => {
+      const val = Math.max(1, parseFloat(elFclk.value) || 1);
+      elSliderFclk.value = Math.min(200, Math.max(5, val));
+      updateAll();
+    });
+
+    elSliderFclk.addEventListener("input", () => {
+      elFclk.value = elSliderFclk.value;
+      updateAll();
+    });
+
+    elTpd.addEventListener("input", updateAll);
+    elTsu.addEventListener("input", updateAll);
+
+    /* =====================================================================
+       HÀM CHÍNH: TÍNH TOÁN & CẬP NHẬT TOÀN BỘ GIAO DIỆN
+       ===================================================================== */
+    function updateAll() {
+      const tpd = Math.max(0, parseFloat(elTpd.value) || 0);
+      const gates = parseInt(elGates.value, 10) || 1;
+      const tcomb = Math.max(0, parseFloat(elTcomb.value) || 0);
+      const tsu = Math.max(0, parseFloat(elTsu.value) || 0);
+      const fclk = Math.max(0.1, parseFloat(elFclk.value) || 1);
+
+      const tMin = tpd + tcomb + tsu;
+      const fMax = tMin > 0 ? 1000 / tMin : Infinity;
+      const tClk = 1000 / fclk;
+      const slack = tClk - tMin;
+      const isViolation = tClk < tMin - 1e-9;
+
+      elCalcTminBreakdown.innerHTML = `${tpd} + ${tcomb} + ${tsu} = <strong>${tMin.toFixed(2)} ns</strong>`;
+      elCalcFmax.textContent = Number.isFinite(fMax) ? `${fMax.toFixed(2)} MHz` : "∞ MHz";
+      elDisplayTclk.textContent = `${tClk.toFixed(2)} ns`;
+      elDisplayFmaxRef.textContent = Number.isFinite(fMax) ? `≤ ${fMax.toFixed(2)} MHz` : "∞";
+
+      const slackSign = slack >= 0 ? "+" : "";
+      elCalcSlack.textContent = `${slackSign}${slack.toFixed(2)} ns`;
+      elCalcSlack.style.color = isViolation ? "#dc2626" : "#059669";
+
+      if (isViolation) {
+        elStatusBanner.className = "status-banner status-violation";
+        elStatusBanner.innerHTML = `
+          ⚠️ <strong>VI PHẠM SETUP TIME!</strong> Dữ liệu D chưa kịp ổn định trước cạnh clock tiếp theo
+          (T<sub>clk</sub> = ${tClk.toFixed(2)} ns &lt; T<sub>clk(min)</sub> = ${tMin.toFixed(2)} ns).<br/>
+          FF2 có thể rơi vào trạng thái <strong>METASTABLE (siêu bền)</strong>!
+        `;
+      } else {
+        elStatusBanner.className = "status-banner status-safe";
+        elStatusBanner.innerHTML = `
+          ✅ <strong>HOẠT ĐỘNG AN TOÀN (Đạt chuẩn Setup Time):</strong>
+          D ổn định lúc <strong>${(tpd + tcomb).toFixed(1)} ns</strong>, sớm hơn hạn chót setup
+          (T<sub>clk</sub> &minus; t<sub>su</sub> = <strong>${(tClk - tsu).toFixed(1)} ns</strong>) một khoảng <strong>${slack.toFixed(2)} ns</strong>.
+        `;
+      }
+
+      renderCircuitSchematic({ tpd, gates, tcomb, tsu, fclk, tClk, isViolation });
+      renderTimingDiagram({ tpd, tcomb, tsu, tMin, tClk, slack, isViolation });
+    }
+
+    /* =====================================================================
+       VẼ SƠ ĐỒ MẠCH KHỐI: FF1 -> [1-3 CỔNG TỔ HỢP] -> FF2 + ĐƯỜNG CLK CHUNG
+       ===================================================================== */
+    function renderCircuitSchematic({ tpd, gates, tcomb, tsu, fclk, tClk, isViolation }) {
+      circuitSvg.innerHTML = "";
+
+      const defs = svgEl("defs");
+      const marker = svgEl("marker", {
+        id: "arrow", viewBox: "0 0 10 10", refX: "8", refY: "5",
+        markerWidth: "6", markerHeight: "6", orient: "auto-start-reverse"
+      });
+      marker.appendChild(svgEl("path", { d: "M 0 1.5 L 10 5 L 0 8.5 z", fill: "#334155" }));
+      defs.appendChild(marker);
+      circuitSvg.appendChild(defs);
+
+      const ff1X = 48, ffY = 38, ffW = 92, ffH = 115;
+      const ff2X = 535;
+      const combBoxX = 185, combBoxY = 24, combBoxW = 305, combBoxH = 135;
+
+      drawFlipFlop(circuitSvg, ff1X, ffY, ffW, ffH, "FF1", `t_pd = ${tpd} ns`, "#f97316", "#ffedd5");
+
+      circuitSvg.appendChild(svgEl("rect", {
+        x: combBoxX, y: combBoxY, width: combBoxW, height: combBoxH,
+        rx: 10, fill: "#eff6ff", stroke: "#3b82f6", "stroke-width": "1.6", "stroke-dasharray": "6,4"
+      }));
+
+      const combHeader = svgEl("text", {
+        x: combBoxX + combBoxW / 2, y: combBoxY + 18,
+        "text-anchor": "middle", "font-size": "12", "font-weight": "700", fill: "#1d4ed8"
+      });
+      combHeader.textContent = `MẠCH TỔ HỢP (Σ t_comb = ${tcomb} ns)`;
+      circuitSvg.appendChild(combHeader);
+
+      const qY = ffY + 34;
+      circuitSvg.appendChild(svgEl("line", {
+        x1: ff1X + ffW, y1: qY, x2: combBoxX + 18, y2: qY,
+        stroke: "#f97316", "stroke-width": "2.6", "marker-end": "url(#arrow)"
+      }));
+      const qLabel = svgEl("text", {
+        x: ff1X + ffW + 20, y: qY - 7,
+        "text-anchor": "middle", "font-size": "12", "font-weight": "700",
+        "font-family": "monospace", fill: "#c2410c"
+      });
+      qLabel.textContent = "Q";
+      circuitSvg.appendChild(qLabel);
+
+      const singleDelay = +(tcomb / gates).toFixed(2);
+      const gateSpacing = combBoxW / (gates + 1);
+      let prevOutX = combBoxX + 18;
+      let prevOutY = qY;
+
+      for (let i = 0; i < gates; i++) {
+        const gx = combBoxX + gateSpacing * (i + 1) - 24;
+        const gy = qY - 16;
+        const gateType = i === 0 ? "AND" : i === 1 ? "OR" : "NAND";
+
+        if (i > 0) {
+          circuitSvg.appendChild(svgEl("line", {
+            x1: prevOutX, y1: prevOutY, x2: gx, y2: qY,
+            stroke: "#3b82f6", "stroke-width": "2.2", "marker-end": "url(#arrow)"
+          }));
+        }
+
+        drawLogicGate(circuitSvg, gx, gy, gateType, `${singleDelay}ns`);
+        prevOutX = gx + (gateType === "NAND" ? 56 : 48);
+        prevOutY = qY;
+      }
+
+      const dStroke = isViolation ? "#dc2626" : "#10b981";
+      circuitSvg.appendChild(svgEl("line", {
+        x1: prevOutX, y1: prevOutY, x2: ff2X - 4, y2: qY,
+        stroke: dStroke, "stroke-width": "2.6", "marker-end": "url(#arrow)"
+      }));
+      const dLabel = svgEl("text", {
+        x: ff2X - 24, y: qY - 7,
+        "text-anchor": "middle", "font-size": "12", "font-weight": "700",
+        "font-family": "monospace", fill: isViolation ? "#b91c1c" : "#047857"
+      });
+      dLabel.textContent = "D";
+      circuitSvg.appendChild(dLabel);
+
+      drawFlipFlop(circuitSvg, ff2X, ffY, ffW, ffH, "FF2", `t_su = ${tsu} ns`, "#ef4444", "#fee2e2");
+
+      circuitSvg.appendChild(svgEl("line", {
+        x1: ff2X + ffW, y1: qY, x2: ff2X + ffW + 32, y2: qY,
+        stroke: "#334155", "stroke-width": "2", "marker-end": "url(#arrow)"
+      }));
+
+      const clkBusY = 195;
+      const clk1X = ff1X;
+      const clk2X = ff2X;
+      const clkPinY = ffY + 88;
+
+      circuitSvg.appendChild(svgEl("line", {
+        x1: 24, y1: clkBusY, x2: clk2X - 18, y2: clkBusY,
+        stroke: "#0f172a", "stroke-width": "2.2"
+      }));
+
+      circuitSvg.appendChild(svgEl("polyline", {
+        points: `${clk1X - 18},${clkBusY} ${clk1X - 18},${clkPinY} ${clk1X},${clkPinY}`,
+        fill: "none", stroke: "#0f172a", "stroke-width": "2.2"
+      }));
+      circuitSvg.appendChild(svgEl("circle", { cx: clk1X - 18, cy: clkBusY, r: 4, fill: "#0f172a" }));
+
+      circuitSvg.appendChild(svgEl("polyline", {
+        points: `${clk2X - 18},${clkBusY} ${clk2X - 18},${clkPinY} ${clk2X},${clkPinY}`,
+        fill: "none", stroke: "#0f172a", "stroke-width": "2.2"
+      }));
+
+      const clkText = svgEl("text", {
+        x: 28, y: clkBusY + 18,
+        "font-size": "12", "font-weight": "700", "font-family": "monospace", fill: "#0f172a"
+      });
+      clkText.textContent = `CLK (chung) • f_clk = ${fclk} MHz (T_clk = ${tClk.toFixed(1)} ns)`;
+      circuitSvg.appendChild(clkText);
+    }
+
+    function drawFlipFlop(svg, x, y, w, h, name, timingBadge, strokeColor, badgeBg) {
+      svg.appendChild(svgEl("rect", {
+        x, y, width: w, height: h, rx: 6,
+        fill: "#ffffff", stroke: "#1e293b", "stroke-width": "2.2"
+      }));
+
+      const title = svgEl("text", {
+        x: x + w / 2, y: y + 22,
+        "text-anchor": "middle", "font-size": "14", "font-weight": "800", fill: "#0f172a"
+      });
+      title.textContent = name;
+      svg.appendChild(title);
+
+      const pinD = svgEl("text", { x: x + 10, y: y + 39, "font-size": "12", "font-weight": "700", "font-family": "monospace", fill: "#334155" });
+      pinD.textContent = "D";
+      svg.appendChild(pinD);
+
+      const pinQ = svgEl("text", { x: x + w - 18, y: y + 39, "font-size": "12", "font-weight": "700", "font-family": "monospace", fill: "#334155" });
+      pinQ.textContent = "Q";
+      svg.appendChild(pinQ);
+
+      const triY = y + 88;
+      svg.appendChild(svgEl("polygon", {
+        points: `${x},${triY - 7} ${x + 11},${triY} ${x},${triY + 7}`,
+        fill: "#ffffff", stroke: "#0f172a", "stroke-width": "1.8"
+      }));
+
+      const pinClk = svgEl("text", { x: x + 15, y: triY + 4, "font-size": "11", "font-weight": "700", "font-family": "monospace", fill: "#0f172a" });
+      pinClk.textContent = "CLK";
+      svg.appendChild(pinClk);
+
+      svg.appendChild(svgEl("rect", {
+        x: x + 4, y: y + h - 22, width: w - 8, height: 18, rx: 4,
+        fill: badgeBg, stroke: strokeColor, "stroke-width": "1"
+      }));
+      const badgeText = svgEl("text", {
+        x: x + w / 2, y: y + h - 9,
+        "text-anchor": "middle", "font-size": "10.5", "font-weight": "700",
+        "font-family": "monospace", fill: "#0f172a"
+      });
+      badgeText.textContent = timingBadge;
+      svg.appendChild(badgeText);
+    }
+
+    function drawLogicGate(svg, x, y, type, delayText) {
+      const g = svgEl("g");
+      if (type === "AND" || type === "NAND") {
+        g.appendChild(svgEl("path", {
+          d: `M ${x} ${y} L ${x + 24} ${y} A 16 16 0 0 1 ${x + 24} ${y + 32} L ${x} ${y + 32} Z`,
+          fill: "#ffffff", stroke: "#2563eb", "stroke-width": "2"
+        }));
+        if (type === "NAND") {
+          g.appendChild(svgEl("circle", {
+            cx: x + 44, cy: y + 16, r: 4,
+            fill: "#ffffff", stroke: "#2563eb", "stroke-width": "2"
+          }));
+        }
+      } else {
+        g.appendChild(svgEl("path", {
+          d: `M ${x} ${y} Q ${x + 12} ${y + 16} ${x} ${y + 32} Q ${x + 28} ${y + 32} ${x + 44} ${y + 16} Q ${x + 28} ${y} ${x} ${y} Z`,
+          fill: "#ffffff", stroke: "#2563eb", "stroke-width": "2"
+        }));
+      }
+
+      const tType = svgEl("text", {
+        x: x + 20, y: y + 20,
+        "text-anchor": "middle", "font-size": "9.5", "font-weight": "800", fill: "#1e3a8a"
+      });
+      tType.textContent = type;
+      g.appendChild(tType);
+
+      const tDelay = svgEl("text", {
+        x: x + 22, y: y + 46,
+        "text-anchor": "middle", "font-size": "11", "font-weight": "700",
+        "font-family": "monospace", fill: "#1d4ed8"
+      });
+      tDelay.textContent = delayText;
+      g.appendChild(tDelay);
+
+      svg.appendChild(g);
+    }
+
+    /* =====================================================================
+       VẼ TIMING DIAGRAM (CẢI TIẾN CỰC RÕ VÙNG SETUP WINDOW & SLACK)
+       ===================================================================== */
+    function renderTimingDiagram({ tpd, tcomb, tsu, tMin, tClk, slack, isViolation }) {
+      timingSvg.innerHTML = "";
+
+      // 1. Khai báo Pattern & Marker mũi tên 2 đầu
+      const defs = svgEl("defs");
+
+      const patTrans = svgEl("pattern", {
+        id: "hatchTrans", width: "8", height: "8", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)"
+      });
+      patTrans.appendChild(svgEl("rect", { width: "8", height: "8", fill: "#f1f5f9" }));
+      patTrans.appendChild(svgEl("line", { x1: "0", y1: "0", x2: "0", y2: "8", stroke: "#94a3b8", "stroke-width": "2.5" }));
+      defs.appendChild(patTrans);
+
+      const patViol = svgEl("pattern", {
+        id: "hatchViolation", width: "10", height: "10", patternUnits: "userSpaceOnUse", patternTransform: "rotate(-45)"
+      });
+      patViol.appendChild(svgEl("rect", { width: "10", height: "10", fill: "rgba(239, 68, 68, 0.25)" }));
+      patViol.appendChild(svgEl("line", { x1: "0", y1: "0", x2: "0", y2: "10", stroke: "#dc2626", "stroke-width": "3.5" }));
+      defs.appendChild(patViol);
+
+      // Mũi tên kích thước màu đỏ (cho t_su)
+      defs.appendChild(createDimArrow("dimRedStart", "#dc2626", true));
+      defs.appendChild(createDimArrow("dimRedEnd", "#dc2626", false));
+
+      // Mũi tên kích thước màu xanh lá (cho Slack)
+      defs.appendChild(createDimArrow("dimGreenStart", "#059669", true));
+      defs.appendChild(createDimArrow("dimGreenEnd", "#059669", false));
+
+      timingSvg.appendChild(defs);
+
+      // 2. Hệ tọa độ thời gian (tăng chiều cao viewBox lên 480 để không bị cắt chữ)
+      const svgW = 980;
+      const padLeft = 155;
+      const padRight = 35;
+      const plotW = svgW - padLeft - padRight;
+
+      const maxSpan = Math.max(tClk, tMin, 5) * 1.24;
+      const preTime = maxSpan * 0.12;
+      const totalSpan = preTime + maxSpan;
+
+      const tToX = (t) => padLeft + ((t + preTime) / totalSpan) * plotW;
+
+      const xZero = tToX(0);
+      const xTpd = tToX(tpd);
+      const xArrive = tToX(tpd + tcomb);
+      const xTclk = tToX(tClk);
+      const setupStartT = tClk - tsu;
+      const xSetupStart = tToX(Math.max(-preTime, setupStartT));
+
+      // Tọa độ từng hàng được tách làn rõ ràng, không bao giờ đè chữ
+      const rowClk   = { top: 52, high: 60, low: 96 };
+      const rowQ     = { top: 132, high: 142, low: 178 };
+      const rowD     = { top: 222, high: 234, low: 270 };
+      const laneSetup = 294; // Làn riêng biệt cho mũi tên kích thước t_su
+      const rowBar   = { top: 356, height: 34 };
+      const axisY    = 432;
+
+      // 3. Lưới thời gian dọc
+      const step = maxSpan <= 15 ? 1 : maxSpan <= 35 ? 2 : maxSpan <= 80 ? 5 : 10;
+      for (let t = 0; t <= maxSpan; t += step) {
+        const gx = tToX(t);
+        timingSvg.appendChild(svgEl("line", {
+          x1: gx, y1: 38, x2: gx, y2: axisY,
+          stroke: "#f1f5f9", "stroke-width": "1"
+        }));
+        const tickLabel = svgEl("text", {
+          x: gx, y: axisY + 17,
+          "text-anchor": "middle", "font-size": "10.5", "font-family": "monospace", fill: "#64748b"
+        });
+        tickLabel.textContent = `${t}`;
+        timingSvg.appendChild(tickLabel);
+      }
+
+      // 4. Vùng t_comb trên hàng D
+      if (tcomb > 0) {
+        timingSvg.appendChild(svgEl("rect", {
+          x: xTpd, y: rowD.top - 4, width: Math.max(2, xArrive - xTpd), height: 56,
+          fill: "rgba(59, 130, 246, 0.11)"
+        }));
+        const combBandLabel = svgEl("text", {
+          x: (xTpd + xArrive) / 2, y: rowD.high - 10,
+          "text-anchor": "middle", "font-size": "11", "font-weight": "700",
+          "font-family": "monospace", fill: "#1d4ed8"
+        });
+        combBandLabel.textContent = `t_comb (${tcomb}ns)`;
+        timingSvg.appendChild(combBandLabel);
+      }
+
+      // 5. VÙNG SETUP WINDOW: [T_clk - t_su, T_clk]
+      const setupWidth = Math.max(0, xTclk - xSetupStart);
+      if (tsu > 0 && setupWidth > 0) {
+        // Nền hồng nhạt kéo từ hàng CLK xuống hết hàng D
+        timingSvg.appendChild(svgEl("rect", {
+          x: xSetupStart, y: 40, width: setupWidth, height: rowD.low - 30,
+          fill: "rgba(239, 68, 68, 0.12)"
+        }));
+
+        // Đường biên dọc nét đứt đánh dấu mốc bắt đầu cửa sổ setup (T_clk - t_su)
+        timingSvg.appendChild(svgEl("line", {
+          x1: xSetupStart, y1: 40, x2: xSetupStart, y2: axisY,
+          stroke: "#ef4444", "stroke-width": "1.6", "stroke-dasharray": "5,3"
+        }));
+
+        // Nhãn mốc thời gian (T_clk - t_su) ngay trên trục hoành (nếu không trùng mốc 0)
+        if (setupStartT > 0.2) {
+          const badgeW = 42;
+          timingSvg.appendChild(svgEl("rect", {
+            x: xSetupStart - badgeW / 2, y: axisY + 4, width: badgeW, height: 16, rx: 3,
+            fill: "#fee2e2", stroke: "#ef4444", "stroke-width": "1"
+          }));
+          const setupTickTxt = svgEl("text", {
+            x: xSetupStart, y: axisY + 15.5,
+            "text-anchor": "middle", "font-size": "10", "font-weight": "800",
+            "font-family": "monospace", fill: "#b91c1c"
+          });
+          setupTickTxt.textContent = `${setupStartT.toFixed(1)}`;
+          timingSvg.appendChild(setupTickTxt);
+        }
+
+        // MŨI TÊN KÍCH THƯỚC 2 ĐẦU (|<--- t_su --->|) NẰM CHÍNH XÁC GIỮA VÙNG SETUP
+        if (setupWidth >= 14) {
+          timingSvg.appendChild(svgEl("line", {
+            x1: xSetupStart + 4, y1: laneSetup,
+            x2: xTclk - 4, y2: laneSetup,
+            stroke: "#dc2626", "stroke-width": "1.8",
+            "marker-start": "url(#dimRedStart)",
+            "marker-end": "url(#dimRedEnd)"
+          }));
+        }
+
+        // Nhãn giải thích Setup Window căn giữa vùng Setup (tự động kẹp biên phải để không tràn)
+        const centerSetupX = (xSetupStart + xTclk) / 2;
+        const labelText = `t_su = ${tsu}ns (Vùng D phải ổn định)`;
+        const estTextW = labelText.length * 6.4 + 14;
+        const boxX = Math.min(svgW - padRight - estTextW, Math.max(padLeft, centerSetupX - estTextW / 2));
+
+        timingSvg.appendChild(svgEl("rect", {
+          x: boxX, y: laneSetup + 8, width: estTextW, height: 20, rx: 4,
+          fill: "#fef2f2", stroke: "#fca5a5", "stroke-width": "1.2"
+        }));
+        const lblSetup = svgEl("text", {
+          x: boxX + estTextW / 2, y: laneSetup + 21.5,
+          "text-anchor": "middle", "font-size": "10.5", "font-weight": "700",
+          "font-family": "monospace", fill: "#b91c1c"
+        });
+        lblSetup.textContent = labelText;
+        timingSvg.appendChild(lblSetup);
+      }
+
+      // 6. KHOẢNG AN TOÀN (SLACK) HOẶC OVERLAY VI PHẠM
+      if (!isViolation && slack > 0.05 && (xSetupStart - xArrive) >= 24) {
+        // Vẽ mũi tên xanh lá chỉ khoảng dư thời gian từ lúc D ổn định đến hạn chót Setup
+        const slackMidX = (xArrive + xSetupStart) / 2;
+        timingSvg.appendChild(svgEl("line", {
+          x1: xArrive + 4, y1: laneSetup,
+          x2: xSetupStart - 4, y2: laneSetup,
+          stroke: "#059669", "stroke-width": "1.6",
+          "marker-start": "url(#dimGreenStart)",
+          "marker-end": "url(#dimGreenEnd)"
+        }));
+        if ((xSetupStart - xArrive) >= 68) {
+          const slackTxt = svgEl("text", {
+            x: slackMidX, y: laneSetup + 21,
+            "text-anchor": "middle", "font-size": "10.5", "font-weight": "700",
+            "font-family": "monospace", fill: "#047857"
+          });
+          slackTxt.textContent = `Dư ${slack.toFixed(1)}ns`;
+          timingSvg.appendChild(slackTxt);
+        }
+      }
+
+      if (isViolation) {
+        const dataReadyTime = tpd + tcomb;
+        const overlapStartT = Math.max(0, setupStartT);
+        const overlapEndT = Math.min(tClk, dataReadyTime);
+
+        if (overlapEndT > overlapStartT) {
+          const ox1 = tToX(overlapStartT);
+          const ox2 = tToX(overlapEndT);
+          timingSvg.appendChild(svgEl("rect", {
+            x: ox1, y: rowD.high - 4, width: Math.max(4, ox2 - ox1), height: (rowD.low - rowD.high) + 8,
+            fill: "url(#hatchViolation)", stroke: "#dc2626", "stroke-width": "2"
+          }));
+
+          const violTag = svgEl("text", {
+            x: (ox1 + ox2) / 2, y: rowD.high - 10,
+            "text-anchor": "middle", "font-size": "11", "font-weight": "800", fill: "#dc2626"
+          });
+          violTag.textContent = "⚠️ XUNG ĐỘT (VI PHẠM t_su)";
+          timingSvg.appendChild(violTag);
+        }
+      }
+
+      // 7. VẼ HÀNG 1: TÍN HIỆU CLOCK (CLK)
+      drawRowHeader(timingSvg, padLeft, (rowClk.high + rowClk.low) / 2, "CLK", "Kích cạnh lên");
+
+      const halfT = tClk / 2;
+      const xFall1 = tToX(halfT);
+      const xFall2 = tToX(tClk + halfT);
+      const xEnd = tToX(maxSpan);
+
+      let clkPath = `M ${padLeft} ${rowClk.low} L ${xZero} ${rowClk.low} L ${xZero} ${rowClk.high} `;
+      if (xFall1 < xEnd) {
+        clkPath += `L ${xFall1} ${rowClk.high} L ${xFall1} ${rowClk.low} `;
+        if (xTclk < xEnd) {
+          clkPath += `L ${xTclk} ${rowClk.low} L ${xTclk} ${rowClk.high} `;
+          if (xFall2 < xEnd) {
+            clkPath += `L ${xFall2} ${rowClk.high} L ${xFall2} ${rowClk.low} L ${xEnd} ${rowClk.low}`;
+          } else {
+            clkPath += `L ${xEnd} ${rowClk.high}`;
+          }
+        } else {
+          clkPath += `L ${xEnd} ${rowClk.low}`;
+        }
+      } else {
+        clkPath += `L ${xEnd} ${rowClk.high}`;
+      }
+
+      timingSvg.appendChild(svgEl("path", {
+        d: clkPath, fill: "none", stroke: "#0f172a", "stroke-width": "2.4"
+      }));
+
+      drawRisingArrow(timingSvg, xZero, (rowClk.high + rowClk.low) / 2, "#0f172a");
+      drawRisingArrow(timingSvg, xTclk, (rowClk.high + rowClk.low) / 2, "#dc2626");
+
+      // 8. VẼ HÀNG 2: NGÕ RA Q CỦA FF1
+      drawRowHeader(timingSvg, padLeft, (rowQ.high + rowQ.low) / 2, "Q (Ngõ ra FF1)", "Trễ t_pd sau CLK");
+
+      timingSvg.appendChild(svgEl("line", {
+        x1: padLeft, y1: rowQ.low, x2: xZero, y2: rowQ.low,
+        stroke: "#2563eb", "stroke-width": "2.4"
+      }));
+
+      if (tpd > 0) {
+        timingSvg.appendChild(svgEl("rect", {
+          x: xZero, y: rowQ.high, width: Math.max(2, xTpd - xZero), height: rowQ.low - rowQ.high,
+          fill: "url(#hatchTrans)", stroke: "#94a3b8", "stroke-width": "1.4"
+        }));
+      }
+
+      timingSvg.appendChild(svgEl("polyline", {
+        points: `${xTpd},${rowQ.low} ${xTpd},${rowQ.high} ${xEnd},${rowQ.high}`,
+        fill: "none", stroke: "#2563eb", "stroke-width": "2.8"
+      }));
+
+      timingSvg.appendChild(svgEl("circle", {
+        cx: xTpd, cy: rowQ.high, r: 4.5, fill: "#f97316", stroke: "#ffffff", "stroke-width": "1.5"
+      }));
+      const qStableText = svgEl("text", {
+        x: xTpd + 7, y: rowQ.high - 8,
+        "font-size": "11", "font-weight": "700", "font-family": "monospace", fill: "#c2410c"
+      });
+      qStableText.textContent = `Q ổn định (${tpd}ns)`;
+      timingSvg.appendChild(qStableText);
+
+      // 9. VẼ HÀNG 3: NGÕ VÀO D CỦA FF2
+      drawRowHeader(timingSvg, padLeft, (rowD.high + rowD.low) / 2, "D (Ngõ vào FF2)", "Sau mạch tổ hợp");
+
+      timingSvg.appendChild(svgEl("line", {
+        x1: padLeft, y1: rowD.low, x2: xTpd, y2: rowD.low,
+        stroke: "#10b981", "stroke-width": "2.4"
+      }));
+
+      if (tcomb > 0) {
+        timingSvg.appendChild(svgEl("rect", {
+          x: xTpd, y: rowD.high, width: Math.max(2, xArrive - xTpd), height: rowD.low - rowD.high,
+          fill: "url(#hatchTrans)", stroke: "#3b82f6", "stroke-width": "1.4"
+        }));
+      }
+
+      timingSvg.appendChild(svgEl("polyline", {
+        points: `${xArrive},${rowD.low} ${xArrive},${rowD.high} ${xEnd},${rowD.high}`,
+        fill: "none", stroke: "#10b981", "stroke-width": "2.8"
+      }));
+
+      timingSvg.appendChild(svgEl("circle", {
+        cx: xArrive, cy: rowD.high, r: 4.5, fill: "#10b981", stroke: "#ffffff", "stroke-width": "1.5"
+      }));
+
+      // Đặt nhãn "D ổn định" phía TRÊN đường xanh lá để không chạm vào vùng Setup phía dưới
+      if (!isViolation) {
+        const dStableText = svgEl("text", {
+          x: xArrive + 7, y: rowD.high - 10,
+          "font-size": "11", "font-weight": "700", "font-family": "monospace", fill: "#047857"
+        });
+        dStableText.textContent = `✓ D ổn định (${(tpd + tcomb).toFixed(1)}ns)`;
+        timingSvg.appendChild(dStableText);
+      }
+
+      // 10. ĐƯỜNG KẺ DỌC ĐÁNH DẤU CẠNH CLOCK 1, t_pd VÀ CẠNH CLOCK 2
+      timingSvg.appendChild(svgEl("line", {
+        x1: xZero, y1: 30, x2: xZero, y2: axisY,
+        stroke: "#0f172a", "stroke-width": "1.8", "stroke-dasharray": "4,3"
+      }));
+      const lblEdge1 = svgEl("text", {
+        x: xZero, y: 22, "text-anchor": "middle", "font-size": "11.5", "font-weight": "800", fill: "#0f172a"
+      });
+      lblEdge1.textContent = "Cạnh CLK 1 (t=0)";
+      timingSvg.appendChild(lblEdge1);
+
+      if (tpd > 0) {
+        timingSvg.appendChild(svgEl("line", {
+          x1: xTpd, y1: rowQ.top - 6, x2: xTpd, y2: rowBar.top + rowBar.height,
+          stroke: "#f97316", "stroke-width": "1.8", "stroke-dasharray": "4,3"
+        }));
+      }
+
+      timingSvg.appendChild(svgEl("line", {
+        x1: xTclk, y1: 30, x2: xTclk, y2: axisY,
+        stroke: "#dc2626", "stroke-width": "2.4"
+      }));
+      const lblEdge2 = svgEl("text", {
+        x: xTclk, y: 22, "text-anchor": "middle", "font-size": "11.5", "font-weight": "800", fill: "#dc2626"
+      });
+      lblEdge2.textContent = `Cạnh CLK 2 (T_clk = ${tClk.toFixed(1)}ns)`;
+      timingSvg.appendChild(lblEdge2);
+
+      // 11. THANH TRỰC QUAN CỘNG DỒN NỐI TIẾP: t_pd + t_comb + t_su = T_clk(min)
+      drawRowHeader(timingSvg, padLeft, rowBar.top + rowBar.height / 2, "Chuỗi trễ nối tiếp", "T_clk(min)");
+
+      const wTpd = Math.max(0, xTpd - xZero);
+      const wTcomb = Math.max(0, xArrive - xTpd);
+      const xTmin = tToX(tMin);
+      const wTsu = Math.max(0, xTmin - xArrive);
+
+      if (wTpd > 0) {
+        drawStackedSegment(timingSvg, xZero, rowBar.top, wTpd, rowBar.height, "#f97316", `t_pd (${tpd})`);
+      }
+      if (wTcomb > 0) {
+        drawStackedSegment(timingSvg, xTpd, rowBar.top, wTcomb, rowBar.height, "#3b82f6", `t_comb (${tcomb})`);
+      }
+      if (wTsu > 0) {
+        drawStackedSegment(timingSvg, xArrive, rowBar.top, wTsu, rowBar.height, "#ef4444", `t_su (${tsu})`);
+      }
+
+      const tMinEndLabel = svgEl("text", {
+        x: xTmin + 8, y: rowBar.top + 21,
+        "font-size": "11.5", "font-weight": "800", "font-family": "monospace",
+        fill: isViolation ? "#dc2626" : "#0f172a"
+      });
+      tMinEndLabel.textContent = `T_clk(min) = ${tMin.toFixed(1)} ns`;
+      timingSvg.appendChild(tMinEndLabel);
+
+      // Trục hoành thời gian (ns)
+      timingSvg.appendChild(svgEl("line", {
+        x1: padLeft, y1: axisY, x2: svgW - padRight, y2: axisY,
+        stroke: "#475569", "stroke-width": "1.5"
+      }));
+      const axisTitle = svgEl("text", {
+        x: svgW - padRight, y: axisY + 35,
+        "text-anchor": "end", "font-size": "11", "font-weight": "700", fill: "#334155"
+      });
+      axisTitle.textContent = "Thời gian t (ns) →";
+      timingSvg.appendChild(axisTitle);
+    }
+
+    function createDimArrow(id, color, isStart) {
+      const marker = svgEl("marker", {
+        id, viewBox: "0 0 10 10",
+        refX: isStart ? "2" : "8",
+        refY: "5",
+        markerWidth: "5.5",
+        markerHeight: "5.5",
+        orient: "auto"
+      });
+      const pathD = isStart ? "M 8 1.5 L 1.5 5 L 8 8.5 z" : "M 2 1.5 L 8.5 5 L 2 8.5 z";
+      marker.appendChild(svgEl("path", { d: pathD, fill: color }));
+      return marker;
+    }
+
+    function drawRowHeader(svg, padLeft, cy, title, sub) {
+      const t1 = svgEl("text", {
+        x: padLeft - 14, y: cy - 2,
+        "text-anchor": "end", "font-size": "12", "font-weight": "800", "font-family": "monospace", fill: "#0f172a"
+      });
+      t1.textContent = title;
+      svg.appendChild(t1);
+
+      const t2 = svgEl("text", {
+        x: padLeft - 14, y: cy + 12,
+        "text-anchor": "end", "font-size": "10", fill: "#64748b"
+      });
+      t2.textContent = sub;
+      svg.appendChild(t2);
+    }
+
+    function drawRisingArrow(svg, x, y, color) {
+      svg.appendChild(svgEl("polygon", {
+        points: `${x},${y - 6} ${x - 4.5},${y + 3} ${x + 4.5},${y + 3}`,
+        fill: color
+      }));
+    }
+
+    function drawStackedSegment(svg, x, y, w, h, color, label) {
+      svg.appendChild(svgEl("rect", {
+        x, y, width: w, height: h, fill: color, stroke: "#ffffff", "stroke-width": "1.5", rx: 3
+      }));
+      if (w >= 44) {
+        const txt = svgEl("text", {
+          x: x + w / 2, y: y + h / 2 + 4,
+          "text-anchor": "middle", "font-size": "10.5", "font-weight": "700",
+          "font-family": "monospace", fill: "#ffffff"
+        });
+        txt.textContent = label;
+        svg.appendChild(txt);
+      }
+    }
+
+    updateAll();
+  </script>
+</body>
+</html>

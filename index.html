@@ -379,6 +379,7 @@
         <option value="AND%20NOR%20NOT%20....html">LAB-09: Cổng AND, NOR và NOT</option>
         <option value="khequa%20nha.html">LAB-10: Ghép tầng MUX và giảm kích thước</option>
         <option value="johnsonringcounter.html">LAB-11: Thanh ghi dịch &amp; Bộ đếm vòng/Johnson</option>
+        <option value="timediagram_maxT.html">LAB-12: Phân tích thời gian mạch tuần tự &amp; fmax</option>
       </select>
       <button type="button" class="lab-btn" onclick="HTSLab.toggleTheme(this)">Giao diện: Tối</button>
     </div>
@@ -400,7 +401,7 @@
       <div class="bench-specs">
         <div class="spec-cell">
           <div class="spec-label">Modules</div>
-          <div class="spec-val">11</div>
+          <div class="spec-val">12</div>
         </div>
         <div class="spec-cell">
           <div class="spec-label">Engine</div>
@@ -416,10 +417,11 @@
     <!-- Category Filter & Search -->
     <section class="toolbar" aria-label="Bộ lọc mạch mô phỏng">
       <div class="filter-group" role="group" aria-label="Phân loại mạch">
-        <button class="filter-btn active" data-filter="all" onclick="filterModules('all', this)">Tất cả (11)</button>
+        <button class="filter-btn active" data-filter="all" onclick="filterModules('all', this)">Tất cả (12)</button>
         <button class="filter-btn" data-filter="decoder" onclick="filterModules('decoder', this)">Giải mã &amp; Logic IC</button>
         <button class="filter-btn" data-filter="output" onclick="filterModules('output', this)">Tầng Output &amp; Tải</button>
         <button class="filter-btn" data-filter="display" onclick="filterModules('display', this)">Hiển thị &amp; Quang học</button>
+        <button class="filter-btn" data-filter="timing" onclick="filterModules('timing', this)">Thời gian mạch số</button>
       </div>
       <div class="search-box">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--text-muted); flex-shrink:0;">
@@ -794,6 +796,39 @@
           </a>
         </div>
       </article>
+
+      <!-- LAB-12 -->
+      <article class="module-card" data-category="timing" data-keywords="timing diagram sequential maximum clock frequency fmax tpd tcomb tsu th clk setup time hold time tach">
+        <div class="module-head">
+          <div class="module-code-group">
+            <span class="module-code">LAB-12</span>
+            <span class="sim-type-badge">Timing Diagram + Analysis</span>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true" style="color:var(--text-muted);">
+            <path d="M3 12h3l2-5 4 10 3-7 2 2h4"></path>
+            <path d="M3 21V3"></path>
+          </svg>
+        </div>
+        <div class="module-body">
+          <h3 class="module-title">Phân Tích Thời Gian &amp; Tần Số Clock Tối Đa</h3>
+          <p class="module-desc">
+            Tính và quan sát chu kỳ clock tối thiểu qua sơ đồ timing, độ trễ propagation, tổ hợp logic, setup time và sơ đồ phân bổ thời gian của mạch tuần tự.
+          </p>
+          <div class="ic-tags">
+            <span class="ic-tag">t<sub>pd</sub></span>
+            <span class="ic-tag">t<sub>comb</sub></span>
+            <span class="ic-tag">t<sub>su</sub></span>
+            <span class="ic-tag">f<sub>max</sub></span>
+          </div>
+        </div>
+        <div class="module-foot">
+          <span class="module-meta">Preset • Tự điều chỉnh thông số • Timing diagram</span>
+          <a class="launch-btn" href="timediagram_maxT.html">
+            <span>Mở mô phỏng</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </a>
+        </div>
+      </article>
     </section>
 
     <div id="empty-state" class="empty-state">
@@ -803,7 +838,7 @@
 
   <footer class="hub-footer">
     <span>HTS DIGITAL SYSTEMS WORKBENCH • 100% CLIENT-SIDE SIMULATION</span>
-    <span>11 ACTIVE MODULES • THREE.JS + SVG</span>
+    <span>12 ACTIVE MODULES • THREE.JS + SVG</span>
   </footer>
 
   <script>

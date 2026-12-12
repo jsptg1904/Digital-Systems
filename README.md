@@ -6,7 +6,7 @@ Bộ mô phỏng mạch số tương tác 2D/3D dùng cho môn **Hệ thống s�
 1. Mở file **`index.html`** bằng trình duyệt (Chrome, Edge, Firefox) để vào trang chủ danh mục bài lab.
 2. Chọn bài mô phỏng muốn thực hành hoặc chuyển nhanh giữa các bài qua thanh điều hướng trên cùng.
 
-## Danh sách 11 bài Lab
+## Danh sách 12 bài Lab
 | Mã | Tên bài mô phỏng | File | Linh kiện / Khái niệm chính |
 |---|---|---|---|
 | **LAB-01** | Giải mã BCD-to-7-Segment | `7segLED.html` | `IC SN74LS47N`, Common-Anode, Open-Collector, LED 7 đoạn |
@@ -20,6 +20,7 @@ Bộ mô phỏng mạch số tương tác 2D/3D dùng cho môn **Hệ thống s�
 | **LAB-09** | Cổng AND, NOR và NOT | `AND NOR NOT ....html` | Diode Logic, cổng AND/NOR/NOT |
 | **LAB-10** | Ghép tầng MUX và giảm kích thước | `khequa nha.html` | Multiplexer, ghép tầng MUX |
 | **LAB-11** | Thanh ghi dịch & Bộ đếm vòng/Johnson | `johnsonringcounter.html` | Shift Register, Ring Counter, Johnson Counter, LFSR |
+| **LAB-12** | Phân tích thời gian mạch tuần tự & f<sub>max</sub> | `timediagram_maxT.html` | Timing Diagram, t<sub>pd</sub>, t<sub>comb</sub>, t<sub>su</sub>, chu kỳ clock tối thiểu |
 
 ## Cấu trúc thư mục
 ```text
@@ -34,6 +35,7 @@ HTS/
 ├── Cascade.html
 ├── code.html
 ├── johnsonringcounter.html
+├── timediagram_maxT.html
 ├── LCD.html
 ├── mach-nhap-ban-phim-3d-2d.html
 ├── Mô phỏng 3D IC 7445 điều khiển Relay K2 (+24V).html
